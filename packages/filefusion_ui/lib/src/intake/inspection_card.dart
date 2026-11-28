@@ -112,10 +112,13 @@ class InspectionCard extends StatelessWidget {
                           Text('•',
                               style: TextStyle(color: textMuted, fontSize: 10)),
                           const SizedBox(width: FileFusionSpacing.sm),
-                          Text(
-                            report.mime,
-                            style: theme.textTheme.bodySmall
-                                ?.copyWith(color: textMuted),
+                          Expanded(
+                            child: Text(
+                              report.mime,
+                              style: theme.textTheme.bodySmall
+                                  ?.copyWith(color: textMuted),
+                              overflow: TextOverflow.ellipsis,
+                            ),
                           ),
                         ],
                       ),

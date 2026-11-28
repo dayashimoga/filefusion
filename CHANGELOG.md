@@ -521,3 +521,17 @@
 - **Added:** `FileFusionDesktopApp` (`apps/desktop/lib/src/desktop_app.dart`) and entrypoint (`apps/desktop/lib/main.dart`) integrating `ThemeController` and `FileFusionCoreController`.
 - **Added:** Comprehensive widget/integration test suite `apps/desktop/test/desktop_app_test.dart` (5 tests passing: desktop shell render, intake card inspection, batch streaming with cancellation, command palette triggers, and reactive theme switching).
 - **Changed:** Enhanced `FileFusionCoreController` with `removeInspection(index)` in `packages/filefusion_ui`, backfilled `a4bf6ed` (`stage-7.1.2`) in `docs/PROGRESS.md`, appended Entry 058 to `TODO.md`, and verified all 145 Rust workspace tests with `Cargo.toml`/`Cargo.lock` untouched.
+
+
+---
+
+## [0.7.4-stage7.2.2] — 2026-11-28
+
+### Subphase 7.2.2 — Flutter Mobile Application (`apps/mobile` for Android/iOS), Scoped Storage, Share Sheet & Visual Workflow Builder (`FR-WFL-002`) (Stage 7 Completion)
+- **Added:** Flutter Mobile application package `apps/mobile` (`filefusion_mobile`) supporting Android (API 29+, Scoped Storage compliant) and iOS 16+ (`PLAT-AND`, `PLAT-IOS`) with direct `filefusion_ui` workspace dependency.
+- **Added:** `ScopedStorageBridge` (`apps/mobile/lib/src/scoped_storage_bridge.dart`) abstracting Android SAF `content://` URIs and iOS security-scoped bookmarks into sandbox temp staging, alongside outbound share sheet triggers.
+- **Added:** Reusable Visual Workflow Builder (`packages/filefusion_ui/lib/src/workflow/`, `FR-WFL-002`, `UC-013`): `WorkflowNodeModel`, 10 typed actions (`Filter`, `Inspect`, `MetadataScrub`, `Compress`, `Convert`, `ArchivePack`, `PdfWatermark`, `PdfProtect`, `EncryptFfenc`, `DedupQuarantine`), interactive action palette modal, built-in Linear Media and Diamond Office templates, topological DAG cycle validation, and YAML/JSON export.
+- **Added:** `FileFusionMobileHome` mobile shell host (`apps/mobile/lib/src/mobile_shell_host.dart`) with bottom navigation bar (Intake, Workflows, Studios, Settings), incoming share sheet intake banner, scoped file picker, live batch progress streaming banner (`MobileProgressBanner`), and immediate cancellation with zero fake controls (`MOD-RULE-03`, `MOD-RULE-06`).
+- **Added:** `FileFusionMobileApp` (`apps/mobile/lib/src/mobile_app.dart`) and entrypoint (`apps/mobile/lib/main.dart`) wiring `ThemeController` and `FileFusionCoreController`.
+- **Added:** Comprehensive test suites in `apps/mobile/test/mobile_app_test.dart` (6 tests passing) and `packages/filefusion_ui/test/visual_workflow_builder_test.dart` (11 tests passing), bringing total passing Flutter tests to 52 across 12 suites with clean `dart analyze` and `dart format`.
+- **Changed:** Backfilled `caee237` (`stage-7.2.1`) in `docs/PROGRESS.md`, certified Stage 7 completion (`PLAT-WIN`, `PLAT-LIN`, `PLAT-MAC`, `PLAT-AND`, `PLAT-IOS`, `FR-WFL-002`), appended Entry 059 to `TODO.md`, and verified all 145 Rust workspace tests with `Cargo.toml`/`Cargo.lock` untouched.

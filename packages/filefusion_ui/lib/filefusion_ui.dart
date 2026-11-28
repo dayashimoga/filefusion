@@ -22,3 +22,5 @@ export 'src/theme/color_palette.dart';
 export 'src/theme/filefusion_theme.dart';
 export 'src/theme/theme_tokens.dart';
 export 'src/theme/typography.dart';
+export 'src/workflow/visual_workflow_builder.dart';
+export 'src/workflow/workflow_node_model.dart';

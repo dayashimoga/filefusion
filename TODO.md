@@ -571,3 +571,17 @@
 - [x] `[7.2.1]` Implement `FileFusionDesktopApp` root widget (`apps/desktop/lib/src/desktop_app.dart`) and entrypoint (`apps/desktop/lib/main.dart`) integrating `ThemeController` and `FileFusionCoreController`.
 - [x] `[7.2.1]` Add comprehensive integration test suite `apps/desktop/test/desktop_app_test.dart` (5 tests passing, covering initial render, intake inspection, batch progress streaming and cancellation, command palette actions, and theme switching).
 - [x] `[7.2.1]` Verify clean `dart analyze` (0 issues) and `dart format` across `apps/desktop` and `packages/filefusion_ui`, 35 total Flutter tests passing (5 desktop + 30 UI), and all 145 Cargo workspace tests passing with `Cargo.toml`/`Cargo.lock` untouched.
+
+
+---
+
+## [2026-11-28] Entry 059 — Stage 7 Subphase 7.2.2 Flutter Mobile Application (`apps/mobile` for Android/iOS), Scoped Storage, Share Sheet & Visual Workflow Builder (`FR-WFL-002`) (Stage 7 Completion)
+
+### Completed in Subphase 7.2.2
+- [x] `[7.2.2]` Scaffold and configure Flutter Mobile application package `apps/mobile` for Android and iOS (`PLAT-AND`, `PLAT-IOS`) with `filefusion_ui` workspace dependency, Android `minSdk = 29` (scoped storage compliant), and `Info.plist` document sharing permissions.
+- [x] `[7.2.2]` Implement `ScopedStorageBridge` (`apps/mobile/lib/src/scoped_storage_bridge.dart`) for staging `content://` and `sandbox://` URIs into sandbox temp storage and handling incoming/outbound system share sheets.
+- [x] `[7.2.2]` Implement reusable Visual Workflow Builder (`FR-WFL-002`, `UC-013`) in `packages/filefusion_ui/lib/src/workflow/`: `WorkflowNodeModel`, 10 typed action steps, built-in templates (Linear Media, Diamond Office), DAG cycle validation, and YAML/JSON serialization.
+- [x] `[7.2.2]` Implement `FileFusionMobileHome` (`apps/mobile/lib/src/mobile_shell_host.dart`) with 4-tab mobile navigation (Intake, Workflows, Studios, Settings), incoming share sheet banner, scoped file picker, live batch progress streaming, and `< 500 ms` cancellation (`MOD-RULE-03`, `MOD-RULE-06`).
+- [x] `[7.2.2]` Implement `FileFusionMobileApp` (`apps/mobile/lib/src/mobile_app.dart`) and entrypoint (`apps/mobile/lib/main.dart`) integrating `ThemeController` and `FileFusionCoreController`.
+- [x] `[7.2.2]` Add unit & widget tests in `packages/filefusion_ui/test/visual_workflow_builder_test.dart` (11 tests passing, bringing `filefusion_ui` to 41 tests) and `apps/mobile/test/mobile_app_test.dart` (6 tests passing).
+- [x] `[7.2.2]` Verify clean `dart analyze` (0 issues) and `dart format` across `apps/mobile`, `apps/desktop`, and `packages/filefusion_ui`, 52 total Flutter tests passing, and all 145 Cargo workspace tests passing with `Cargo.toml`/`Cargo.lock` untouched.

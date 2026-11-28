@@ -77,11 +77,11 @@ class _ProgressiveDisclosureCardState extends State<ProgressiveDisclosureCard> {
             child: LayoutBuilder(
               builder: (context, constraints) {
                 final isNarrow = constraints.maxWidth < 650;
-                final actionButtons = Row(
-                  mainAxisSize: isNarrow ? MainAxisSize.max : MainAxisSize.min,
-                  mainAxisAlignment: isNarrow
-                      ? MainAxisAlignment.end
-                      : MainAxisAlignment.start,
+                final actionButtons = Wrap(
+                  alignment: isNarrow ? WrapAlignment.end : WrapAlignment.start,
+                  spacing: FileFusionSpacing.sm,
+                  runSpacing: FileFusionSpacing.xs,
+                  crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
                     OutlinedButton.icon(
                       onPressed: () =>
@@ -94,7 +94,6 @@ class _ProgressiveDisclosureCardState extends State<ProgressiveDisclosureCard> {
                       ),
                       label: Text(_isExpanded ? 'Hide Advanced' : 'Advanced'),
                     ),
-                    const SizedBox(width: FileFusionSpacing.sm),
                     ElevatedButton.icon(
                       onPressed:
                           widget.isProcessing ? null : widget.onExecuteAction,
