@@ -9,12 +9,29 @@
 
 - **Stage:** Stage 8 — Web Application (`apps/web` for `PLAT-WEB`)
 - **Phase:** Phase 8.1 — WebAssembly Worker Bridge & SvelteKit 5 Web Foundation
-- **Subphase:** `8.1.1` — WebAssembly Worker Bridge (`packages/filefusion_wasm`), pure-Rust Tier 1 WASM compilation (`wasm32-unknown-unknown`), typed RPC protocol (`WorkerCommand`, `WorkerEvent`), zero-copy `Transferable` `ArrayBuffer` transfer, and `< 2 GB` tab memory ceiling guard
+- **Subphase:** `8.1.2` — SvelteKit 5 + Svelte 5 (runes) + TypeScript web application (`apps/web`), futuristic Light/Dark design tokens matching `packages/filefusion_ui` (`WCAG 2.1 AA`), 14-studio responsive navigation shell, universal drag-and-drop intake (`UXJ-01`), and `Ctrl+K` Command Palette (`UXJ-02`)
 - **Status:** `COMPLETE`
 
 ---
 
 ## Subphase Execution Log
+
+### Subphase 8.1.2 — SvelteKit 5 + Svelte 5 (runes) + TypeScript web application (`apps/web`), futuristic Light/Dark design tokens matching `packages/filefusion_ui` (`WCAG 2.1 AA`), 14-studio responsive navigation shell, universal drag-and-drop intake (`UXJ-01`), and `Ctrl+K` Command Palette (`UXJ-02`)
+
+| **Field** | **Detail** |
+| :--- | :--- |
+| **Stage** | Stage 8 — Web Application (`apps/web` for `PLAT-WEB`) |
+| **Phase** | Phase 8.1 — WebAssembly Worker Bridge & SvelteKit 5 Web Foundation |
+| **Subphase** | `8.1.2` — SvelteKit 5 + Svelte 5 (runes) + TypeScript web application (`apps/web`), futuristic Light/Dark design tokens matching `packages/filefusion_ui` (`WCAG 2.1 AA`), 14-studio responsive navigation shell, universal drag-and-drop intake (`UXJ-01`), and `Ctrl+K` Command Palette (`UXJ-02`) |
+| **Status** | `COMPLETE` |
+| **Assigned Agents** | Agent 6 (Web Engineer), Agent 7 (UI/UX Designer), Agent 8 (QA & Automation Engineer), Agent 12 (Independent Reviewer) |
+| **Planned Maximum Duration** | 4 hours |
+| **Actual Duration** | ~35 minutes |
+| **Acceptance Criteria** | 1. Initialize `apps/web` application using SvelteKit 2+, Svelte 5 (modern runes: `$state`, `$derived`, `$props`), and TypeScript strict mode with `@filefusion/wasm` dependency.<br>2. Implement futuristic Light/Dark design system with CSS custom properties matching `packages/filefusion_ui` (`FileFusionColors`, cyber cyan `#00E5FF`, vivid blue `#00B0FF`, dark surface `#0A0E17`/`#111927`, light surface `#F4F6F9`/`#FFFFFF`, `WCAG 2.1 AA` compliance) and reactive theme rune store (`theme.svelte.ts`).<br>3. Implement responsive 14-studio navigation shell (`StudioRail.svelte`, `StudioAppBar.svelte`) covering all 14 studios with icon, title, active status, offline indicator, and responsive collapse/mobile drawer.<br>4. Implement Universal Drag-and-Drop Intake (`UXJ-01`: `FileDropZone.svelte`, `InspectionCard.svelte`) with multi-file drag-and-drop, visual drop hover effects, file picker fallback, and real-time offline file inspection via `@filefusion/wasm` displaying magic bytes, MIME type, Shannon entropy, and spoofing alert banners.<br>5. Implement global `Ctrl+K` / `Cmd+K` Command Palette (`UXJ-02`: `CommandPalette.svelte`) with fuzzy search across 14 studios and operations, keyboard navigation, and instant execution callbacks.<br>6. Write unit and component tests with Vitest covering theme toggling, 14-studio navigation, inspection report rendering, and command palette filtering; ensure `pnpm check` (0 errors), `pnpm test` (100% pass), and workspace integrity checks pass clean. |
+| **Test Results** | `pnpm --dir apps/web check`: PASS (0 errors, 0 warnings); `pnpm --dir apps/web test`: PASS (21 tests passed across 5 suites); `pnpm --dir apps/web build`: PASS (static SPA build in `apps/web/build/`); `pnpm --dir packages/filefusion_wasm check & test`: PASS (16 tests passed); `cargo fmt --all -- --check`: PASS; `cargo clippy --workspace --all-targets --locked -- -D warnings`: PASS (0 warnings across workspace); `cargo test -p filefusion-wasm`: PASS (4 passed); `cargo test --workspace --locked`: PASS (149 passed across 16 crates); Agent 12 independent audit: **PASS** (100% compliant, 0 blocking defects, 0 fake functionality). |
+| **Files Changed** | `apps/web/*`, `packages/filefusion_wasm/src/types.ts`, `packages/filefusion_wasm/src/worker.ts`, `docs/PROGRESS.md`, `TODO.md`, `CHANGELOG.md` |
+| **Commit Reference** | Pending commit |
+| **Outstanding Issues** | None |
 
 ### Subphase 8.1.1 — WebAssembly Worker Bridge (`packages/filefusion_wasm`), pure-Rust Tier 1 WASM compilation (`wasm32-unknown-unknown`), typed RPC protocol (`WorkerCommand`, `WorkerEvent`), zero-copy `Transferable` `ArrayBuffer` transfer, and `< 2 GB` tab memory ceiling guard
 
@@ -1158,6 +1175,6 @@
 | Subphase | Title | Status | Assigned Agent(s) | Planned Max Budget |
 | :--- | :--- | :--- | :--- | :--- |
 | `8.1.1` | WebAssembly Worker Bridge (`packages/filefusion_wasm`), pure-Rust Tier 1 WASM compilation (`wasm32-unknown-unknown`), typed RPC protocol (`WorkerCommand`, `WorkerEvent`), zero-copy `Transferable` `ArrayBuffer` transfer, and `< 2 GB` tab memory ceiling guard | `COMPLETE` | Agent 6, Agent 2, Agent 8, Agent 12 | 4 hours |
-| `8.1.2` | SvelteKit 5 + Svelte 5 (runes) + TypeScript web application (`apps/web`), futuristic Light/Dark design tokens matching `packages/filefusion_ui` (`WCAG 2.1 AA`), 14-studio responsive navigation shell, universal drag-and-drop intake (`UXJ-01`), and `Ctrl+K` Command Palette (`UXJ-02`) | `UPCOMING` | Agent 6, Agent 7, Agent 8, Agent 12 | 4 hours |
+| `8.1.2` | SvelteKit 5 + Svelte 5 (runes) + TypeScript web application (`apps/web`), futuristic Light/Dark design tokens matching `packages/filefusion_ui` (`WCAG 2.1 AA`), 14-studio responsive navigation shell, universal drag-and-drop intake (`UXJ-01`), and `Ctrl+K` Command Palette (`UXJ-02`) | `COMPLETE` | Agent 6, Agent 7, Agent 8, Agent 12 | 4 hours |
 | `8.2.1` | Web Studio operations (Compression, Conversion, PDF Studio, Batch queue streaming with `< 500 ms` cancellation, Progressive Disclosure, and Visual Diff Viewer with side-by-side / slider mode) | `UPCOMING` | Agent 6, Agent 7, Agent 8, Agent 12 | 4 hours |
 | `8.2.2` | Visual Workflow Web Canvas, optional Stage 10 REST API offload client (`FR-CLD-001`), OPFS/IndexedDB storage handling, comprehensive Vitest / Playwright test suite, WCAG 2.1 AA audit, and Stage 8 certification (`PLAT-WEB`) | `UPCOMING` | Agent 6, Agent 8, Agent 10, Agent 12 | 4 hours |

@@ -1,0 +1,401 @@
+<script lang="ts">
+  import { navigation } from '$lib/navigation/navigation.svelte';
+  import { STUDIOS, type StudioId } from '$lib/navigation/studios';
+  import FileDropZone, { type InspectedItem } from '$lib/components/intake/FileDropZone.svelte';
+  import InspectionCard from '$lib/components/intake/InspectionCard.svelte';
+  import StudioIcon from '$lib/components/icons/StudioIcon.svelte';
+  import UiIcon from '$lib/components/icons/UiIcon.svelte';
+
+  let inspectedItems = $state<InspectedItem[]>([]);
+
+  function handleFilesInspected(items: InspectedItem[]) {
+    inspectedItems = [...items, ...inspectedItems];
+  }
+
+  function handleDismissInspection(index: number) {
+    inspectedItems = inspectedItems.filter((_, i) => i !== index);
+  }
+
+  function handleClearAllInspections() {
+    inspectedItems = [];
+  }
+
+  const quickStudios: StudioId[] = ['convert', 'compress', 'pdf', 'image', 'archive', 'workflows'];
+</script>
+
+{#if navigation.activeStudioId === 'workspace'}
+  <!-- Workspace / Home Studio View -->
+  <div class="workspace-view">
+    <!-- Welcome Header -->
+    <section class="hero-section">
+      <div class="hero-badge">
+        <UiIcon name="sparkles" size={14} color="var(--ff-primary)" />
+        <span>Universal File Intelligence, Transformation &amp; Optimization</span>
+      </div>
+      <h1 class="hero-title">FileFusion Web Studio</h1>
+      <p class="hero-desc">
+        Local-first file transformation platform running Tier 1 Rust engines directly inside your browser via WebAssembly. High performance, zero server uploads, 100% offline privacy.
+      </p>
+    </section>
+
+    <!-- Universal Drag-and-Drop Intake (UXJ-01) -->
+    <section class="intake-section" aria-label="File Intake">
+      <FileDropZone onFilesInspected={handleFilesInspected} />
+    </section>
+
+    <!-- Inspection Results Queue -->
+    {#if inspectedItems.length > 0}
+      <section class="inspections-section" aria-label="Inspected Files">
+        <div class="section-header">
+          <div class="header-titles">
+            <h2 class="section-title">Inspected Files &amp; Recommendations</h2>
+            <span class="count-badge">{inspectedItems.length} file{inspectedItems.length === 1 ? '' : 's'}</span>
+          </div>
+          <button
+            type="button"
+            class="clear-all-btn"
+            onclick={handleClearAllInspections}
+          >
+            Clear All
+          </button>
+        </div>
+
+        <div class="inspections-grid">
+          {#each inspectedItems as item, idx}
+            <InspectionCard
+              fileName={item.file.name}
+              report={item.report}
+              onDismiss={() => handleDismissInspection(idx)}
+            />
+          {/each}
+        </div>
+      </section>
+    {/if}
+
+    <!-- Quick Studio Launchers Grid -->
+    <section class="quick-studios-section" aria-label="Available Studios">
+      <div class="section-header">
+        <h2 class="section-title">Explore Specialized Studios</h2>
+      </div>
+      <div class="quick-studios-grid">
+        {#each quickStudios as studioId}
+          {@const studio = STUDIOS.find((s) => s.id === studioId)}
+          {#if studio}
+            <button
+              type="button"
+              class="quick-card"
+              onclick={() => navigation.selectStudio(studio.id)}
+            >
+              <div class="card-icon-box">
+                <StudioIcon id={studio.id} size={22} color="var(--ff-primary)" />
+              </div>
+              <div class="card-text">
+                <h3 class="card-title">{studio.title}</h3>
+                <p class="card-desc">{studio.description}</p>
+              </div>
+              <div class="card-arrow" aria-hidden="true">
+                <UiIcon name="arrow-right" size={16} color="var(--ff-text-muted)" />
+              </div>
+            </button>
+          {/if}
+        {/each}
+      </div>
+    </section>
+  </div>
+{:else}
+  <!-- Dedicated Studio View -->
+  <div class="studio-workspace-view">
+    <div class="studio-hero">
+      <div class="studio-hero-icon">
+        <StudioIcon id={navigation.activeStudio.id} size={32} color="var(--ff-primary)" />
+      </div>
+      <div class="studio-hero-text">
+        <h1 class="studio-hero-title">{navigation.activeStudio.title}</h1>
+        <p class="studio-hero-desc">{navigation.activeStudio.description}</p>
+      </div>
+      <button
+        type="button"
+        class="return-btn"
+        onclick={() => navigation.selectStudio('workspace')}
+      >
+        <span>&larr; Back to Home</span>
+      </button>
+    </div>
+
+    <!-- Active Studio Drop Zone -->
+    <section class="intake-section">
+      <FileDropZone onFilesInspected={handleFilesInspected} />
+    </section>
+
+    <!-- Inspection Results Queue for current studio -->
+    {#if inspectedItems.length > 0}
+      <section class="inspections-section">
+        <div class="section-header">
+          <div class="header-titles">
+            <h2 class="section-title">Files Loaded in {navigation.activeStudio.shortName}</h2>
+            <span class="count-badge">{inspectedItems.length}</span>
+          </div>
+          <button
+            type="button"
+            class="clear-all-btn"
+            onclick={handleClearAllInspections}
+          >
+            Clear All
+          </button>
+        </div>
+
+        <div class="inspections-grid">
+          {#each inspectedItems as item, idx}
+            <InspectionCard
+              fileName={item.file.name}
+              report={item.report}
+              onDismiss={() => handleDismissInspection(idx)}
+            />
+          {/each}
+        </div>
+      </section>
+    {/if}
+  </div>
+{/if}
+
+<style>
+  .workspace-view, .studio-workspace-view {
+    display: flex;
+    flex-direction: column;
+    gap: 36px;
+  }
+
+  .hero-section {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    max-width: 800px;
+  }
+
+  .hero-badge {
+    align-self: flex-start;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 4px 12px;
+    border-radius: var(--ff-radius-full);
+    background: var(--ff-surface-card);
+    border: 1px solid var(--ff-border);
+    font-size: 0.75rem;
+    font-weight: 500;
+    color: var(--ff-primary);
+  }
+
+  .hero-title {
+    font-size: 2.25rem;
+    font-weight: 700;
+    color: var(--ff-text-primary);
+    letter-spacing: -0.03em;
+    line-height: 1.2;
+    margin: 0;
+  }
+
+  .hero-desc {
+    font-size: 1rem;
+    color: var(--ff-text-secondary);
+    line-height: 1.6;
+    margin: 0;
+  }
+
+  .section-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 16px;
+  }
+
+  .header-titles {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .section-title {
+    font-size: 1.125rem;
+    font-weight: 600;
+    color: var(--ff-text-primary);
+    margin: 0;
+  }
+
+  .count-badge {
+    padding: 2px 8px;
+    border-radius: var(--ff-radius-full);
+    background: var(--ff-surface-card);
+    border: 1px solid var(--ff-border);
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: var(--ff-primary);
+  }
+
+  .clear-all-btn {
+    font-size: 0.8125rem;
+    color: var(--ff-text-muted);
+    padding: 4px 8px;
+    border-radius: var(--ff-radius-sm);
+    transition: color var(--ff-transition-speed);
+  }
+
+  .clear-all-btn:hover {
+    color: var(--ff-danger);
+  }
+
+  .inspections-grid {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+
+  .quick-studios-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+    gap: 16px;
+  }
+
+  .quick-card {
+    display: flex;
+    align-items: flex-start;
+    gap: 16px;
+    padding: 20px;
+    background: var(--ff-surface);
+    border: 1px solid var(--ff-border);
+    border-radius: var(--ff-radius-lg);
+    text-align: left;
+    transition: all var(--ff-transition-speed) var(--ff-ease);
+    box-shadow: var(--ff-shadow-sm);
+    position: relative;
+  }
+
+  .quick-card:hover {
+    background: var(--ff-surface-card);
+    border-color: var(--ff-primary);
+    transform: translateY(-2px);
+    box-shadow: var(--ff-shadow-md), 0 0 15px var(--ff-primary-glow);
+  }
+
+  .card-icon-box {
+    width: 44px;
+    height: 44px;
+    border-radius: var(--ff-radius-md);
+    background: var(--ff-surface-card);
+    border: 1px solid var(--ff-border);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+
+  .quick-card:hover .card-icon-box {
+    border-color: var(--ff-primary);
+  }
+
+  .card-text {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
+  }
+
+  .card-title {
+    font-size: 0.9375rem;
+    font-weight: 600;
+    color: var(--ff-text-primary);
+    margin: 0;
+  }
+
+  .card-desc {
+    font-size: 0.8125rem;
+    color: var(--ff-text-secondary);
+    line-height: 1.4;
+    margin: 0;
+  }
+
+  .card-arrow {
+    align-self: center;
+    transition: transform var(--ff-transition-speed);
+  }
+
+  .quick-card:hover .card-arrow {
+    transform: translateX(4px);
+  }
+
+  .studio-hero {
+    display: flex;
+    align-items: center;
+    gap: 20px;
+    padding: 24px;
+    background: var(--ff-surface);
+    border: 1px solid var(--ff-border);
+    border-radius: var(--ff-radius-lg);
+    box-shadow: var(--ff-shadow-sm);
+  }
+
+  .studio-hero-icon {
+    width: 56px;
+    height: 56px;
+    border-radius: var(--ff-radius-lg);
+    background: var(--ff-surface-card);
+    border: 1px solid var(--ff-border);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+
+  .studio-hero-text {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .studio-hero-title {
+    font-size: 1.5rem;
+    font-weight: 700;
+    color: var(--ff-text-primary);
+    margin: 0;
+  }
+
+  .studio-hero-desc {
+    font-size: 0.875rem;
+    color: var(--ff-text-secondary);
+    margin: 0;
+  }
+
+  .return-btn {
+    padding: 8px 16px;
+    border-radius: var(--ff-radius-md);
+    background: var(--ff-surface-card);
+    border: 1px solid var(--ff-border);
+    color: var(--ff-text-primary);
+    font-size: 0.8125rem;
+    font-weight: 500;
+    transition: all var(--ff-transition-speed);
+  }
+
+  .return-btn:hover {
+    background: var(--ff-surface-hover);
+    border-color: var(--ff-primary);
+  }
+
+  @media (max-width: 640px) {
+    .hero-title {
+      font-size: 1.75rem;
+    }
+
+    .studio-hero {
+      flex-direction: column;
+      align-items: flex-start;
+    }
+
+    .return-btn {
+      align-self: stretch;
+      text-align: center;
+    }
+  }
+</style>

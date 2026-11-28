@@ -563,12 +563,16 @@ function escapeHtml(s: string): string {
 }
 
 // Browser Web Worker self-registration when loaded in worker context
+type WorkerPoster = {
+  postMessage: (msg: unknown, opts?: { transfer?: Transferable[] }) => void;
+};
+
 if (
   typeof self !== 'undefined' &&
-  typeof (self as unknown as DedicatedWorkerGlobalScope).postMessage === 'function'
+  typeof (self as unknown as WorkerPoster).postMessage === 'function'
 ) {
   const host = new FileFusionWorkerHost((event, transfer) => {
-    (self as unknown as DedicatedWorkerGlobalScope).postMessage(
+    (self as unknown as WorkerPoster).postMessage(
       event,
       transfer ? { transfer } : undefined,
     );

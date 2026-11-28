@@ -12,6 +12,8 @@ export interface WasmInspectionReport {
   entropy: number;
   blake3Hash: string;
   suggestedActions: string[];
+  magicBytesHex?: string;
+  spoofReason?: string;
 }
 
 export interface WasmCompressionOptions {
