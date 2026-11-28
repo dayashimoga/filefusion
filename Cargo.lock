@@ -1084,6 +1084,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "flutter-bridge"
+version = "0.1.0-alpha.1"
+dependencies = [
+ "codec-registry",
+ "file-core",
+ "hardware-acceleration",
+ "job-manager",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.21",
+ "tokio",
+ "tracing",
+]
+
+[[package]]
 name = "funty"
 version = "2.0.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"

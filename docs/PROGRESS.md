@@ -7,14 +7,31 @@
 
 ## Current Active Subphase
 
-- **Stage:** Stage 6 — Workflow Automation
-- **Phase:** Phase 6.2 — DAG Execution Engine & Workflow CLI
-- **Subphase:** `6.2.2` — Stage 6 CLI (`filefusion workflow`, batch `--mirror-root`/`--template`) & multi-step DAG corpus tests
+- **Stage:** Stage 7 — Flutter Desktop, Mobile & Shared UI Kit
+- **Phase:** Phase 7.1 — Flutter Rust Bridge & Shared UI Foundation
+- **Subphase:** `7.1.1` — Flutter bridge crate (`crates/flutter-bridge` / FFI contract), shared UI kit (`packages/filefusion_ui`), FFI models & Light/Dark theme engine
 - **Status:** `COMPLETE`
 
 ---
 
 ## Subphase Execution Log
+
+### Subphase 7.1.1 — Flutter bridge crate (`crates/flutter-bridge` / FFI contract), shared UI kit (`packages/filefusion_ui`), FFI models & Light/Dark theme engine
+
+| Field | Detail |
+| :--- | :--- |
+| **Stage** | Stage 7 — Flutter Desktop, Mobile & Shared UI Kit |
+| **Phase** | Phase 7.1 — Flutter Rust Bridge & Shared UI Foundation |
+| **Subphase** | `7.1.1` — Flutter bridge crate (`crates/flutter-bridge` / FFI contract), shared UI kit (`packages/filefusion_ui`), FFI models & Light/Dark theme engine |
+| **Status** | `COMPLETE` |
+| **Assigned Agents** | Agent 5 (Flutter Engineer), Agent 7 (UI/UX Designer), Agent 2 (Rust Core Engineer), Agent 8 (QA & Automation Engineer), Agent 12 (Independent Reviewer) |
+| **Planned Maximum Duration** | 4 hours |
+| **Actual Duration** | ~15 minutes |
+| **Acceptance Criteria** | 1. Implement L6 Rust bridge crate `crates/flutter-bridge` exporting safe FFI entrypoint contracts (`init_core`, `run_doctor`, `inspect_paths`, `submit_batch_job`, `cancel_job`, `query_history`) delegating to `JobManager`, `file-core`, and `codec-registry` (`docs/CONTRACTS.md` §5.1, `MOD-RULE-03`).<br>2. Set up shared Flutter package `packages/filefusion_ui` with clean analysis options, DTO models matching Rust schemas (`FrbResourceLimits`, `FrbDoctorReport`, `FrbInspectionReport`, `FrbBatchRequest`, `FrbProgressEvent`, `FrbJobSummary`, `FrbError`), and abstract/in-memory `FileFusionBridge` interface.<br>3. Implement futuristic Light/Dark Design System (`NFR-UX-001`, `MOD-RULE-06`) in `packages/filefusion_ui` with strict WCAG 2.1 AA contrast compliance (>= 4.5:1 text, >= 3:1 UI components), Material 3 ThemeData, typography hierarchy, and reactive `ThemeController`.<br>4. Write comprehensive tests in Rust (`cargo test -p flutter-bridge`) and Flutter (`flutter test packages/filefusion_ui`) covering DTO serialization, contrast ratios, and theme tokens; backfill `ce82048` (`stage-6.2.2`) in `docs/PROGRESS.md`, append Entry 056 to `TODO.md`/`CHANGELOG.md`, pass Agent 12 audit, commit, tag `stage-7.1.1`, and push. |
+| **Test Results** | `cargo fmt --all -- --check`: PASS; `cargo clippy --workspace --all-targets --locked -- -D warnings`: PASS (0 warnings across 15 crates); `cargo clippy --no-default-features --features wasm --locked -- -D warnings` (9 WASM crates): PASS (0 warnings); `cargo test --workspace --locked`: 145 passed, 0 failed (`codec-registry`: 3, `compression-archive`: 5, `compression-audio`: 4, `compression-core`: 3, `compression-image`: 3, `compression-office`: 3, `compression-pdf`: 11, `compression-video`: 4, `conversion-core`: 8, `file-core`: 29, `filefusion` unit: 1, `cli_smoke`: 21, `flutter-bridge`: 3, `hardware-acceleration`: 3, `job-manager`: 27, `optimization-engine`: 10, `quality-engine`: 2, `validation-engine`: 5); `flutter test packages/filefusion_ui`: PASS (15 passed, 0 failed); `dart analyze packages/filefusion_ui`: PASS (0 issues); `dart format --output=none --set-exit-if-changed packages/filefusion_ui`: PASS; Agent 12 independent audit: **PASS**; `Cargo.lock`: synced. |
+| **Files Changed** | `Cargo.toml`, `Cargo.lock`, `crates/flutter-bridge/*`, `packages/filefusion_ui/*`, `docs/PROGRESS.md`, `TODO.md`, `CHANGELOG.md` |
+| **Commit Reference** | Tagged `stage-7.1.1` on `main` (pushed to `origin`; exact SHA backfilled in `7.1.2`) |
+| **Outstanding Issues** | None |
 
 ### Subphase 6.2.2 — Stage 6 CLI (`filefusion workflow`, batch `--mirror-root`/`--template`) & multi-step DAG corpus tests (Stage 6 Completion)
 
@@ -30,7 +47,7 @@
 | **Acceptance Criteria** | 1. Implement `apps/cli/src/stage6_cmds.rs` and wire `Commands::Workflow` (`samples`, `presets`, `export`, `validate`, `plan`, `run` with `--secret-file`, `--mirror-root`, `--dry-run`, `--fail-fast`, `--json`) and `Commands::Batch` (`--mirror-root`, `--template`, `--to`, `--profile`, `--strip-metadata`, `--dry-run`, `--overwrite`/`--skip-existing`, `--json`), plus `--mirror-root`/`--template` on `compress`/`convert` in `apps/cli/src/main.rs` (`FR-WFL-001`, `FR-BAT-002`, `MOD-RULE-03`).<br>2. Support multi-step dry-run virtual intermediate inspection in `crates/job-manager/src/workflow_executor.rs` (`ArtifactEntry::simulated_format`) without bypassing disk existence on real inputs/executions.<br>3. Add 4 end-to-end Stage 6 CLI & DAG corpus tests in `apps/cli/tests/cli_smoke.rs` (`cli_workflow_validate_plan_export_and_samples_e2e`, `cli_workflow_run_linear_media_tar_zst_e2e`, `cli_workflow_run_diamond_fanout_and_decrypt_e2e`, `cli_batch_mirror_root_and_date_template_corpus_e2e`; `21` total in `cli_smoke`, `142` native workspace tests / `102` WASM-featured tests across 12 crates passing with zero warnings and `Cargo.toml`/`Cargo.lock` untouched), backfill `f5765ef` (`stage-6.2.1`) onto `6.2.1`, append Entry 055 to `TODO.md`/`CHANGELOG.md`, pass Agent 12 audit, commit, tag `stage-6.2.2`, and push. |
 | **Test Results** | `cargo fmt --all -- --check`: PASS; `cargo clippy --workspace --all-targets --locked -- -D warnings`: PASS (0 warnings); `cargo clippy --no-default-features --features wasm --locked -- -D warnings` (9 WASM crates): PASS (0 warnings); `cargo test --workspace --locked`: 142 passed, 0 failed (`codec-registry`: 3, `compression-archive`: 5, `compression-audio`: 4, `compression-core`: 3, `compression-image`: 3, `compression-office`: 3, `compression-pdf`: 11, `compression-video`: 4, `conversion-core`: 8, `file-core`: 29, `filefusion` unit: 1, `cli_smoke`: 21, `hardware-acceleration`: 3, `job-manager`: 27, `optimization-engine`: 10, `quality-engine`: 2, `validation-engine`: 5); WASM-featured unit tests (12 crates): 102 passed, 0 failed; Agent 12 independent audit: **PASS**; `Cargo.lock`: untouched. |
 | **Files Changed** | `apps/cli/src/{main.rs,stage6_cmds.rs}`, `apps/cli/tests/cli_smoke.rs`, `crates/job-manager/src/workflow_executor.rs`, `docs/PROGRESS.md`, `TODO.md`, `CHANGELOG.md` |
-| **Commit Reference** | Tagged `stage-6.2.2` on `main` (pushed to `origin`; exact SHA backfilled in `7.1.1`) |
+| **Commit Reference** | `ce82048` (`tag stage-6.2.2` on `main`, pushed to `origin`) |
 | **Outstanding Issues** | None |
 
 ### Subphase 6.2.1 — L5 DAG pipeline executor (`JobManager::execute_workflow`) & multi-step fan-out/conditional routing
@@ -1045,7 +1062,7 @@
 
 ---
 
-## Upcoming Subphases Queue (Stage 6 — Workflow Automation)
+## Completed Subphases (Stage 6 — Workflow Automation)
 
 | Subphase | Title | Status | Assigned Agent(s) | Planned Max Budget |
 | :--- | :--- | :--- | :--- | :--- |
@@ -1053,3 +1070,14 @@
 | `6.1.2` | Declarative JSON/YAML DAG workflow definition, validator & topological graph planner (`job-manager/src/workflow.rs`) | `COMPLETE` | Agent 3, Agent 2, Agent 9, Agent 12 | 4 hours |
 | `6.2.1` | L5 DAG pipeline executor (`JobManager::execute_workflow`) & multi-step fan-out/conditional routing | `COMPLETE` | Agent 2, Agent 3, Agent 8, Agent 12 | 4 hours |
 | `6.2.2` | Stage 6 CLI (`filefusion workflow`, batch `--mirror-root`/`--template`) & multi-step DAG corpus tests | `COMPLETE` | Agent 2, Agent 8, Agent 9, Agent 12 | 3 hours |
+
+---
+
+## Upcoming Subphases Queue (Stage 7 — Flutter Desktop, Mobile & Shared UI Kit)
+
+| Subphase | Title | Status | Assigned Agent(s) | Planned Max Budget |
+| :--- | :--- | :--- | :--- | :--- |
+| `7.1.1` | Flutter bridge crate (`crates/flutter-bridge` / FFI contract), shared UI kit (`packages/filefusion_ui`), FFI models & Light/Dark theme engine | `COMPLETE` | Agent 5, Agent 7, Agent 2, Agent 8, Agent 12 | 4 hours |
+| `7.1.2` | Shared UI 14-studio navigation shell, universal drag-and-drop intake (`UXJ-01`), `Ctrl+K` Command Palette (`UXJ-02`), and progressive disclosure controls (`UXJ-03`) | `QUEUED` | Agent 5, Agent 7, Agent 8, Agent 12 | 4 hours |
+| `7.2.1` | Flutter Desktop application (`apps/desktop` for Windows/Linux/macOS) with native windowing, file pickers, real-time batch queue/progress streaming, and local build verification (`PLAT-WIN`, `PLAT-LIN`, `PLAT-MAC`) | `QUEUED` | Agent 5, Agent 8, Agent 10, Agent 12 | 4 hours |
+| `7.2.2` | Flutter Mobile application (`apps/mobile` for Android/iOS) with scoped storage, platform share sheets, Visual Workflow Builder (`FR-WFL-002`), widget/integration test suite, and Stage 7 certification (`PLAT-AND`, `PLAT-IOS`) | `QUEUED` | Agent 5, Agent 7, Agent 8, Agent 12 | 4 hours |

@@ -16,6 +16,7 @@ members = [
     "crates/optimization-engine",
     "crates/conversion-core",
     "crates/job-manager",
+    "crates/flutter-bridge",
     "apps/cli",
 ]
 
@@ -82,6 +83,7 @@ compression-office = { path = "crates/compression-office" }
 optimization-engine = { path = "crates/optimization-engine" }
 conversion-core = { path = "crates/conversion-core" }
 job-manager = { path = "crates/job-manager" }
+flutter-bridge = { path = "crates/flutter-bridge" }
 
 [workspace.lints.rust]
 unsafe_code = "forbid"

@@ -483,3 +483,13 @@
 - **Added:** Stage 6 CLI adapters (`apps/cli/src/stage6_cmds.rs` wired via `apps/cli/src/main.rs`) providing `filefusion workflow <samples|presets|export|validate|plan|run>` (`--secret-file`, `--mirror-root`, `--dry-run`, `--fail-fast`, `--json`), `filefusion batch` (`--mirror-root`, `--template`, `--to`, `--profile`, `--dry-run`), and `--mirror-root` / `--template` options on `filefusion compress` & `convert` (`FR-WFL-001`, `FR-BAT-002`).
 - **Added:** 4 end-to-end Stage 6 CLI corpus tests in `apps/cli/tests/cli_smoke.rs` (bringing `cli_smoke` to 21 tests, `142` total native workspace tests, and `102` WASM-featured tests across 12 crates) covering workflow validation/planning/YAML export, cycle rejection, linear `.png` -> `.webp` -> `.tar.zst` execution, diamond fan-out PDF watermark + Markdown -> HTML + ZIP + `.ffenc` decrypt verification, directory mirroring, `{date}` templates, and traversal blocking.
 - **Changed:** Enhanced multi-step `dry_run` intermediate format routing in `crates/job-manager/src/workflow_executor.rs`, backfilled `f5765ef` (`stage-6.2.1`) in `docs/PROGRESS.md`, and appended Entry 055 to `TODO.md` with `Cargo.toml` and `Cargo.lock` untouched.
+
+---
+
+## [0.7.1-stage7.1.1] — 2026-11-28
+
+### Subphase 7.1.1 — Flutter Bridge Crate (`crates/flutter-bridge`), Shared UI Package (`packages/filefusion_ui`), FFI Models & Light/Dark Theme Engine
+- **Added:** New L6 Rust bridge crate `crates/flutter-bridge` (`#![forbid(unsafe_code)]`, `MOD-RULE-03`) providing `FlutterBridge` and typed DTO schemas (`FrbResourceLimits`, `FrbDoctorReport`, `FrbCodecInfo`, `FrbToolInfo`, `FrbInspectionReport`, `FrbBatchRequest`, `FrbProgressEvent`, `FrbJobSummary`, `FrbHistoryFilter`, `FrbError`) delegating directly to `JobManager`, `file-core`, `codec-registry`, and `hardware-acceleration`.
+- **Added:** Shared Flutter package `packages/filefusion_ui` (`MOD-RULE-06`) establishing `FileFusionBridge` abstract contract, `InMemoryFileFusionBridge` for test/headless execution, matching Dart DTO models with full JSON serialization, `ThemeController`, and `FileFusionCoreController`.
+- **Added:** Futuristic Light and Dark theme tokens (`NFR-UX-001`) with Material 3 ThemeData generation, 4px grid spacing (`FileFusionSpacing`), border radii (`FileFusionRadii`), motion durations, typography hierarchy (`FileFusionTypography`), and automated mathematical verification of WCAG 2.1 AA contrast compliance (>= 4.5:1 text, >= 3.0:1 UI components).
+- **Changed:** Backfilled `ce82048` (`stage-6.2.2`) in `docs/PROGRESS.md`, initialized Stage 7 queue, verified all 145 Rust workspace tests, 15 Flutter tests, clean `dart analyze`, and clean `dart format`.

@@ -1,0 +1,19 @@
+name: filefusion_ui
+description: Shared UI kit, Light/Dark futuristic design tokens, WCAG 2.1 AA theme engine, and FFI bridge models for FileFusion.
+version: 0.1.0-alpha.1
+publish_to: 'none'
+
+environment:
+  sdk: '>=3.0.0 <4.0.0'
+  flutter: '>=3.0.0'
+
+dependencies:
+  flutter:
+    sdk: flutter
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+
+flutter:
