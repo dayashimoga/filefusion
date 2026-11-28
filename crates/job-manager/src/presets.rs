@@ -555,7 +555,7 @@ pub(crate) fn validate_slug_id(id: &str, field_name: &str) -> FileFusionResult<(
     Ok(())
 }
 
-fn write_json_atomic<T: Serialize>(path: &Path, value: &T) -> FileFusionResult<()> {
+pub(crate) fn write_json_atomic<T: Serialize>(path: &Path, value: &T) -> FileFusionResult<()> {
     let json = serde_json::to_string_pretty(value).map_err(|err| {
         FileFusionError::new(
             ErrorCode::IntInvariant,

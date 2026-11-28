@@ -9,12 +9,29 @@
 
 - **Stage:** Stage 6 — Workflow Automation
 - **Phase:** Phase 6.1 — Batch Templates, Mirroring & Declarative DAG Graph Engine
-- **Subphase:** `6.1.1` — Batch output naming templates (`YYYY-MM-DD` `{date}`, mirroring), reusable preset store (JSON/YAML) & local schedule evaluator (`file-core`, `job-manager`)
+- **Subphase:** `6.1.2` — Declarative JSON/YAML DAG workflow definition, validator & topological graph planner (`job-manager/src/workflow.rs`)
 - **Status:** `COMPLETE`
 
 ---
 
 ## Subphase Execution Log
+
+### Subphase 6.1.2 — Declarative JSON/YAML DAG workflow definition, validator & topological graph planner (`job-manager/src/workflow.rs`)
+
+| Field | Detail |
+| :--- | :--- |
+| **Stage** | Stage 6 — Workflow Automation |
+| **Phase** | Phase 6.1 — Batch Templates, Mirroring & Declarative DAG Graph Engine |
+| **Subphase** | `6.1.2` — Declarative JSON/YAML DAG workflow definition, validator & topological graph planner (`job-manager/src/workflow.rs`) |
+| **Status** | `COMPLETE` |
+| **Assigned Agents** | Agent 3 (Compression & Codec Engineer), Agent 2 (Rust Core Engineer), Agent 9 (Security Engineer), Agent 12 (Independent Reviewer) |
+| **Planned Maximum Duration** | 4 hours |
+| **Actual Duration** | ~10 minutes |
+| **Acceptance Criteria** | 1. Implement `crates/job-manager/src/workflow.rs` and re-export from `crates/job-manager/src/lib.rs` (`FR-WFL-001`, `FR-BAT-002`): declarative `WorkflowDefinition`, `WorkflowNode`, `WorkflowCondition` routing predicate (`domains`, `formats`, `extensions`, byte size bounds, `require_parent_success`), and 10 typed `WorkflowAction` variants (`Filter`, `Inspect`, `MetadataScrub`, `Compress`, `Convert`, `ArchivePack`, `PdfWatermark`, `PdfProtect`, `EncryptFfenc`, `DedupQuarantine`) with `passphrase_env` reference-only security (`NFR-SEC-002`).<br>2. Support portable JSON & YAML parsing/export (`parse_workflow_str`, `export_workflow_yaml`, `export_workflow_json` via `conversion-core::tabular`), structural & security validator (`validate_workflow`), deterministic Kahn layered topological planner (`plan_workflow`), 2 built-in sample workflows (linear `watch-media-scrub-webp-archive` and diamond `office-pdf-archive-encrypt`), and atomic `JobManager` CRUD persistence.<br>3. Backfill `cf62d47` (`stage-6.1.1`) onto `6.1.1` in `docs/PROGRESS.md`, pass `cargo fmt --all -- --check`, native & WASM Clippy (`-D warnings`), `cargo test --workspace --locked` (`135` passed), and 12-crate WASM-featured tests (`99` passed) with `Cargo.toml`/`Cargo.lock` untouched, append `TODO.md` Entry 053 & `CHANGELOG.md` `[0.6.1-stage6.1.2]`, pass Agent 12 independent audit, commit, tag `stage-6.1.2`, and push. |
+| **Test Results** | `cargo fmt --all -- --check`: PASS; `cargo clippy --workspace --all-targets --locked -- -D warnings`: PASS (0 warnings); `cargo clippy --no-default-features --features wasm --locked -- -D warnings` (9 WASM crates): PASS (0 warnings); `cargo test --workspace --locked`: 135 passed, 0 failed (`codec-registry`: 3, `compression-archive`: 5, `compression-audio`: 4, `compression-core`: 3, `compression-image`: 3, `compression-office`: 3, `compression-pdf`: 11, `compression-video`: 4, `conversion-core`: 8, `file-core`: 29, `filefusion` unit: 1, `cli_smoke`: 17, `hardware-acceleration`: 3, `job-manager`: 24, `optimization-engine`: 10, `quality-engine`: 2, `validation-engine`: 5); WASM-featured unit tests (12 crates): 99 passed, 0 failed; Agent 12 independent audit: **PASS**; `Cargo.lock`: untouched. |
+| **Files Changed** | `crates/job-manager/src/{lib.rs,presets.rs,workflow.rs}`, `docs/PROGRESS.md`, `TODO.md`, `CHANGELOG.md` |
+| **Commit Reference** | Tagged `stage-6.1.2` on `main` (pushed to `origin`; exact SHA backfilled in `6.2.1`) |
+| **Outstanding Issues** | None |
 
 ### Subphase 6.1.1 — Batch output naming templates (`YYYY-MM-DD` `{date}`, mirroring), reusable preset store (JSON/YAML) & local schedule evaluator (`file-core`, `job-manager`)
 
@@ -30,7 +47,7 @@
 | **Acceptance Criteria** | 1. Upgrade `crates/file-core/src/pipeline.rs` and export from `crates/file-core/src/lib.rs` (`FR-BAT-002`): pure-Rust UTC calendar `utc_date_from_unix_secs` replacing hardcoded `"today"` in `{date}` templates, plus `resolve_mirrored_output_destination` preserving safe relative directory trees under `mirror_root` while rejecting out-of-root / `..` traversal (`ErrorCode::SecTraversal`) and honoring `CollisionPolicy::{Skip, RenameWithSuffix, OverwriteWithBackup}`.<br>2. Implement `crates/job-manager/src/presets.rs` and wire into `crates/job-manager/src/lib.rs` (`FR-LOC-002`): 5 factory built-in `OptimizationPreset` entries, JSON/YAML import/export (`export_preset_yaml`, `parse_preset_str` via `conversion-core::tabular`), atomic `PresetStore` (`save_preset`, `load_preset`, `list_presets`, `delete_preset` with strict slug validation), and 5-field UTC cron + fixed-interval schedule registry & due evaluator (`is_cron_matching_utc`, `evaluate_due_tasks`, `save_schedule`, `list_schedules`, `evaluate_due_schedules`).<br>3. Backfill `cb73285` (`stage-5.2.2`) onto `5.2.2` and initialize Stage 6 queue in `docs/PROGRESS.md`, add unit tests in `file-core` and `job-manager`, pass `cargo fmt --all -- --check`, native & WASM Clippy (`-D warnings`), `cargo test --workspace --locked` (`131` passed), and WASM-featured tests (`67` passed across 12 crates) with `Cargo.toml`/`Cargo.lock` untouched, append `TODO.md`/`CHANGELOG.md`, pass Agent 12 audit, commit, tag `stage-6.1.1`, and push. |
 | **Test Results** | `cargo fmt --all -- --check`: PASS; `cargo clippy --workspace --all-targets -- -D warnings`: PASS (0 warnings); `cargo clippy --no-default-features --features wasm --locked -- -D warnings` (15 crates): PASS (0 warnings); `cargo test --workspace --locked`: 131 passed, 0 failed (`codec-registry`: 3, `compression-archive`: 5, `compression-audio`: 4, `compression-core`: 3, `compression-image`: 3, `compression-office`: 3, `compression-pdf`: 11, `compression-video`: 4, `conversion-core`: 8, `file-core`: 29, `filefusion` unit: 1, `cli_smoke`: 17, `hardware-acceleration`: 3, `job-manager`: 20, `optimization-engine`: 10, `quality-engine`: 2, `validation-engine`: 5); WASM-featured unit tests (12 crates): 67 passed, 0 failed; Agent 12 independent audit: **PASS**; `Cargo.lock`: untouched. |
 | **Files Changed** | `crates/file-core/src/{lib.rs,pipeline.rs}`, `crates/job-manager/src/{lib.rs,presets.rs}`, `docs/PROGRESS.md`, `TODO.md`, `CHANGELOG.md` |
-| **Commit Reference** | Tagged `stage-6.1.1` on `main` (pushed to `origin`; exact SHA backfilled in `6.1.2`) |
+| **Commit Reference** | `cf62d47` (`tag stage-6.1.1` on `main`, pushed to `origin`) |
 | **Outstanding Issues** | None |
 
 ### Subphase 5.2.2 — Stage 5 CLI (`filefusion dedup`, `diff`, `storage`) & Stage 5 recovery/quarantine/hardlink corpus tests (Stage 5 Completion)
@@ -999,6 +1016,6 @@
 | Subphase | Title | Status | Assigned Agent(s) | Planned Max Budget |
 | :--- | :--- | :--- | :--- | :--- |
 | `6.1.1` | Batch output naming templates (`{date}`, directory mirroring), reusable preset store (JSON/YAML) & local schedule evaluator (`file-core`, `job-manager`) | `COMPLETE` | Agent 2, Agent 4, Agent 8, Agent 12 | 3 hours |
-| `6.1.2` | Declarative JSON/YAML DAG workflow definition, validator & topological graph planner (`job-manager/src/workflow.rs`) | `QUEUED` | Agent 3, Agent 2, Agent 9, Agent 12 | 4 hours |
+| `6.1.2` | Declarative JSON/YAML DAG workflow definition, validator & topological graph planner (`job-manager/src/workflow.rs`) | `COMPLETE` | Agent 3, Agent 2, Agent 9, Agent 12 | 4 hours |
 | `6.2.1` | L5 DAG pipeline executor (`JobManager::execute_workflow`) & multi-step fan-out/conditional routing | `QUEUED` | Agent 2, Agent 3, Agent 8, Agent 12 | 4 hours |
 | `6.2.2` | Stage 6 CLI (`filefusion workflow`, batch `--mirror-root`/`--template`) & multi-step DAG corpus tests | `QUEUED` | Agent 2, Agent 8, Agent 9, Agent 12 | 3 hours |

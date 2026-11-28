@@ -12,6 +12,7 @@ pub mod progress;
 pub mod scheduler;
 pub mod stage4;
 pub mod stage5;
+pub mod workflow;
 
 use std::collections::HashMap;
 use std::path::Path;
@@ -90,6 +91,13 @@ pub use stage5::{JobCleanupExecutionResult, JobCleanupPlanResult};
 pub use validation_engine::{
     BombGuardError, MagicByteOutputValidator, PathSafetyError, validate_archive_member_path,
     validate_expansion_budget,
+};
+pub use workflow::{
+    PlannedWorkflowNode, WorkflowAction, WorkflowCondition, WorkflowDefinition,
+    WorkflowExecutionPlan, WorkflowExecutionStage, WorkflowIssueSeverity, WorkflowNode,
+    WorkflowValidationIssue, WorkflowValidationReport, builtin_sample_workflows,
+    export_workflow_json, export_workflow_yaml, parse_workflow_str, plan_workflow,
+    validate_workflow,
 };
 
 #[derive(Debug, Clone)]

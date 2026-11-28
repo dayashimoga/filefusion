@@ -450,3 +450,14 @@
 - **Added:** Real `YYYY-MM-DD` UTC `{date}` formatting (`utc_date_from_unix_secs`) and relative directory mirroring (`resolve_mirrored_output_destination`) with out-of-root `SecTraversal` enforcement in `crates/file-core/src/{pipeline.rs,lib.rs}` (`FR-BAT-002`).
 - **Added:** Reusable preset registry & local schedule evaluator (`crates/job-manager/src/presets.rs`) featuring 5 built-in `OptimizationPreset` presets, JSON/YAML round-trip helpers via `conversion-core::tabular`, atomic `PresetStore` / `ScheduleStore` persistence, and deterministic 5-field UTC cron + fixed-interval evaluation (`FR-LOC-002`).
 - **Changed:** Re-exported Stage `6.1.1` primitives in `crates/job-manager/src/lib.rs`, added tests in `file-core` (29 passing) and `job-manager` (20 passing; `131` native / `67` WASM total), backfilled `cb73285` (`stage-5.2.2`) & initialized the Stage 6 queue in `docs/PROGRESS.md`, and appended Entry 052 to `TODO.md` with `Cargo.toml` and `Cargo.lock` untouched.
+
+
+
+---
+
+## [0.6.1-stage6.1.2] — 2026-11-28
+
+### Subphase 6.1.2 — Declarative JSON/YAML DAG Workflow Definition, Validator & Topological Graph Planner (`job-manager`)
+- **Added:** Declarative DAG workflow engine (`crates/job-manager/src/workflow.rs`, re-exported via `crates/job-manager/src/lib.rs`) providing `WorkflowDefinition`, `WorkflowNode`, `WorkflowCondition`, and `WorkflowAction` (`Filter`, `Inspect`, `MetadataScrub`, `Compress`, `Convert`, `ArchivePack`, `PdfWatermark`, `PdfProtect`, `EncryptFfenc`, `DedupQuarantine`), JSON/YAML round-trip via `conversion-core::tabular`, atomic `JobManager` workflow store CRUD (`save_workflow`, `load_workflow`, `list_workflows`, `delete_workflow`), and 2 built-in sample workflows (`FR-WFL-001`).
+- **Added:** Structural, security, and topological DAG verifier & planner (`validate_workflow`, `plan_workflow`): detects cycles via deterministic Kahn layer decomposition, self-loops, missing/disabled dependencies, duplicate node IDs, invalid slug/env identifiers, and path traversal (`naming_template` / `archive_name`), emitting multi-wave `WorkflowExecutionStage` plans ready for Subphase `6.2.1`.
+- **Changed:** Reused `crates/job-manager/src/presets.rs::write_json_atomic` cleanly (`pub(crate)`), added 4 unit tests in `workflow.rs` (`135` native workspace tests / `99` WASM-featured tests across 12 crates passing with zero warnings), backfilled `cf62d47` (`stage-6.1.1`) in `docs/PROGRESS.md`, and appended Entry 053 to `TODO.md` with `Cargo.toml` and `Cargo.lock` untouched.

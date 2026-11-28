@@ -497,3 +497,14 @@
 - [x] `[6.1.1]` Upgrade `crates/file-core/src/{pipeline.rs,lib.rs}` (`FR-BAT-002`): add pure-Rust `utc_date_from_unix_secs` (`YYYY-MM-DD` for `{date}`) and `resolve_mirrored_output_destination` preserving safe nested directory subtrees under `mirror_root` while enforcing `ErrorCode::SecTraversal` against out-of-root / `..` escapes.
 - [x] `[6.1.1]` Implement `crates/job-manager/src/presets.rs` and wire into `crates/job-manager/src/lib.rs` (`FR-LOC-002`): 5 factory built-in `OptimizationPreset` items, JSON/YAML serialization (`export_preset_yaml`, `parse_preset_str`), atomic slug-validated `PresetStore` CRUD (`save_preset`, `load_preset`, `list_presets`, `delete_preset`), and 5-field UTC cron + interval schedule persistence and evaluator (`is_cron_matching_utc`, `evaluate_due_tasks`, `save_schedule`, `list_schedules`, `evaluate_due_schedules`).
 - [x] `[6.1.1]` Initialize the Stage 6 queue and backfill `cb73285` (`stage-5.2.2`) in `docs/PROGRESS.md`, verify `131` native / `67` WASM tests passing with `Cargo.toml` and `Cargo.lock` untouched, and append Entry 052 to `TODO.md` / `CHANGELOG.md`.
+
+
+
+---
+
+## [2026-11-28] Entry 053 — Stage 6 Subphase 6.1.2 Declarative JSON/YAML DAG Workflow Definition, Validator & Topological Graph Planner
+
+### Completed in Subphase 6.1.2
+- [x] `[6.1.2]` Implement `crates/job-manager/src/workflow.rs` and wire into `crates/job-manager/src/lib.rs` (`FR-WFL-001`, `FR-BAT-002`): portable `WorkflowDefinition`, `WorkflowNode`, `WorkflowAction` (10 typed variants with `passphrase_env` reference-only security), and `WorkflowCondition` AST with JSON/YAML serialization (`parse_workflow_str`, `export_workflow_yaml`, `export_workflow_json` via `conversion-core::tabular`).
+- [x] `[6.1.2]` Implement `validate_workflow` and `plan_workflow` using deterministic Kahn topological layer sorting: rejects schema errors, invalid slugs, `..` traversal in `naming_template` or `archive_name`, duplicate/missing/self/disabled dependencies, cycles (`WFL_CYCLE`), invalid watermark/SSIM bounds, and emits parallelizable wave stages (`WorkflowExecutionStage` / `PlannedWorkflowNode`), plus `JobManager` CRUD persistence and 2 built-in sample workflows.
+- [x] `[6.1.2]` Backfill `cf62d47` (`stage-6.1.1`) onto `6.1.1` in `docs/PROGRESS.md`, verify `135` native workspace tests and `99` WASM-featured tests (12 crates) passing with zero Clippy warnings and `Cargo.toml` / `Cargo.lock` untouched, and append Entry 053 to `TODO.md` / `CHANGELOG.md`.
