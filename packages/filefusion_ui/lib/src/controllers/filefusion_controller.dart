@@ -100,6 +100,14 @@ class FileFusionCoreController extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Removes a single inspected file by index.
+  void removeInspection(int index) {
+    if (index >= 0 && index < _inspections.length) {
+      _inspections.removeAt(index);
+      notifyListeners();
+    }
+  }
+
   void _setBusy(bool value) {
     _isBusy = value;
     notifyListeners();

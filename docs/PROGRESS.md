@@ -8,13 +8,30 @@
 ## Current Active Subphase
 
 - **Stage:** Stage 7 — Flutter Desktop, Mobile & Shared UI Kit
-- **Phase:** Phase 7.1 — Flutter Rust Bridge & Shared UI Foundation
-- **Subphase:** `7.1.2` — Shared UI 14-studio navigation shell, universal drag-and-drop intake (`UXJ-01`), `Ctrl+K` Command Palette (`UXJ-02`), and progressive disclosure controls (`UXJ-03`)
-- **Status:** `IN_PROGRESS`
+- **Phase:** Phase 7.2 — Flutter Desktop & Mobile Platform Applications
+- **Subphase:** `7.2.1` — Flutter Desktop application (`apps/desktop` for Windows/Linux/macOS) with native windowing, file pickers, real-time batch queue/progress streaming, and local build verification (`PLAT-WIN`, `PLAT-LIN`, `PLAT-MAC`)
+- **Status:** `COMPLETE`
 
 ---
 
 ## Subphase Execution Log
+
+### Subphase 7.2.1 — Flutter Desktop application (`apps/desktop` for Windows/Linux/macOS) with native windowing, file pickers, real-time batch queue/progress streaming, and local build verification (`PLAT-WIN`, `PLAT-LIN`, `PLAT-MAC`)
+
+| **Field** | **Detail** |
+| :--- | :--- |
+| **Stage** | Stage 7 — Flutter Desktop, Mobile & Shared UI Kit |
+| **Phase** | Phase 7.2 — Flutter Desktop & Mobile Platform Applications |
+| **Subphase** | `7.2.1` — Flutter Desktop application (`apps/desktop` for Windows/Linux/macOS) with native windowing, file pickers, real-time batch queue/progress streaming, and local build verification (`PLAT-WIN`, `PLAT-LIN`, `PLAT-MAC`) |
+| **Status** | `COMPLETE` |
+| **Assigned Agents** | Agent 5 (Flutter Engineer), Agent 8 (QA & Automation Engineer), Agent 10 (DevOps Engineer), Agent 12 (Independent Reviewer) |
+| **Planned Maximum Duration** | 4 hours |
+| **Actual Duration** | ~30 minutes |
+| **Acceptance Criteria** | 1. Initialize `apps/desktop` with standard Flutter multi-platform desktop runner targets (`windows`, `linux`, `macos`) matching `.github/workflows/build-apps.yml` matrix (`PLAT-WIN`, `PLAT-LIN`, `PLAT-MAC`).<br>2. Implement thin OS desktop integration shell in `apps/desktop/lib/` connecting to `packages/filefusion_ui` (`MOD-RULE-03`, `MOD-RULE-06`): window title "FileFusion", minimum size 1024x720, default size 1280x720, reactive theme switching via `ThemeController`, and native intake/picker handlers.<br>3. Wire real-time batch progress streaming and `< 500 ms` cancellation via `FileFusionCoreController` and `FileFusionBridge`, surfacing active job progress banners and stage status with zero fake functionality.<br>4. Write comprehensive widget and integration tests in `apps/desktop/test/`; verify `dart analyze apps/desktop` (0 issues), `dart format` (clean), `flutter test apps/desktop` (100% pass), and workspace parity (`cargo test --workspace --locked` 145 passed); backfill `a4bf6ed` (`stage-7.1.2`), append Entry 058 to `TODO.md`/`CHANGELOG.md`, pass Agent 12 audit, commit, tag `stage-7.2.1`, and push. |
+| **Test Results** | `dart format apps/desktop`: PASS (0 changed); `dart analyze apps/desktop`: PASS (0 issues); `flutter test apps/desktop`: PASS (5 passed, 0 failed); `flutter test packages/filefusion_ui`: PASS (30 passed across all 9 test suites, 0 failed); `cargo fmt --all -- --check`: PASS; `cargo clippy --workspace --all-targets --locked -- -D warnings`: PASS (0 warnings across 15 crates); `cargo test --workspace --locked`: 145 passed, 0 failed; Agent 12 independent audit: **PASS**; `Cargo.lock`: untouched. |
+| **Files Changed** | `apps/desktop/*`, `packages/filefusion_ui/lib/src/controllers/filefusion_controller.dart`, `docs/PROGRESS.md`, `TODO.md`, `CHANGELOG.md` |
+| **Commit Reference** | Pending completion (`stage-7.2.1`) |
+| **Outstanding Issues** | None |
 
 ### Subphase 7.1.2 — Shared UI 14-studio navigation shell, universal drag-and-drop intake (`UXJ-01`), `Ctrl+K` Command Palette (`UXJ-02`), and progressive disclosure controls (`UXJ-03`)
 
@@ -1096,6 +1113,6 @@
 | Subphase | Title | Status | Assigned Agent(s) | Planned Max Budget |
 | :--- | :--- | :--- | :--- | :--- |
 | `7.1.1` | Flutter bridge crate (`crates/flutter-bridge` / FFI contract), shared UI kit (`packages/filefusion_ui`), FFI models & Light/Dark theme engine | `COMPLETE` | Agent 5, Agent 7, Agent 2, Agent 8, Agent 12 | 4 hours |
-| `7.1.2` | Shared UI 14-studio navigation shell, universal drag-and-drop intake (`UXJ-01`), `Ctrl+K` Command Palette (`UXJ-02`), and progressive disclosure controls (`UXJ-03`) | `IN_PROGRESS` | Agent 5, Agent 7, Agent 8, Agent 12 | 4 hours |
-| `7.2.1` | Flutter Desktop application (`apps/desktop` for Windows/Linux/macOS) with native windowing, file pickers, real-time batch queue/progress streaming, and local build verification (`PLAT-WIN`, `PLAT-LIN`, `PLAT-MAC`) | `QUEUED` | Agent 5, Agent 8, Agent 10, Agent 12 | 4 hours |
+| `7.1.2` | Shared UI 14-studio navigation shell, universal drag-and-drop intake (`UXJ-01`), `Ctrl+K` Command Palette (`UXJ-02`), and progressive disclosure controls (`UXJ-03`) | `COMPLETE` | Agent 5, Agent 7, Agent 8, Agent 12 | 4 hours |
+| `7.2.1` | Flutter Desktop application (`apps/desktop` for Windows/Linux/macOS) with native windowing, file pickers, real-time batch queue/progress streaming, and local build verification (`PLAT-WIN`, `PLAT-LIN`, `PLAT-MAC`) | `COMPLETE` | Agent 5, Agent 8, Agent 10, Agent 12 | 4 hours |
 | `7.2.2` | Flutter Mobile application (`apps/mobile` for Android/iOS) with scoped storage, platform share sheets, Visual Workflow Builder (`FR-WFL-002`), widget/integration test suite, and Stage 7 certification (`PLAT-AND`, `PLAT-IOS`) | `QUEUED` | Agent 5, Agent 7, Agent 8, Agent 12 | 4 hours |

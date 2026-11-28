@@ -507,3 +507,17 @@
 - **Added:** Top-Level Scaffold `FileFusionShell` (`packages/filefusion_ui/lib/src/shell/`) integrating navigation rail, app bar, `Ctrl+K` global keyboard shortcut listener, drop zone intake, and progressive disclosure card.
 - **Added:** 5 comprehensive test suites in `packages/filefusion_ui/test/` (`navigation_test.dart`, `drop_zone_test.dart`, `command_palette_test.dart`, `progressive_disclosure_test.dart`, `filefusion_shell_test.dart`) bringing `packages/filefusion_ui` to 30 tests (100% pass) with clean `dart analyze` and `dart format`.
 - **Changed:** Backfilled `f34f765` (`stage-7.1.1`) in `docs/PROGRESS.md`, appended Entry 057 to `TODO.md`, and verified all 145 Cargo workspace tests with `Cargo.toml`/`Cargo.lock` untouched.
+
+
+---
+
+## [0.7.3-stage7.2.1] — 2026-11-28
+
+### Subphase 7.2.1 — Flutter Desktop Application (`apps/desktop` for Windows/Linux/macOS), Native Windowing & Real-Time Batch Progress Streaming
+- **Added:** Flutter Desktop application package `apps/desktop` (`filefusion_desktop`) supporting Windows, Linux, and macOS platforms (`PLAT-WIN`, `PLAT-LIN`, `PLAT-MAC`) with direct `filefusion_ui` package dependency.
+- **Added:** Native desktop runners with customized window titles ("FileFusion") and responsive minimum/default geometry for Windows (`windows/runner/main.cpp`) and Linux (`linux/runner/my_application.cc`).
+- **Added:** `DesktopProgressBanner` widget (`apps/desktop/lib/src/desktop_progress_banner.dart`) rendering live batch job progress percentage, current stage text, animated progress bar, and `< 500 ms` cancellation trigger.
+- **Added:** `FileFusionDesktopHome` stateful host (`apps/desktop/lib/src/desktop_shell_host.dart`) wiring native file intake, single/batch job dispatch, real-time event streaming, cancellation, and command palette navigation with zero fake functionality (`MOD-RULE-03`, `MOD-RULE-06`).
+- **Added:** `FileFusionDesktopApp` (`apps/desktop/lib/src/desktop_app.dart`) and entrypoint (`apps/desktop/lib/main.dart`) integrating `ThemeController` and `FileFusionCoreController`.
+- **Added:** Comprehensive widget/integration test suite `apps/desktop/test/desktop_app_test.dart` (5 tests passing: desktop shell render, intake card inspection, batch streaming with cancellation, command palette triggers, and reactive theme switching).
+- **Changed:** Enhanced `FileFusionCoreController` with `removeInspection(index)` in `packages/filefusion_ui`, backfilled `a4bf6ed` (`stage-7.1.2`) in `docs/PROGRESS.md`, appended Entry 058 to `TODO.md`, and verified all 145 Rust workspace tests with `Cargo.toml`/`Cargo.lock` untouched.

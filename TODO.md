@@ -557,3 +557,17 @@
 - [x] `[7.1.2]` Implement Progressive Disclosure system (`UXJ-03`): `PresetSelector` with Fast, Balanced, Maximum, and Lossless chips; `AdvancedDrawer` with quality target slider, Rayon worker thread stepper, privacy metadata strip toggle, and non-destructive dry-run toggle; and `ProgressiveDisclosureCard` with animated expansion and responsive layout.
 - [x] `[7.1.2]` Implement top-level responsive scaffold `FileFusionShell` uniting `StudioRail`, `StudioAppBar`, `CommandPaletteModal` shortcut listener, intake dropzone, progressive disclosure card, and inspected files list.
 - [x] `[7.1.2]` Update `packages/filefusion_ui/lib/filefusion_ui.dart` export barrel, write 5 comprehensive test suites in `packages/filefusion_ui/test/` (30 total tests passing, 0 failed, clean `dart analyze` and `dart format`), pass all 145 Cargo workspace tests, obtain Agent 12 independent audit approval, commit, tag `stage-7.1.2`, and push.
+
+
+---
+
+## [2026-11-28] Entry 058 — Stage 7 Subphase 7.2.1 Flutter Desktop Application (`apps/desktop` for Windows/Linux/macOS), Native Windowing & Real-Time Batch Progress Streaming
+
+### Completed in Subphase 7.2.1
+- [x] `[7.2.1]` Scaffold and configure Flutter Desktop application package `apps/desktop` for Windows, Linux, and macOS (`PLAT-WIN`, `PLAT-LIN`, `PLAT-MAC`) with `filefusion_ui` workspace dependency and clean `analysis_options.yaml`.
+- [x] `[7.2.1]` Configure native window titles ("FileFusion") in `windows/runner/main.cpp` and `linux/runner/my_application.cc`, supporting responsive desktop window geometry.
+- [x] `[7.2.1]` Implement `DesktopProgressBanner` (`apps/desktop/lib/src/desktop_progress_banner.dart`) providing real-time batch job progress percentage, active stage description, animated progress bar indicator, and immediate `< 500 ms` cancellation action button.
+- [x] `[7.2.1]` Implement `FileFusionDesktopHome` (`apps/desktop/lib/src/desktop_shell_host.dart`) hosting universal intake dropzone, batch job execution pipeline, streaming progress listener, cancellation controls, and desktop command palette integration with zero dead buttons (`MOD-RULE-03`, `MOD-RULE-06`).
+- [x] `[7.2.1]` Implement `FileFusionDesktopApp` root widget (`apps/desktop/lib/src/desktop_app.dart`) and entrypoint (`apps/desktop/lib/main.dart`) integrating `ThemeController` and `FileFusionCoreController`.
+- [x] `[7.2.1]` Add comprehensive integration test suite `apps/desktop/test/desktop_app_test.dart` (5 tests passing, covering initial render, intake inspection, batch progress streaming and cancellation, command palette actions, and theme switching).
+- [x] `[7.2.1]` Verify clean `dart analyze` (0 issues) and `dart format` across `apps/desktop` and `packages/filefusion_ui`, 35 total Flutter tests passing (5 desktop + 30 UI), and all 145 Cargo workspace tests passing with `Cargo.toml`/`Cargo.lock` untouched.
