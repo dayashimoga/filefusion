@@ -18,6 +18,7 @@ members = [
     "crates/job-manager",
     "crates/flutter-bridge",
     "apps/cli",
+    "packages/filefusion_wasm",
 ]
 
 [workspace.package]
@@ -84,6 +85,7 @@ optimization-engine = { path = "crates/optimization-engine" }
 conversion-core = { path = "crates/conversion-core" }
 job-manager = { path = "crates/job-manager" }
 flutter-bridge = { path = "crates/flutter-bridge" }
+filefusion-wasm = { path = "packages/filefusion_wasm" }
 
 [workspace.lints.rust]
 unsafe_code = "forbid"

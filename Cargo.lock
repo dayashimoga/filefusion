@@ -1030,6 +1030,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "filefusion-wasm"
+version = "0.1.0-alpha.1"
+dependencies = [
+ "codec-registry",
+ "compression-core",
+ "file-core",
+ "quality-engine",
+ "serde",
+ "serde_json",
+ "validation-engine",
+]
+
+[[package]]
 name = "filetime"
 version = "0.2.30"
 source = "registry+https://github.com/rust-lang/crates.io-index"

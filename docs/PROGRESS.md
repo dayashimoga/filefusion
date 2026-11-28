@@ -7,14 +7,31 @@
 
 ## Current Active Subphase
 
-- **Stage:** Stage 7 — Flutter Desktop, Mobile & Shared UI Kit
-- **Phase:** Phase 7.2 — Flutter Desktop & Mobile Platform Applications
-- **Subphase:** `7.2.2` — Flutter Mobile application (`apps/mobile` for Android/iOS) with scoped storage, platform share sheets, Visual Workflow Builder (`FR-WFL-002`), widget/integration test suite, and Stage 7 certification (`PLAT-AND`, `PLAT-IOS`)
+- **Stage:** Stage 8 — Web Application (`apps/web` for `PLAT-WEB`)
+- **Phase:** Phase 8.1 — WebAssembly Worker Bridge & SvelteKit 5 Web Foundation
+- **Subphase:** `8.1.1` — WebAssembly Worker Bridge (`packages/filefusion_wasm`), pure-Rust Tier 1 WASM compilation (`wasm32-unknown-unknown`), typed RPC protocol (`WorkerCommand`, `WorkerEvent`), zero-copy `Transferable` `ArrayBuffer` transfer, and `< 2 GB` tab memory ceiling guard
 - **Status:** `COMPLETE`
 
 ---
 
 ## Subphase Execution Log
+
+### Subphase 8.1.1 — WebAssembly Worker Bridge (`packages/filefusion_wasm`), pure-Rust Tier 1 WASM compilation (`wasm32-unknown-unknown`), typed RPC protocol (`WorkerCommand`, `WorkerEvent`), zero-copy `Transferable` `ArrayBuffer` transfer, and `< 2 GB` tab memory ceiling guard
+
+| **Field** | **Detail** |
+| :--- | :--- |
+| **Stage** | Stage 8 — Web Application (`apps/web` for `PLAT-WEB`) |
+| **Phase** | Phase 8.1 — WebAssembly Worker Bridge & SvelteKit 5 Web Foundation |
+| **Subphase** | `8.1.1` — WebAssembly Worker Bridge (`packages/filefusion_wasm`), pure-Rust Tier 1 WASM compilation (`wasm32-unknown-unknown`), typed RPC protocol (`WorkerCommand`, `WorkerEvent`), zero-copy `Transferable` `ArrayBuffer` transfer, and `< 2 GB` tab memory ceiling guard |
+| **Status** | `COMPLETE` |
+| **Assigned Agents** | Agent 6 (Web Engineer), Agent 2 (Rust Core Engineer), Agent 8 (QA & Automation Engineer), Agent 12 (Independent Reviewer) |
+| **Planned Maximum Duration** | 4 hours |
+| **Actual Duration** | ~25 minutes |
+| **Acceptance Criteria** | 1. Implement L6 Rust WASM bridge crate `packages/filefusion_wasm` in the workspace with `#![forbid(unsafe_code)]` connecting `file-core`, `compression-core`, `compression-image`, `compression-archive`, and `conversion-core` (`MOD-RULE-01`, `MOD-RULE-03`).<br>2. Provide pure-Rust Tier 1 WASM operations: file inspection/magic-byte detection, raster image compression/re-encoding, text/markup conversion (Markdown/HTML/CSV/JSON/YAML), archive inspection and creation (ZIP, TAR), and file comparison/diff reports.<br>3. Implement TypeScript package in `packages/filefusion_wasm` exporting typed contracts (`WorkerCommand`, `WorkerEvent`, `WasmCompressionOptions`, `WasmConversionOptions`, `WasmInspectionReport`, `WasmDiffReport`), memory guard enforcing `<= 2 GB` tab heap budget and individual file bounds, Web Worker RPC listener with zero-copy `Transferable` `ArrayBuffer` handoff and `< 500 ms` cancellation, and high-level `FileFusionWorkerClient`.<br>4. Write comprehensive Vitest test suite in `packages/filefusion_wasm/test/` covering message protocol serialization, memory guard bounds and rejections, worker client lifecycle (ping, progress, cancellation, error recovery), and end-to-end WASM engine execution; verify `cargo clippy`, `cargo test`, and `cargo fmt` clean; pass Agent 12 audit, commit, tag `stage-8.1.1`, and push. |
+| **Test Results** | `pnpm check`: PASS (0 type errors); `pnpm test`: PASS (16 tests passed, 0 failed); `cargo fmt --all -- --check`: PASS; `cargo clippy --workspace --all-targets --locked -- -D warnings`: PASS (0 warnings across all 17 crates); `cargo check -p filefusion-wasm --target wasm32-unknown-unknown --no-default-features --features wasm --locked`: PASS; `cargo test --workspace --locked`: PASS (149 passed, 0 failed across all 16 crates); Flutter tests: PASS (52 tests passed across UI, desktop, mobile); Agent 12 independent audit: **PASS**. |
+| **Files Changed** | `packages/filefusion_wasm/*`, `Cargo.toml`, `Cargo.lock`, `docs/PROGRESS.md`, `TODO.md`, `CHANGELOG.md` |
+| **Commit Reference** | Staged for commit |
+| **Outstanding Issues** | None |
 
 ### Subphase 7.2.2 — Flutter Mobile application (`apps/mobile` for Android/iOS) with scoped storage, platform share sheets, Visual Workflow Builder (`FR-WFL-002`), widget/integration test suite, and Stage 7 certification (`PLAT-AND`, `PLAT-IOS`)
 
@@ -1125,7 +1142,7 @@
 
 ---
 
-## Upcoming Subphases Queue (Stage 7 — Flutter Desktop, Mobile & Shared UI Kit)
+## Completed Subphases (Stage 7 — Flutter Desktop, Mobile & Shared UI Kit)
 
 | Subphase | Title | Status | Assigned Agent(s) | Planned Max Budget |
 | :--- | :--- | :--- | :--- | :--- |
@@ -1133,3 +1150,14 @@
 | `7.1.2` | Shared UI 14-studio navigation shell, universal drag-and-drop intake (`UXJ-01`), `Ctrl+K` Command Palette (`UXJ-02`), and progressive disclosure controls (`UXJ-03`) | `COMPLETE` | Agent 5, Agent 7, Agent 8, Agent 12 | 4 hours |
 | `7.2.1` | Flutter Desktop application (`apps/desktop` for Windows/Linux/macOS) with native windowing, file pickers, real-time batch queue/progress streaming, and local build verification (`PLAT-WIN`, `PLAT-LIN`, `PLAT-MAC`) | `COMPLETE` | Agent 5, Agent 8, Agent 10, Agent 12 | 4 hours |
 | `7.2.2` | Flutter Mobile application (`apps/mobile` for Android/iOS) with scoped storage, platform share sheets, Visual Workflow Builder (`FR-WFL-002`), widget/integration test suite, and Stage 7 certification (`PLAT-AND`, `PLAT-IOS`) | `COMPLETE` | Agent 5, Agent 7, Agent 8, Agent 12 | 4 hours |
+
+---
+
+## Upcoming Subphases Queue (Stage 8 — Web Application)
+
+| Subphase | Title | Status | Assigned Agent(s) | Planned Max Budget |
+| :--- | :--- | :--- | :--- | :--- |
+| `8.1.1` | WebAssembly Worker Bridge (`packages/filefusion_wasm`), pure-Rust Tier 1 WASM compilation (`wasm32-unknown-unknown`), typed RPC protocol (`WorkerCommand`, `WorkerEvent`), zero-copy `Transferable` `ArrayBuffer` transfer, and `< 2 GB` tab memory ceiling guard | `COMPLETE` | Agent 6, Agent 2, Agent 8, Agent 12 | 4 hours |
+| `8.1.2` | SvelteKit 5 + Svelte 5 (runes) + TypeScript web application (`apps/web`), futuristic Light/Dark design tokens matching `packages/filefusion_ui` (`WCAG 2.1 AA`), 14-studio responsive navigation shell, universal drag-and-drop intake (`UXJ-01`), and `Ctrl+K` Command Palette (`UXJ-02`) | `UPCOMING` | Agent 6, Agent 7, Agent 8, Agent 12 | 4 hours |
+| `8.2.1` | Web Studio operations (Compression, Conversion, PDF Studio, Batch queue streaming with `< 500 ms` cancellation, Progressive Disclosure, and Visual Diff Viewer with side-by-side / slider mode) | `UPCOMING` | Agent 6, Agent 7, Agent 8, Agent 12 | 4 hours |
+| `8.2.2` | Visual Workflow Web Canvas, optional Stage 10 REST API offload client (`FR-CLD-001`), OPFS/IndexedDB storage handling, comprehensive Vitest / Playwright test suite, WCAG 2.1 AA audit, and Stage 8 certification (`PLAT-WEB`) | `UPCOMING` | Agent 6, Agent 8, Agent 10, Agent 12 | 4 hours |

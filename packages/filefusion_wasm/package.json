@@ -1,0 +1,16 @@
+{
+  "name": "@filefusion/wasm",
+  "version": "0.1.0-alpha.1",
+  "description": "FileFusion WebAssembly Worker Bridge: typed RPC protocol, memory guard, and Tier 1 operations",
+  "type": "module",
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "scripts": {
+    "test": "vitest run",
+    "check": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "typescript": "^5.7.0",
+    "vitest": "^2.1.0"
+  }
+}

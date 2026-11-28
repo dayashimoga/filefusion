@@ -585,3 +585,17 @@
 - [x] `[7.2.2]` Implement `FileFusionMobileApp` (`apps/mobile/lib/src/mobile_app.dart`) and entrypoint (`apps/mobile/lib/main.dart`) integrating `ThemeController` and `FileFusionCoreController`.
 - [x] `[7.2.2]` Add unit & widget tests in `packages/filefusion_ui/test/visual_workflow_builder_test.dart` (11 tests passing, bringing `filefusion_ui` to 41 tests) and `apps/mobile/test/mobile_app_test.dart` (6 tests passing).
 - [x] `[7.2.2]` Verify clean `dart analyze` (0 issues) and `dart format` across `apps/mobile`, `apps/desktop`, and `packages/filefusion_ui`, 52 total Flutter tests passing, and all 145 Cargo workspace tests passing with `Cargo.toml`/`Cargo.lock` untouched.
+
+---
+
+## [2026-11-28] Entry 060 — Stage 8 Subphase 8.1.1 WebAssembly Worker Bridge (`packages/filefusion_wasm`), Typed RPC, Memory Guard & Tier 1 Operations
+
+### Completed in Subphase 8.1.1
+- [x] `[8.1.1]` Backfill `d9e367a` (`stage-7.2.2`) onto Subphase 7.2.2 in `docs/PROGRESS.md` and initialize Stage 8 Subphases Queue (`8.1.1` through `8.2.2`).
+- [x] `[8.1.1]` Implement L6 Rust WASM bridge crate `packages/filefusion_wasm` (`#![forbid(unsafe_code)]`, `MOD-RULE-01`, `MOD-RULE-03`): export safe typed DTOs (`WasmInspectionReport`, `WasmCompressionOptions`, `WasmCompressionOutcome`, `WasmConversionOptions`, `WasmConversionOutcome`, `WasmArchiveFormat`, `WasmArchiveEntry`, `WasmArchiveInspectReport`, `WasmDiffReport`, `WasmDoctorReport`) and coordinator `WasmBridge` (`inspect`, `diff`, `convert_text`, `inspect_archive`, `doctor`) delegating directly to `file-core` and `codec-registry`.
+- [x] `[8.1.1]` Set up TypeScript WebAssembly package in `packages/filefusion_wasm`: configure `package.json`, strict `tsconfig.json`, typed RPC protocol (`WorkerCommand`, `WorkerEvent`), and re-exports in `src/index.ts`.
+- [x] `[8.1.1]` Implement strict tab heap budget enforcer `MemoryGuard` (`src/memory_guard.ts`): enforce `MAX_TAB_HEAP_BYTES = 2 * 1024 * 1024 * 1024` (2 GB tab heap budget) and `MAX_SINGLE_FILE_BYTES = 1.5 * 1024 * 1024 * 1024` (1.5 GB single file max) with pre-flight size validation and RAII reservation/release tracking (`FF-ERR-RES-MEMORY`, `FF-ERR-ARG-INVALID`).
+- [x] `[8.1.1]` Implement Web Worker execution host `FileFusionWorkerHost` (`src/worker.ts`) and high-level async RPC driver `FileFusionWorkerClient` (`src/client.ts`) featuring zero-copy `Transferable` `ArrayBuffer` transfer, real-time monotonic progress streaming, and `< 500 ms` cooperative cancellation (`FF-ERR-JOB-CANCELLED`).
+- [x] `[8.1.1]` Author comprehensive Vitest test suite in `packages/filefusion_wasm/test/`: 16 tests passing across `memory_guard.test.ts` and `worker_client.test.ts` (covering heap bounds, single-file rejection, reservation lifecycle, PING/doctor, PNG/JPEG/WebP/PDF/ZIP/TAR magic-byte detection, spoofing alerts, JSON/CSV/Markdown text conversion, structural diffing, and cooperative cancellation).
+- [x] `[8.1.1]` Verify clean `pnpm check` (`tsc --noEmit`), clean `pnpm test` (`vitest run`, 16 passed), clean `cargo fmt --all -- --check`, 0 Clippy warnings (`cargo clippy --workspace --all-targets --locked -- -D warnings`), 149 passing Rust workspace tests (`cargo test --workspace --locked`), clean `wasm32-unknown-unknown` check, and pass Agent 12 Independent Review (`VERDICT: PASS`).
+

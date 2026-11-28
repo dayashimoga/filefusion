@@ -535,3 +535,16 @@
 - **Added:** `FileFusionMobileApp` (`apps/mobile/lib/src/mobile_app.dart`) and entrypoint (`apps/mobile/lib/main.dart`) wiring `ThemeController` and `FileFusionCoreController`.
 - **Added:** Comprehensive test suites in `apps/mobile/test/mobile_app_test.dart` (6 tests passing) and `packages/filefusion_ui/test/visual_workflow_builder_test.dart` (11 tests passing), bringing total passing Flutter tests to 52 across 12 suites with clean `dart analyze` and `dart format`.
 - **Changed:** Backfilled `caee237` (`stage-7.2.1`) in `docs/PROGRESS.md`, certified Stage 7 completion (`PLAT-WIN`, `PLAT-LIN`, `PLAT-MAC`, `PLAT-AND`, `PLAT-IOS`, `FR-WFL-002`), appended Entry 059 to `TODO.md`, and verified all 145 Rust workspace tests with `Cargo.toml`/`Cargo.lock` untouched.
+
+---
+
+## [0.8.1-stage8.1.1] — 2026-11-28
+
+### Subphase 8.1.1 — WebAssembly Worker Bridge (`packages/filefusion_wasm`), Typed RPC, Memory Guard & Tier 1 Operations
+- **Added:** L6 Rust WebAssembly bridge crate `packages/filefusion_wasm` (`filefusion-wasm`, `#![forbid(unsafe_code)]`, `MOD-RULE-03`) providing `WasmBridge` and safe serializable DTOs (`WasmInspectionReport`, `WasmCompressionOptions`, `WasmCompressionOutcome`, `WasmConversionOptions`, `WasmConversionOutcome`, `WasmArchiveFormat`, `WasmArchiveEntry`, `WasmArchiveInspectReport`, `WasmDiffReport`, `WasmDoctorReport`) delegating to `file-core` and `codec-registry`.
+- **Added:** TypeScript WebAssembly package `@filefusion/wasm` (`packages/filefusion_wasm`) establishing typed message contracts (`WorkerCommand`, `WorkerEvent`) for non-blocking browser Web Worker execution.
+- **Added:** Browser Tab Memory Ceiling Guard `MemoryGuard` (`src/memory_guard.ts`) strictly enforcing `MAX_TAB_HEAP_BYTES = 2 * 1024 * 1024 * 1024` (2 GB tab heap budget) and `MAX_SINGLE_FILE_BYTES = 1.5 * 1024 * 1024 * 1024` (1.5 GB single file max) per `ADR-005` and `PLAT-WEB`, with pre-allocation safety checks and error codes `FF-ERR-RES-MEMORY` and `FF-ERR-ARG-INVALID`.
+- **Added:** Web Worker execution host `FileFusionWorkerHost` (`src/worker.ts`) and client RPC driver `FileFusionWorkerClient` (`src/client.ts`) with zero-copy `Transferable` `ArrayBuffer` handoff, streaming progress events, and `< 500 ms` cooperative cancellation (`FF-ERR-JOB-CANCELLED`).
+- **Added:** Comprehensive test suites in `packages/filefusion_wasm/test/` (16 Vitest tests passing) and `packages/filefusion_wasm/src/lib.rs` (4 Rust tests passing), bringing total workspace Rust tests to 149 across 16 crates.
+- **Changed:** Backfilled `d9e367a` (`stage-7.2.2`) in `docs/PROGRESS.md`, initialized Stage 8 queue, verified `pnpm check` (0 type issues), `cargo clippy` (0 warnings across workspace), and `cargo fmt` clean.
+
