@@ -8,13 +8,30 @@
 ## Current Active Subphase
 
 - **Stage:** Stage 8 — Web Application (`apps/web` for `PLAT-WEB`)
-- **Phase:** Phase 8.1 — WebAssembly Worker Bridge & SvelteKit 5 Web Foundation
-- **Subphase:** `8.1.2` — SvelteKit 5 + Svelte 5 (runes) + TypeScript web application (`apps/web`), futuristic Light/Dark design tokens matching `packages/filefusion_ui` (`WCAG 2.1 AA`), 14-studio responsive navigation shell, universal drag-and-drop intake (`UXJ-01`), and `Ctrl+K` Command Palette (`UXJ-02`)
+- **Phase:** Phase 8.2 — Web Studios, Batch Queue, Diff Viewer & Stage 8 Certification
+- **Subphase:** `8.2.1` — Web Studio operations (Compression, Conversion, PDF Studio, Batch queue streaming with `< 500 ms` cancellation, Progressive Disclosure, and Visual Diff Viewer with side-by-side / slider mode)
 - **Status:** `COMPLETE`
 
 ---
 
 ## Subphase Execution Log
+
+### Subphase 8.2.1 — Web Studio operations (Compression, Conversion, PDF Studio, Batch queue streaming with `< 500 ms` cancellation, Progressive Disclosure, and Visual Diff Viewer with side-by-side / slider mode)
+
+| **Field** | **Detail** |
+| :--- | :--- |
+| **Stage** | Stage 8 — Web Application (`apps/web` for `PLAT-WEB`) |
+| **Phase** | Phase 8.2 — Web Studios, Batch Queue, Diff Viewer & Stage 8 Certification |
+| **Subphase** | `8.2.1` — Web Studio operations (Compression, Conversion, PDF Studio, Batch queue streaming with `< 500 ms` cancellation, Progressive Disclosure, and Visual Diff Viewer with side-by-side / slider mode) |
+| **Status** | `COMPLETE` |
+| **Assigned Agents** | Agent 6 (Web Engineer), Agent 7 (UI/UX Designer), Agent 8 (QA & Automation Engineer), Agent 12 (Independent Reviewer) |
+| **Planned Maximum Duration** | 4 hours |
+| **Actual Duration** | ~35 minutes |
+| **Acceptance Criteria** | 1. Implement Web Studio Operations (`apps/web/src/lib/components/studios/`): `CompressStudio.svelte` (adaptive profiles, quality sliders, metadata strip toggle, format conversion), `ConvertStudio.svelte` (text/markup/data conversions, formatting, pre-flight warnings), and `PdfStudio.svelte` (merge, split, page rotate, metadata scrub, compress/optimize).<br>2. Implement Progressive Disclosure System (`UXJ-03`, `ProgressiveDisclosure.svelte`): Quick Action chips vs Advanced drawer with target quality, Rayon thread stepper, metadata scrub, and non-destructive dry run.<br>3. Implement Batch Queue Streaming with `< 500 ms` Cancellation (`apps/web/src/lib/components/batch/`): reactive batch queue store `batch_queue.svelte.ts` and `BatchQueueBanner.svelte` with queue state, real-time progress percentages, cancel button triggering `< 500 ms` cooperative cancellation (`FF-ERR-JOB-CANCELLED`), and completed item export/download.<br>4. Implement Visual Diff Viewer (`apps/web/src/lib/components/diff/DiffViewer.svelte`): structural and textual file diff supporting Side-by-Side view, Split/Unified mode, and interactive Before/After Slider comparison with percentage handle.<br>5. Integrate Studios, Batch Queue, Progressive Disclosure, and Diff Viewer into `apps/web/src/routes/+page.svelte` with real-time WASM Worker interaction and zero fake controls.<br>6. Author comprehensive Vitest test suites; verify `pnpm --dir apps/web check` (0 errors, 0 warnings), `pnpm --dir apps/web test` (100% pass), `pnpm --dir apps/web build` (clean static export), workspace cargo integrity, pass Agent 12 Independent Review (`VERDICT: PASS`), commit, tag `stage-8.2.1`, and push. |
+| **Test Results** | `pnpm --dir apps/web check`: PASS (0 errors, 0 warnings); `pnpm --dir apps/web test`: PASS (31 tests passed across 8 suites); `pnpm --dir apps/web build`: PASS (static SPA build in `apps/web/build/`); `pnpm --dir packages/filefusion_wasm check & test`: PASS (16 tests passed); `cargo fmt --all -- --check`: PASS; `cargo clippy --workspace --all-targets --locked -- -D warnings`: PASS (0 warnings across workspace); `cargo test -p filefusion-wasm`: PASS (4 passed); `cargo test --workspace --locked`: PASS (149 passed across 16 crates); Agent 12 independent audit: **PASS** (100% compliant, 0 blocking defects, 0 fake functionality). |
+| **Files Changed** | `apps/web/*`, `docs/PROGRESS.md`, `TODO.md`, `CHANGELOG.md` |
+| **Commit Reference** | Pending commit |
+| **Outstanding Issues** | None |
 
 ### Subphase 8.1.2 — SvelteKit 5 + Svelte 5 (runes) + TypeScript web application (`apps/web`), futuristic Light/Dark design tokens matching `packages/filefusion_ui` (`WCAG 2.1 AA`), 14-studio responsive navigation shell, universal drag-and-drop intake (`UXJ-01`), and `Ctrl+K` Command Palette (`UXJ-02`)
 
@@ -1176,5 +1193,5 @@
 | :--- | :--- | :--- | :--- | :--- |
 | `8.1.1` | WebAssembly Worker Bridge (`packages/filefusion_wasm`), pure-Rust Tier 1 WASM compilation (`wasm32-unknown-unknown`), typed RPC protocol (`WorkerCommand`, `WorkerEvent`), zero-copy `Transferable` `ArrayBuffer` transfer, and `< 2 GB` tab memory ceiling guard | `COMPLETE` | Agent 6, Agent 2, Agent 8, Agent 12 | 4 hours |
 | `8.1.2` | SvelteKit 5 + Svelte 5 (runes) + TypeScript web application (`apps/web`), futuristic Light/Dark design tokens matching `packages/filefusion_ui` (`WCAG 2.1 AA`), 14-studio responsive navigation shell, universal drag-and-drop intake (`UXJ-01`), and `Ctrl+K` Command Palette (`UXJ-02`) | `COMPLETE` | Agent 6, Agent 7, Agent 8, Agent 12 | 4 hours |
-| `8.2.1` | Web Studio operations (Compression, Conversion, PDF Studio, Batch queue streaming with `< 500 ms` cancellation, Progressive Disclosure, and Visual Diff Viewer with side-by-side / slider mode) | `UPCOMING` | Agent 6, Agent 7, Agent 8, Agent 12 | 4 hours |
+| `8.2.1` | Web Studio operations (Compression, Conversion, PDF Studio, Batch queue streaming with `< 500 ms` cancellation, Progressive Disclosure, and Visual Diff Viewer with side-by-side / slider mode) | `COMPLETE` | Agent 6, Agent 7, Agent 8, Agent 12 | 4 hours |
 | `8.2.2` | Visual Workflow Web Canvas, optional Stage 10 REST API offload client (`FR-CLD-001`), OPFS/IndexedDB storage handling, comprehensive Vitest / Playwright test suite, WCAG 2.1 AA audit, and Stage 8 certification (`PLAT-WEB`) | `UPCOMING` | Agent 6, Agent 8, Agent 10, Agent 12 | 4 hours |

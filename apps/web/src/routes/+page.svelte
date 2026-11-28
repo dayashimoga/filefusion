@@ -3,10 +3,25 @@
   import { STUDIOS, type StudioId } from '$lib/navigation/studios';
   import FileDropZone, { type InspectedItem } from '$lib/components/intake/FileDropZone.svelte';
   import InspectionCard from '$lib/components/intake/InspectionCard.svelte';
+  import BatchQueueBanner from '$lib/components/batch/BatchQueueBanner.svelte';
+  import DiffViewer from '$lib/components/diff/DiffViewer.svelte';
+  import CompressStudio from '$lib/components/studios/CompressStudio.svelte';
+  import ConvertStudio from '$lib/components/studios/ConvertStudio.svelte';
+  import PdfStudio from '$lib/components/studios/PdfStudio.svelte';
   import StudioIcon from '$lib/components/icons/StudioIcon.svelte';
   import UiIcon from '$lib/components/icons/UiIcon.svelte';
 
   let inspectedItems = $state<InspectedItem[]>([]);
+
+  // Diff Viewer Modal State
+  let diffModalData = $state<{
+    leftName: string;
+    rightName: string;
+    leftContent: string;
+    rightContent: string;
+    leftBytes: number;
+    rightBytes: number;
+  } | null>(null);
 
   function handleFilesInspected(items: InspectedItem[]) {
     inspectedItems = [...items, ...inspectedItems];
@@ -20,145 +35,256 @@
     inspectedItems = [];
   }
 
+  function openDiffModal(
+    leftName: string,
+    rightName: string,
+    leftContent: string,
+    rightContent: string,
+    leftBytes: number,
+    rightBytes: number
+  ) {
+    diffModalData = {
+      leftName,
+      rightName,
+      leftContent,
+      rightContent,
+      leftBytes,
+      rightBytes
+    };
+  }
+
+  function closeDiffModal() {
+    diffModalData = null;
+  }
+
   const quickStudios: StudioId[] = ['convert', 'compress', 'pdf', 'image', 'archive', 'workflows'];
 </script>
 
-{#if navigation.activeStudioId === 'workspace'}
-  <!-- Workspace / Home Studio View -->
-  <div class="workspace-view">
-    <!-- Welcome Header -->
-    <section class="hero-section">
-      <div class="hero-badge">
-        <UiIcon name="sparkles" size={14} color="var(--ff-primary)" />
-        <span>Universal File Intelligence, Transformation &amp; Optimization</span>
-      </div>
-      <h1 class="hero-title">FileFusion Web Studio</h1>
-      <p class="hero-desc">
-        Local-first file transformation platform running Tier 1 Rust engines directly inside your browser via WebAssembly. High performance, zero server uploads, 100% offline privacy.
-      </p>
-    </section>
+<div class="page-container">
+  <!-- Top Global Batch Progress Banner -->
+  <BatchQueueBanner />
 
-    <!-- Universal Drag-and-Drop Intake (UXJ-01) -->
-    <section class="intake-section" aria-label="File Intake">
-      <FileDropZone onFilesInspected={handleFilesInspected} />
-    </section>
+  <!-- Visual Diff Viewer Modal (UXJ-03 / Section 8) -->
+  {#if diffModalData}
+    <DiffViewer
+      leftName={diffModalData.leftName}
+      rightName={diffModalData.rightName}
+      leftContent={diffModalData.leftContent}
+      rightContent={diffModalData.rightContent}
+      leftBytes={diffModalData.leftBytes}
+      rightBytes={diffModalData.rightBytes}
+      onClose={closeDiffModal}
+    />
+  {/if}
 
-    <!-- Inspection Results Queue -->
-    {#if inspectedItems.length > 0}
-      <section class="inspections-section" aria-label="Inspected Files">
-        <div class="section-header">
-          <div class="header-titles">
-            <h2 class="section-title">Inspected Files &amp; Recommendations</h2>
-            <span class="count-badge">{inspectedItems.length} file{inspectedItems.length === 1 ? '' : 's'}</span>
-          </div>
-          <button
-            type="button"
-            class="clear-all-btn"
-            onclick={handleClearAllInspections}
-          >
-            Clear All
-          </button>
+  {#if navigation.activeStudioId === 'workspace'}
+    <!-- Workspace / Home Studio View -->
+    <div class="workspace-view">
+      <!-- Welcome Header -->
+      <section class="hero-section">
+        <div class="hero-badge">
+          <UiIcon name="sparkles" size={14} color="var(--ff-primary)" />
+          <span>Universal File Intelligence, Transformation &amp; Optimization</span>
         </div>
-
-        <div class="inspections-grid">
-          {#each inspectedItems as item, idx}
-            <InspectionCard
-              fileName={item.file.name}
-              report={item.report}
-              onDismiss={() => handleDismissInspection(idx)}
-            />
-          {/each}
-        </div>
+        <h1 class="hero-title">FileFusion Web Studio</h1>
+        <p class="hero-desc">
+          Local-first file transformation platform running Tier 1 Rust engines directly inside your browser via WebAssembly. High performance, zero server uploads, 100% offline privacy.
+        </p>
       </section>
-    {/if}
 
-    <!-- Quick Studio Launchers Grid -->
-    <section class="quick-studios-section" aria-label="Available Studios">
-      <div class="section-header">
-        <h2 class="section-title">Explore Specialized Studios</h2>
-      </div>
-      <div class="quick-studios-grid">
-        {#each quickStudios as studioId}
-          {@const studio = STUDIOS.find((s) => s.id === studioId)}
-          {#if studio}
+      <!-- Universal Drag-and-Drop Intake (UXJ-01) -->
+      <section class="intake-section" aria-label="File Intake">
+        <FileDropZone onFilesInspected={handleFilesInspected} />
+      </section>
+
+      <!-- Inspection Results Queue -->
+      {#if inspectedItems.length > 0}
+        <section class="inspections-section" aria-label="Inspected Files">
+          <div class="section-header">
+            <div class="header-titles">
+              <h2 class="section-title">Inspected Files &amp; Recommendations</h2>
+              <span class="count-badge">{inspectedItems.length} file{inspectedItems.length === 1 ? '' : 's'}</span>
+            </div>
             <button
               type="button"
-              class="quick-card"
-              onclick={() => navigation.selectStudio(studio.id)}
+              class="clear-all-btn"
+              onclick={handleClearAllInspections}
             >
-              <div class="card-icon-box">
-                <StudioIcon id={studio.id} size={22} color="var(--ff-primary)" />
-              </div>
-              <div class="card-text">
-                <h3 class="card-title">{studio.title}</h3>
-                <p class="card-desc">{studio.description}</p>
-              </div>
-              <div class="card-arrow" aria-hidden="true">
-                <UiIcon name="arrow-right" size={16} color="var(--ff-text-muted)" />
-              </div>
+              Clear All
             </button>
-          {/if}
-        {/each}
-      </div>
-    </section>
-  </div>
-{:else}
-  <!-- Dedicated Studio View -->
-  <div class="studio-workspace-view">
-    <div class="studio-hero">
-      <div class="studio-hero-icon">
-        <StudioIcon id={navigation.activeStudio.id} size={32} color="var(--ff-primary)" />
-      </div>
-      <div class="studio-hero-text">
-        <h1 class="studio-hero-title">{navigation.activeStudio.title}</h1>
-        <p class="studio-hero-desc">{navigation.activeStudio.description}</p>
-      </div>
-      <button
-        type="button"
-        class="return-btn"
-        onclick={() => navigation.selectStudio('workspace')}
-      >
-        <span>&larr; Back to Home</span>
-      </button>
-    </div>
-
-    <!-- Active Studio Drop Zone -->
-    <section class="intake-section">
-      <FileDropZone onFilesInspected={handleFilesInspected} />
-    </section>
-
-    <!-- Inspection Results Queue for current studio -->
-    {#if inspectedItems.length > 0}
-      <section class="inspections-section">
-        <div class="section-header">
-          <div class="header-titles">
-            <h2 class="section-title">Files Loaded in {navigation.activeStudio.shortName}</h2>
-            <span class="count-badge">{inspectedItems.length}</span>
           </div>
-          <button
-            type="button"
-            class="clear-all-btn"
-            onclick={handleClearAllInspections}
-          >
-            Clear All
-          </button>
-        </div>
 
-        <div class="inspections-grid">
-          {#each inspectedItems as item, idx}
-            <InspectionCard
-              fileName={item.file.name}
-              report={item.report}
-              onDismiss={() => handleDismissInspection(idx)}
-            />
+          <div class="inspections-grid">
+            {#each inspectedItems as item, idx}
+              <InspectionCard
+                fileName={item.file.name}
+                report={item.report}
+                onDismiss={() => handleDismissInspection(idx)}
+              />
+            {/each}
+          </div>
+        </section>
+      {/if}
+
+      <!-- Quick Studio Launchers Grid -->
+      <section class="quick-studios-section" aria-label="Available Studios">
+        <div class="section-header">
+          <h2 class="section-title">Explore Specialized Studios</h2>
+        </div>
+        <div class="quick-studios-grid">
+          {#each quickStudios as studioId}
+            {@const studio = STUDIOS.find((s) => s.id === studioId)}
+            {#if studio}
+              <button
+                type="button"
+                class="quick-card"
+                onclick={() => navigation.selectStudio(studio.id)}
+              >
+                <div class="card-icon-box">
+                  <StudioIcon id={studio.id} size={22} color="var(--ff-primary)" />
+                </div>
+                <div class="card-text">
+                  <h3 class="card-title">{studio.title}</h3>
+                  <p class="card-desc">{studio.description}</p>
+                </div>
+                <div class="card-arrow" aria-hidden="true">
+                  <UiIcon name="arrow-right" size={16} color="var(--ff-text-muted)" />
+                </div>
+              </button>
+            {/if}
           {/each}
         </div>
       </section>
-    {/if}
-  </div>
-{/if}
+    </div>
+  {:else if navigation.activeStudioId === 'compress'}
+    <!-- Dedicated Compress Studio View -->
+    <div class="studio-workspace-view">
+      <div class="studio-hero">
+        <div class="studio-hero-icon">
+          <StudioIcon id="compress" size={32} color="var(--ff-primary)" />
+        </div>
+        <div class="studio-hero-text">
+          <h1 class="studio-hero-title">Compress &amp; Optimize Studio</h1>
+          <p class="studio-hero-desc">Adaptive codec selection, quality-constrained optimization, no-op guard, and real-time visual diffing.</p>
+        </div>
+        <button
+          type="button"
+          class="return-btn"
+          onclick={() => navigation.selectStudio('workspace')}
+        >
+          <span>&larr; Back to Home</span>
+        </button>
+      </div>
+
+      <CompressStudio onOpenDiff={openDiffModal} />
+    </div>
+  {:else if navigation.activeStudioId === 'convert'}
+    <!-- Dedicated Convert Studio View -->
+    <div class="studio-workspace-view">
+      <div class="studio-hero">
+        <div class="studio-hero-icon">
+          <StudioIcon id="convert" size={32} color="var(--ff-primary)" />
+        </div>
+        <div class="studio-hero-text">
+          <h1 class="studio-hero-title">Document &amp; Markup Convert Studio</h1>
+          <p class="studio-hero-desc">High-fidelity Markdown, HTML, JSON, CSV, YAML conversion with structural preservation and pre-flight alerts.</p>
+        </div>
+        <button
+          type="button"
+          class="return-btn"
+          onclick={() => navigation.selectStudio('workspace')}
+        >
+          <span>&larr; Back to Home</span>
+        </button>
+      </div>
+
+      <ConvertStudio onOpenDiff={openDiffModal} />
+    </div>
+  {:else if navigation.activeStudioId === 'pdf'}
+    <!-- Dedicated PDF Studio View -->
+    <div class="studio-workspace-view">
+      <div class="studio-hero">
+        <div class="studio-hero-icon">
+          <StudioIcon id="pdf" size={32} color="var(--ff-primary)" />
+        </div>
+        <div class="studio-hero-text">
+          <h1 class="studio-hero-title">PDF Studio</h1>
+          <p class="studio-hero-desc">Merge multiple documents, split page ranges, rotate pages, compress font streams, and apply AES encryption.</p>
+        </div>
+        <button
+          type="button"
+          class="return-btn"
+          onclick={() => navigation.selectStudio('workspace')}
+        >
+          <span>&larr; Back to Home</span>
+        </button>
+      </div>
+
+      <PdfStudio />
+    </div>
+  {:else}
+    <!-- Other Studio Dedicated View Shell -->
+    <div class="studio-workspace-view">
+      <div class="studio-hero">
+        <div class="studio-hero-icon">
+          <StudioIcon id={navigation.activeStudio.id} size={32} color="var(--ff-primary)" />
+        </div>
+        <div class="studio-hero-text">
+          <h1 class="studio-hero-title">{navigation.activeStudio.title}</h1>
+          <p class="studio-hero-desc">{navigation.activeStudio.description}</p>
+        </div>
+        <button
+          type="button"
+          class="return-btn"
+          onclick={() => navigation.selectStudio('workspace')}
+        >
+          <span>&larr; Back to Home</span>
+        </button>
+      </div>
+
+      <section class="intake-section">
+        <FileDropZone onFilesInspected={handleFilesInspected} />
+      </section>
+
+      {#if inspectedItems.length > 0}
+        <section class="inspections-section">
+          <div class="section-header">
+            <div class="header-titles">
+              <h2 class="section-title">Files Loaded in {navigation.activeStudio.shortName}</h2>
+              <span class="count-badge">{inspectedItems.length}</span>
+            </div>
+            <button
+              type="button"
+              class="clear-all-btn"
+              onclick={handleClearAllInspections}
+            >
+              Clear All
+            </button>
+          </div>
+
+          <div class="inspections-grid">
+            {#each inspectedItems as item, idx}
+              <InspectionCard
+                fileName={item.file.name}
+                report={item.report}
+                onDismiss={() => handleDismissInspection(idx)}
+              />
+            {/each}
+          </div>
+        </section>
+      {/if}
+    </div>
+  {/if}
+</div>
 
 <style>
+  .page-container {
+    display: flex;
+    flex-direction: column;
+    gap: 24px;
+    width: 100%;
+  }
+
   .workspace-view, .studio-workspace-view {
     display: flex;
     flex-direction: column;
