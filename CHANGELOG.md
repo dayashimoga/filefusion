@@ -461,3 +461,14 @@
 - **Added:** Declarative DAG workflow engine (`crates/job-manager/src/workflow.rs`, re-exported via `crates/job-manager/src/lib.rs`) providing `WorkflowDefinition`, `WorkflowNode`, `WorkflowCondition`, and `WorkflowAction` (`Filter`, `Inspect`, `MetadataScrub`, `Compress`, `Convert`, `ArchivePack`, `PdfWatermark`, `PdfProtect`, `EncryptFfenc`, `DedupQuarantine`), JSON/YAML round-trip via `conversion-core::tabular`, atomic `JobManager` workflow store CRUD (`save_workflow`, `load_workflow`, `list_workflows`, `delete_workflow`), and 2 built-in sample workflows (`FR-WFL-001`).
 - **Added:** Structural, security, and topological DAG verifier & planner (`validate_workflow`, `plan_workflow`): detects cycles via deterministic Kahn layer decomposition, self-loops, missing/disabled dependencies, duplicate node IDs, invalid slug/env identifiers, and path traversal (`naming_template` / `archive_name`), emitting multi-wave `WorkflowExecutionStage` plans ready for Subphase `6.2.1`.
 - **Changed:** Reused `crates/job-manager/src/presets.rs::write_json_atomic` cleanly (`pub(crate)`), added 4 unit tests in `workflow.rs` (`135` native workspace tests / `99` WASM-featured tests across 12 crates passing with zero warnings), backfilled `cf62d47` (`stage-6.1.1`) in `docs/PROGRESS.md`, and appended Entry 053 to `TODO.md` with `Cargo.toml` and `Cargo.lock` untouched.
+
+
+
+---
+
+## [0.6.2-stage6.2.1] — 2026-11-28
+
+### Subphase 6.2.1 — L5 DAG Pipeline Executor (`JobManager::execute_workflow`) & Multi-Step Conditional Routing (`job-manager`)
+- **Added:** L5 live DAG workflow execution engine (`crates/job-manager/src/workflow_executor.rs`, re-exported via `crates/job-manager/src/lib.rs`) providing `JobManager::execute_workflow`, `JobManager::execute_workflow_file`, `WorkflowExecutionOptions`, `WorkflowExecutionReport`, `WorkflowNodeExecutionResult`, `WorkflowItemTrace`, and `WorkflowNodeStatus` (`FR-WFL-001`, `FR-BAT-002`).
+- **Added:** Full per-item and fan-in dispatching across all 10 `WorkflowAction` variants (`Filter`, `Inspect`, `MetadataScrub`, `Compress`, `Convert`, `ArchivePack`, `PdfWatermark`, `PdfProtect`, `EncryptFfenc`, `DedupQuarantine`) with conditional routing, RAII temporary intermediate staging, original-source directory mirroring on leaf outputs, runtime `passphrase_env`/override resolution, non-destructive `dry_run`, and cooperative job cancellation (`ActiveJobGuard`).
+- **Changed:** Added 3 end-to-end execution tests covering linear image optimization/archival, diamond fan-out/fan-in (`PdfWatermark` + `Convert` + `ArchivePack` + `EncryptFfenc` decrypt round-trip), directory mirroring, dry-run, and cancellation (`138` native workspace tests / `102` WASM-featured tests across 12 crates passing with zero warnings), backfilled `0975528` (`stage-6.1.2`) in `docs/PROGRESS.md`, and appended Entry 054 to `TODO.md` with `Cargo.toml` and `Cargo.lock` untouched.

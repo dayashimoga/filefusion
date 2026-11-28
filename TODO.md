@@ -508,3 +508,14 @@
 - [x] `[6.1.2]` Implement `crates/job-manager/src/workflow.rs` and wire into `crates/job-manager/src/lib.rs` (`FR-WFL-001`, `FR-BAT-002`): portable `WorkflowDefinition`, `WorkflowNode`, `WorkflowAction` (10 typed variants with `passphrase_env` reference-only security), and `WorkflowCondition` AST with JSON/YAML serialization (`parse_workflow_str`, `export_workflow_yaml`, `export_workflow_json` via `conversion-core::tabular`).
 - [x] `[6.1.2]` Implement `validate_workflow` and `plan_workflow` using deterministic Kahn topological layer sorting: rejects schema errors, invalid slugs, `..` traversal in `naming_template` or `archive_name`, duplicate/missing/self/disabled dependencies, cycles (`WFL_CYCLE`), invalid watermark/SSIM bounds, and emits parallelizable wave stages (`WorkflowExecutionStage` / `PlannedWorkflowNode`), plus `JobManager` CRUD persistence and 2 built-in sample workflows.
 - [x] `[6.1.2]` Backfill `cf62d47` (`stage-6.1.1`) onto `6.1.1` in `docs/PROGRESS.md`, verify `135` native workspace tests and `99` WASM-featured tests (12 crates) passing with zero Clippy warnings and `Cargo.toml` / `Cargo.lock` untouched, and append Entry 053 to `TODO.md` / `CHANGELOG.md`.
+
+
+
+---
+
+## [2026-11-28] Entry 054 — Stage 6 Subphase 6.2.1 L5 DAG Pipeline Executor (`JobManager::execute_workflow`) & Conditional Fan-Out/Fan-In
+
+### Completed in Subphase 6.2.1
+- [x] `[6.2.1]` Implement `crates/job-manager/src/workflow_executor.rs` and wire execution types into `crates/job-manager/src/lib.rs` (`FR-WFL-001`, `FR-BAT-002`): add `JobManager::execute_workflow` and `JobManager::execute_workflow_file` dispatching all 10 typed `WorkflowAction` variants (`Filter`, `Inspect`, `MetadataScrub`, `Compress`, `Convert`, `ArchivePack`, `PdfWatermark`, `PdfProtect`, `EncryptFfenc`, `DedupQuarantine`).
+- [x] `[6.2.1]` Implement conditional routing, parallel fan-out / converging fan-in (`ArchivePack`, `DedupQuarantine`), RAII intermediate temp staging cleanup, leaf destination mirroring (`mirror_root`, `naming_template`, `collision_policy`), runtime `passphrase_env`/override secret lookup, `dry_run`, and cooperative cancellation.
+- [x] `[6.2.1]` Backfill `0975528` (`stage-6.1.2`) onto `6.1.2` in `docs/PROGRESS.md`, add 3 end-to-end execution tests verifying linear `.png` -> EXIF scrub -> `.webp` -> `.tar.zst`, diamond fan-out PDF watermark + Markdown -> HTML + ZIP + `.ffenc`, directory mirroring, dry-run, and cancellation (`138` native workspace tests and `102` WASM-featured tests across 12 crates passing with zero Clippy warnings and `Cargo.toml`/`Cargo.lock` untouched), and append Entry 054 to `TODO.md` / `CHANGELOG.md`.

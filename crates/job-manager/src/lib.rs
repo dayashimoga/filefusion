@@ -13,6 +13,7 @@ pub mod scheduler;
 pub mod stage4;
 pub mod stage5;
 pub mod workflow;
+pub mod workflow_executor;
 
 use std::collections::HashMap;
 use std::path::Path;
@@ -99,6 +100,10 @@ pub use workflow::{
     export_workflow_json, export_workflow_yaml, parse_workflow_str, plan_workflow,
     validate_workflow,
 };
+pub use workflow_executor::{
+    WorkflowExecutionOptions, WorkflowExecutionReport, WorkflowItemTrace,
+    WorkflowNodeExecutionResult, WorkflowNodeStatus,
+};
 
 #[derive(Debug, Clone)]
 struct ActiveJobEntry {
@@ -106,13 +111,13 @@ struct ActiveJobEntry {
     controller: Option<SchedulerController>,
 }
 
-struct ActiveJobGuard {
+pub(crate) struct ActiveJobGuard {
     registry: Arc<Mutex<HashMap<String, ActiveJobEntry>>>,
     job_id: String,
 }
 
 impl ActiveJobGuard {
-    fn register(
+    pub(crate) fn register(
         registry: &Arc<Mutex<HashMap<String, ActiveJobEntry>>>,
         job_id: &str,
         cancellation: CancellationToken,
