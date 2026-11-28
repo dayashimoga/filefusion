@@ -9,12 +9,29 @@
 
 - **Stage:** Stage 7 — Flutter Desktop, Mobile & Shared UI Kit
 - **Phase:** Phase 7.1 — Flutter Rust Bridge & Shared UI Foundation
-- **Subphase:** `7.1.1` — Flutter bridge crate (`crates/flutter-bridge` / FFI contract), shared UI kit (`packages/filefusion_ui`), FFI models & Light/Dark theme engine
-- **Status:** `COMPLETE`
+- **Subphase:** `7.1.2` — Shared UI 14-studio navigation shell, universal drag-and-drop intake (`UXJ-01`), `Ctrl+K` Command Palette (`UXJ-02`), and progressive disclosure controls (`UXJ-03`)
+- **Status:** `IN_PROGRESS`
 
 ---
 
 ## Subphase Execution Log
+
+### Subphase 7.1.2 — Shared UI 14-studio navigation shell, universal drag-and-drop intake (`UXJ-01`), `Ctrl+K` Command Palette (`UXJ-02`), and progressive disclosure controls (`UXJ-03`)
+
+| **Field** | **Detail** |
+| :--- | :--- |
+| **Stage** | Stage 7 — Flutter Desktop, Mobile & Shared UI Kit |
+| **Phase** | Phase 7.1 — Flutter Rust Bridge & Shared UI Foundation |
+| **Subphase** | `7.1.2` — Shared UI 14-studio navigation shell, universal drag-and-drop intake (`UXJ-01`), `Ctrl+K` Command Palette (`UXJ-02`), and progressive disclosure controls (`UXJ-03`) |
+| **Status** | `COMPLETE` |
+| **Assigned Agents** | Agent 5 (Flutter Engineer), Agent 7 (UI/UX Designer), Agent 8 (QA & Automation Engineer), Agent 12 (Independent Reviewer) |
+| **Planned Maximum Duration** | 4 hours |
+| **Actual Duration** | ~40 minutes |
+| **Acceptance Criteria** | 1. Implement responsive 14-studio navigation destinations (`StudioDestination`, `StudioRail`, `StudioAppBar`, `FileFusionShell`) supporting all 14 studios from `docs/USE_CASES.md` §3 in `packages/filefusion_ui`.<br>2. Implement Universal Drag-and-Drop Intake (`FileDropZone`, `InspectionCard`) supporting hover glow, multi-file intake, magic-byte inspection display, and 1-click contextual smart action buttons (`UXJ-01`, `FR-DET-001`, `FR-ADP-001`).<br>3. Implement global `Ctrl+K` / `Cmd+K` Command Palette (`CommandPaletteModal`, `CommandAction`, keyboard shortcut listener, search filtering, arrow navigation, shortcut triggers) (`UXJ-02`, `NFR-UX-001`).<br>4. Implement Progressive Disclosure component system (`ProgressiveDisclosureCard`, `PresetSelector`, `AdvancedDrawer`, sliders, thread controls, dry-run toggle) (`UXJ-03`, `FR-CMP-001`).<br>5. Wire state through `FileFusionCoreController` and `ThemeController` with zero dead buttons (`MOD-RULE-03`, `MOD-RULE-06`); write comprehensive widget tests in `packages/filefusion_ui/test/`; backfill `f34f765` (`stage-7.1.1`) in `docs/PROGRESS.md`, append Entry 057 to `TODO.md`/`CHANGELOG.md`, pass Agent 12 audit, commit, tag `stage-7.1.2`, and push. |
+| **Test Results** | `dart format packages/filefusion_ui`: PASS (0 changed); `dart analyze packages/filefusion_ui`: PASS (0 issues); `flutter test`: PASS (30 passed across all 9 test suites, 0 failed); `cargo fmt --all -- --check`: PASS; `cargo clippy --workspace --all-targets --locked -- -D warnings`: PASS (0 warnings across 15 crates); `cargo test --workspace --locked`: 145 passed, 0 failed; Agent 12 independent audit: **PASS**. |
+| **Files Changed** | `packages/filefusion_ui/lib/filefusion_ui.dart`, `packages/filefusion_ui/lib/src/navigation/*`, `packages/filefusion_ui/lib/src/intake/*`, `packages/filefusion_ui/lib/src/palette/*`, `packages/filefusion_ui/lib/src/progressive/*`, `packages/filefusion_ui/lib/src/shell/*`, `packages/filefusion_ui/test/*`, `docs/PROGRESS.md`, `TODO.md`, `CHANGELOG.md` |
+| **Commit Reference** | Pending commit |
+| **Outstanding Issues** | None |
 
 ### Subphase 7.1.1 — Flutter bridge crate (`crates/flutter-bridge` / FFI contract), shared UI kit (`packages/filefusion_ui`), FFI models & Light/Dark theme engine
 
@@ -30,7 +47,8 @@
 | **Acceptance Criteria** | 1. Implement L6 Rust bridge crate `crates/flutter-bridge` exporting safe FFI entrypoint contracts (`init_core`, `run_doctor`, `inspect_paths`, `submit_batch_job`, `cancel_job`, `query_history`) delegating to `JobManager`, `file-core`, and `codec-registry` (`docs/CONTRACTS.md` §5.1, `MOD-RULE-03`).<br>2. Set up shared Flutter package `packages/filefusion_ui` with clean analysis options, DTO models matching Rust schemas (`FrbResourceLimits`, `FrbDoctorReport`, `FrbInspectionReport`, `FrbBatchRequest`, `FrbProgressEvent`, `FrbJobSummary`, `FrbError`), and abstract/in-memory `FileFusionBridge` interface.<br>3. Implement futuristic Light/Dark Design System (`NFR-UX-001`, `MOD-RULE-06`) in `packages/filefusion_ui` with strict WCAG 2.1 AA contrast compliance (>= 4.5:1 text, >= 3:1 UI components), Material 3 ThemeData, typography hierarchy, and reactive `ThemeController`.<br>4. Write comprehensive tests in Rust (`cargo test -p flutter-bridge`) and Flutter (`flutter test packages/filefusion_ui`) covering DTO serialization, contrast ratios, and theme tokens; backfill `ce82048` (`stage-6.2.2`) in `docs/PROGRESS.md`, append Entry 056 to `TODO.md`/`CHANGELOG.md`, pass Agent 12 audit, commit, tag `stage-7.1.1`, and push. |
 | **Test Results** | `cargo fmt --all -- --check`: PASS; `cargo clippy --workspace --all-targets --locked -- -D warnings`: PASS (0 warnings across 15 crates); `cargo clippy --no-default-features --features wasm --locked -- -D warnings` (9 WASM crates): PASS (0 warnings); `cargo test --workspace --locked`: 145 passed, 0 failed (`codec-registry`: 3, `compression-archive`: 5, `compression-audio`: 4, `compression-core`: 3, `compression-image`: 3, `compression-office`: 3, `compression-pdf`: 11, `compression-video`: 4, `conversion-core`: 8, `file-core`: 29, `filefusion` unit: 1, `cli_smoke`: 21, `flutter-bridge`: 3, `hardware-acceleration`: 3, `job-manager`: 27, `optimization-engine`: 10, `quality-engine`: 2, `validation-engine`: 5); `flutter test packages/filefusion_ui`: PASS (15 passed, 0 failed); `dart analyze packages/filefusion_ui`: PASS (0 issues); `dart format --output=none --set-exit-if-changed packages/filefusion_ui`: PASS; Agent 12 independent audit: **PASS**; `Cargo.lock`: synced. |
 | **Files Changed** | `Cargo.toml`, `Cargo.lock`, `crates/flutter-bridge/*`, `packages/filefusion_ui/*`, `docs/PROGRESS.md`, `TODO.md`, `CHANGELOG.md` |
-| **Commit Reference** | Tagged `stage-7.1.1` on `main` (pushed to `origin`; exact SHA backfilled in `7.1.2`) |
+| **Commit Reference** | `f34f765` (`tag stage-7.1.1` on `main`, pushed to `origin`) |
+| **Outstanding Issues** | None |
 | **Outstanding Issues** | None |
 
 ### Subphase 6.2.2 — Stage 6 CLI (`filefusion workflow`, batch `--mirror-root`/`--template`) & multi-step DAG corpus tests (Stage 6 Completion)
@@ -1078,6 +1096,6 @@
 | Subphase | Title | Status | Assigned Agent(s) | Planned Max Budget |
 | :--- | :--- | :--- | :--- | :--- |
 | `7.1.1` | Flutter bridge crate (`crates/flutter-bridge` / FFI contract), shared UI kit (`packages/filefusion_ui`), FFI models & Light/Dark theme engine | `COMPLETE` | Agent 5, Agent 7, Agent 2, Agent 8, Agent 12 | 4 hours |
-| `7.1.2` | Shared UI 14-studio navigation shell, universal drag-and-drop intake (`UXJ-01`), `Ctrl+K` Command Palette (`UXJ-02`), and progressive disclosure controls (`UXJ-03`) | `QUEUED` | Agent 5, Agent 7, Agent 8, Agent 12 | 4 hours |
+| `7.1.2` | Shared UI 14-studio navigation shell, universal drag-and-drop intake (`UXJ-01`), `Ctrl+K` Command Palette (`UXJ-02`), and progressive disclosure controls (`UXJ-03`) | `IN_PROGRESS` | Agent 5, Agent 7, Agent 8, Agent 12 | 4 hours |
 | `7.2.1` | Flutter Desktop application (`apps/desktop` for Windows/Linux/macOS) with native windowing, file pickers, real-time batch queue/progress streaming, and local build verification (`PLAT-WIN`, `PLAT-LIN`, `PLAT-MAC`) | `QUEUED` | Agent 5, Agent 8, Agent 10, Agent 12 | 4 hours |
 | `7.2.2` | Flutter Mobile application (`apps/mobile` for Android/iOS) with scoped storage, platform share sheets, Visual Workflow Builder (`FR-WFL-002`), widget/integration test suite, and Stage 7 certification (`PLAT-AND`, `PLAT-IOS`) | `QUEUED` | Agent 5, Agent 7, Agent 8, Agent 12 | 4 hours |

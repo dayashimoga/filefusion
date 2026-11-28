@@ -1,0 +1,207 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import '../bridge/frb_models.dart';
+import '../intake/file_drop_zone.dart';
+import '../intake/inspection_card.dart';
+import '../navigation/studio_app_bar.dart';
+import '../navigation/studio_destination.dart';
+import '../navigation/studio_rail.dart';
+import '../palette/command_item.dart';
+import '../palette/command_palette.dart';
+import '../progressive/preset_selector.dart';
+import '../progressive/progressive_disclosure_card.dart';
+import '../theme/theme_tokens.dart';
+
+/// Top-level responsive navigation shell for FileFusion across Desktop and Mobile.
+class FileFusionShell extends StatefulWidget {
+  const FileFusionShell({
+    super.key,
+    this.initialDestination = StudioDestination.workspace,
+    required this.onToggleTheme,
+    this.isCoreReady = true,
+    this.inspectedFiles = const [],
+    this.onFilesDropped,
+    this.onBrowseFiles,
+    this.onRemoveFile,
+    this.onActionTriggered,
+    this.customCommandItems = const [],
+    this.activeStudioBody,
+  });
+
+  final StudioDestination initialDestination;
+  final VoidCallback onToggleTheme;
+  final bool isCoreReady;
+  final List<FrbInspectionReport> inspectedFiles;
+  final ValueChanged<List<String>>? onFilesDropped;
+  final VoidCallback? onBrowseFiles;
+  final ValueChanged<int>? onRemoveFile;
+  final ValueChanged<String>? onActionTriggered;
+  final List<CommandItem> customCommandItems;
+  final Widget? activeStudioBody;
+
+  @override
+  State<FileFusionShell> createState() => _FileFusionShellState();
+}
+
+class _FileFusionShellState extends State<FileFusionShell> {
+  late StudioDestination _currentDestination;
+  CompressionPreset _selectedPreset = CompressionPreset.balanced;
+  double _quality = 85.0;
+  int _threads = 4;
+  bool _stripMetadata = true;
+  bool _dryRun = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _currentDestination = widget.initialDestination;
+  }
+
+  void _openCommandPalette() {
+    final commands = <CommandItem>[
+      ...widget.customCommandItems,
+      // 14 Studio Navigation Commands
+      ...StudioDestination.values.map(
+        (dest) => CommandItem(
+          id: 'nav_${dest.id}',
+          title: 'Go to ${dest.title}',
+          subtitle: dest.description,
+          category: 'Navigation',
+          icon: dest.icon,
+          onSelected: () {
+            setState(() => _currentDestination = dest);
+          },
+        ),
+      ),
+      // Theme Toggle Command
+      CommandItem(
+        id: 'toggle_theme',
+        title: 'Toggle Theme (Dark / Light)',
+        subtitle: 'Switch between futuristic dark and light themes',
+        category: 'Appearance',
+        icon: Icons.brightness_6_rounded,
+        shortcut: 'Ctrl+T',
+        onSelected: widget.onToggleTheme,
+      ),
+    ];
+
+    CommandPaletteModal.show(context, items: commands);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+
+    // Cross-platform Ctrl+K / Cmd+K shortcut listener
+    return Shortcuts(
+      shortcuts: <ShortcutActivator, Intent>{
+        LogicalKeySet(LogicalKeyboardKey.control, LogicalKeyboardKey.keyK):
+            const _CommandPaletteIntent(),
+        LogicalKeySet(LogicalKeyboardKey.meta, LogicalKeyboardKey.keyK):
+            const _CommandPaletteIntent(),
+      },
+      child: Actions(
+        actions: <Type, Action<Intent>>{
+          _CommandPaletteIntent: CallbackAction<_CommandPaletteIntent>(
+            onInvoke: (_) => _openCommandPalette(),
+          ),
+        },
+        child: Focus(
+          autofocus: true,
+          child: Scaffold(
+            backgroundColor: theme.scaffoldBackgroundColor,
+            body: Row(
+              children: [
+                // 14-Studio Side Rail
+                StudioRail(
+                  selectedDestination: _currentDestination,
+                  onDestinationSelected: (dest) {
+                    setState(() => _currentDestination = dest);
+                  },
+                ),
+                // Main Studio Canvas Area
+                Expanded(
+                  child: Column(
+                    children: [
+                      // Studio App Bar
+                      StudioAppBar(
+                        currentDestination: _currentDestination,
+                        onOpenCommandPalette: _openCommandPalette,
+                        onToggleTheme: widget.onToggleTheme,
+                        isCoreReady: widget.isCoreReady,
+                      ),
+                      // Studio Content Body
+                      Expanded(
+                        child: widget.activeStudioBody ??
+                            _buildDefaultStudioBody(context, isDark),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildDefaultStudioBody(BuildContext context, bool isDark) {
+    return SingleChildScrollView(
+      padding: const EdgeInsets.all(FileFusionSpacing.xl),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          // Universal Intake Dropzone (UXJ-01)
+          FileDropZone(
+            onFilesDropped: widget.onFilesDropped ?? (_) {},
+            onBrowseFiles: widget.onBrowseFiles ?? () {},
+          ),
+          const SizedBox(height: FileFusionSpacing.lg),
+          // Progressive Disclosure Card (UXJ-03)
+          ProgressiveDisclosureCard(
+            selectedPreset: _selectedPreset,
+            onPresetChanged: (preset) =>
+                setState(() => _selectedPreset = preset),
+            quality: _quality,
+            onQualityChanged: (q) => setState(() => _quality = q),
+            threads: _threads,
+            onThreadsChanged: (t) => setState(() => _threads = t),
+            stripMetadata: _stripMetadata,
+            onStripMetadataChanged: (s) => setState(() => _stripMetadata = s),
+            dryRun: _dryRun,
+            onDryRunChanged: (d) => setState(() => _dryRun = d),
+            onExecuteAction: () {
+              widget.onActionTriggered?.call('process_${_selectedPreset.id}');
+            },
+          ),
+          const SizedBox(height: FileFusionSpacing.lg),
+          // Inspected Files List
+          if (widget.inspectedFiles.isNotEmpty) ...[
+            Text(
+              'Inspected Files (${widget.inspectedFiles.length})',
+              style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                    fontWeight: FontWeight.w600,
+                  ),
+            ),
+            const SizedBox(height: FileFusionSpacing.sm),
+            ...widget.inspectedFiles.asMap().entries.map((entry) {
+              final index = entry.key;
+              final report = entry.value;
+              return InspectionCard(
+                report: report,
+                onRemove: () => widget.onRemoveFile?.call(index),
+                onActionTriggered: widget.onActionTriggered,
+              );
+            }),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _CommandPaletteIntent extends Intent {
+  const _CommandPaletteIntent();
+}

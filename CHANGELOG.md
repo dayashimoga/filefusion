@@ -493,3 +493,17 @@
 - **Added:** Shared Flutter package `packages/filefusion_ui` (`MOD-RULE-06`) establishing `FileFusionBridge` abstract contract, `InMemoryFileFusionBridge` for test/headless execution, matching Dart DTO models with full JSON serialization, `ThemeController`, and `FileFusionCoreController`.
 - **Added:** Futuristic Light and Dark theme tokens (`NFR-UX-001`) with Material 3 ThemeData generation, 4px grid spacing (`FileFusionSpacing`), border radii (`FileFusionRadii`), motion durations, typography hierarchy (`FileFusionTypography`), and automated mathematical verification of WCAG 2.1 AA contrast compliance (>= 4.5:1 text, >= 3.0:1 UI components).
 - **Changed:** Backfilled `ce82048` (`stage-6.2.2`) in `docs/PROGRESS.md`, initialized Stage 7 queue, verified all 145 Rust workspace tests, 15 Flutter tests, clean `dart analyze`, and clean `dart format`.
+
+
+---
+
+## [0.7.2-stage7.1.2] — 2026-11-28
+
+### Subphase 7.1.2 — Shared UI 14-Studio Navigation Shell, Universal Drag-and-Drop Intake (`UXJ-01`), `Ctrl+K` Command Palette (`UXJ-02`), and Progressive Disclosure (`UXJ-03`) in `packages/filefusion_ui`
+- **Added:** 14-Studio Navigation Shell (`packages/filefusion_ui/lib/src/navigation/`): `StudioDestination` enum capturing all 14 studios from `docs/USE_CASES.md` §3 with icons and metadata; `StudioRail` responsive side rail with active indicator pill, collapsed mode, and badge counts; and `StudioAppBar` top bar with studio title, core readiness indicator, search pill, and theme toggle.
+- **Added:** Universal Drag-and-Drop Intake (`packages/filefusion_ui/lib/src/intake/`, `UXJ-01`): `FileDropZone` with drag hover glow, browse button fallback, and offline assurance guarantee; `InspectionCard` displaying detected magic-byte format badges, file size formatting, MIME types, extension spoofing alert banners, and 1-click contextual smart action buttons.
+- **Added:** Global `Ctrl+K` / `Cmd+K` Command Palette (`packages/filefusion_ui/lib/src/palette/`, `UXJ-02`): `CommandItem` model and `CommandPaletteModal` dialog with real-time text query filtering, arrow key navigation, Enter execution, Escape dismissal, and category/shortcut badges.
+- **Added:** Progressive Disclosure Component System (`packages/filefusion_ui/lib/src/progressive/`, `UXJ-03`): `PresetSelector` with Fast, Balanced, Maximum, Lossless presets; `AdvancedDrawer` with target quality slider, Rayon thread concurrency stepper, EXIF/GPS privacy scrub switch, and dry-run mode switch; and `ProgressiveDisclosureCard` pairing the Quick Action Bar with animated collapsible advanced fine-tuning.
+- **Added:** Top-Level Scaffold `FileFusionShell` (`packages/filefusion_ui/lib/src/shell/`) integrating navigation rail, app bar, `Ctrl+K` global keyboard shortcut listener, drop zone intake, and progressive disclosure card.
+- **Added:** 5 comprehensive test suites in `packages/filefusion_ui/test/` (`navigation_test.dart`, `drop_zone_test.dart`, `command_palette_test.dart`, `progressive_disclosure_test.dart`, `filefusion_shell_test.dart`) bringing `packages/filefusion_ui` to 30 tests (100% pass) with clean `dart analyze` and `dart format`.
+- **Changed:** Backfilled `f34f765` (`stage-7.1.1`) in `docs/PROGRESS.md`, appended Entry 057 to `TODO.md`, and verified all 145 Cargo workspace tests with `Cargo.toml`/`Cargo.lock` untouched.
