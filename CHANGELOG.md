@@ -472,3 +472,14 @@
 - **Added:** L5 live DAG workflow execution engine (`crates/job-manager/src/workflow_executor.rs`, re-exported via `crates/job-manager/src/lib.rs`) providing `JobManager::execute_workflow`, `JobManager::execute_workflow_file`, `WorkflowExecutionOptions`, `WorkflowExecutionReport`, `WorkflowNodeExecutionResult`, `WorkflowItemTrace`, and `WorkflowNodeStatus` (`FR-WFL-001`, `FR-BAT-002`).
 - **Added:** Full per-item and fan-in dispatching across all 10 `WorkflowAction` variants (`Filter`, `Inspect`, `MetadataScrub`, `Compress`, `Convert`, `ArchivePack`, `PdfWatermark`, `PdfProtect`, `EncryptFfenc`, `DedupQuarantine`) with conditional routing, RAII temporary intermediate staging, original-source directory mirroring on leaf outputs, runtime `passphrase_env`/override resolution, non-destructive `dry_run`, and cooperative job cancellation (`ActiveJobGuard`).
 - **Changed:** Added 3 end-to-end execution tests covering linear image optimization/archival, diamond fan-out/fan-in (`PdfWatermark` + `Convert` + `ArchivePack` + `EncryptFfenc` decrypt round-trip), directory mirroring, dry-run, and cancellation (`138` native workspace tests / `102` WASM-featured tests across 12 crates passing with zero warnings), backfilled `0975528` (`stage-6.1.2`) in `docs/PROGRESS.md`, and appended Entry 054 to `TODO.md` with `Cargo.toml` and `Cargo.lock` untouched.
+
+
+
+---
+
+## [0.6.2-stage6.2.2] — 2026-11-28
+
+### Subphase 6.2.2 — Stage 6 CLI (`filefusion workflow`, `batch --mirror-root/--template`) & DAG Corpus Tests (Stage 6 Completion)
+- **Added:** Stage 6 CLI adapters (`apps/cli/src/stage6_cmds.rs` wired via `apps/cli/src/main.rs`) providing `filefusion workflow <samples|presets|export|validate|plan|run>` (`--secret-file`, `--mirror-root`, `--dry-run`, `--fail-fast`, `--json`), `filefusion batch` (`--mirror-root`, `--template`, `--to`, `--profile`, `--dry-run`), and `--mirror-root` / `--template` options on `filefusion compress` & `convert` (`FR-WFL-001`, `FR-BAT-002`).
+- **Added:** 4 end-to-end Stage 6 CLI corpus tests in `apps/cli/tests/cli_smoke.rs` (bringing `cli_smoke` to 21 tests, `142` total native workspace tests, and `102` WASM-featured tests across 12 crates) covering workflow validation/planning/YAML export, cycle rejection, linear `.png` -> `.webp` -> `.tar.zst` execution, diamond fan-out PDF watermark + Markdown -> HTML + ZIP + `.ffenc` decrypt verification, directory mirroring, `{date}` templates, and traversal blocking.
+- **Changed:** Enhanced multi-step `dry_run` intermediate format routing in `crates/job-manager/src/workflow_executor.rs`, backfilled `f5765ef` (`stage-6.2.1`) in `docs/PROGRESS.md`, and appended Entry 055 to `TODO.md` with `Cargo.toml` and `Cargo.lock` untouched.

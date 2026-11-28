@@ -1287,3 +1287,446 @@ fn write_test_bmp(
     fs::write(path, out)?;
     Ok(())
 }
+
+fn write_noisy_test_bmp(
+    path: &std::path::Path,
+    width: u32,
+    height: u32,
+) -> Result<(), Box<dyn Error>> {
+    let row_bytes = width * 3;
+    let pad = (4 - (row_bytes % 4)) % 4;
+    let stride = row_bytes + pad;
+    let pixel_size = stride * height;
+    let file_size = 54 + pixel_size;
+
+    let mut out = Vec::with_capacity(usize::try_from(file_size)?);
+    out.extend_from_slice(b"BM");
+    out.extend_from_slice(&file_size.to_le_bytes());
+    out.extend_from_slice(&[0u8; 4]);
+    out.extend_from_slice(&54u32.to_le_bytes());
+    out.extend_from_slice(&40u32.to_le_bytes());
+    out.extend_from_slice(&width.to_le_bytes());
+    out.extend_from_slice(&height.to_le_bytes());
+    out.extend_from_slice(&1u16.to_le_bytes());
+    out.extend_from_slice(&24u16.to_le_bytes());
+    out.extend_from_slice(&0u32.to_le_bytes());
+    out.extend_from_slice(&pixel_size.to_le_bytes());
+    out.extend_from_slice(&[0u8; 16]);
+
+    let mut rng: u32 = 0x9E37_79B9;
+    let pad_len = usize::try_from(pad)?;
+    for _y in 0..height {
+        for _x in 0..width {
+            rng ^= rng << 13;
+            rng ^= rng >> 17;
+            rng ^= rng << 5;
+            out.push(u8::try_from(rng & 0xFF)?);
+            out.push(u8::try_from((rng >> 8) & 0xFF)?);
+            out.push(u8::try_from((rng >> 16) & 0xFF)?);
+        }
+        out.resize(out.len() + pad_len, 0);
+    }
+
+    fs::write(path, out)?;
+    Ok(())
+}
+
+#[test]
+fn cli_workflow_validate_plan_export_and_samples_e2e() -> Result<(), Box<dyn Error>> {
+    let exe = env!("CARGO_BIN_EXE_filefusion");
+    let dir = temp_test_dir("s6_wfl_validate")?;
+
+    // 1. List built-in sample workflows & presets via CLI.
+    let samples_out = Command::new(exe)
+        .args(["workflow", "samples", "--json"])
+        .output()?;
+    assert!(samples_out.status.success());
+    let samples: serde_json::Value = serde_json::from_slice(&samples_out.stdout)?;
+    assert!(samples.as_array().is_some_and(|arr| arr.len() >= 2));
+
+    let presets_out = Command::new(exe)
+        .args(["workflow", "presets", "--json"])
+        .output()?;
+    assert!(presets_out.status.success());
+    let presets: serde_json::Value = serde_json::from_slice(&presets_out.stdout)?;
+    assert!(presets.as_array().is_some_and(|arr| arr.len() >= 5));
+
+    // 2. Export sample workflow as canonical YAML, then validate & plan via CLI.
+    let yaml_path = dir.join("sample.yaml");
+    let export_out = Command::new(exe)
+        .args([
+            "workflow",
+            "export",
+            "office-pdf-archive-encrypt",
+            "--format",
+            "yaml",
+            "-o",
+            &yaml_path.to_string_lossy(),
+            "--json",
+        ])
+        .output()?;
+    assert!(export_out.status.success());
+    let exp_json: serde_json::Value = serde_json::from_slice(&export_out.stdout)?;
+    assert_eq!(exp_json["workflow_id"], "office-pdf-archive-encrypt");
+    assert!(yaml_path.exists());
+
+    let val_out = Command::new(exe)
+        .args([
+            "workflow",
+            "validate",
+            &yaml_path.to_string_lossy(),
+            "--json",
+        ])
+        .output()?;
+    assert!(val_out.status.success());
+    let val_json: serde_json::Value = serde_json::from_slice(&val_out.stdout)?;
+    assert_eq!(val_json["valid"], true);
+
+    let plan_out = Command::new(exe)
+        .args(["workflow", "plan", &yaml_path.to_string_lossy(), "--json"])
+        .output()?;
+    assert!(plan_out.status.success());
+    let plan_json: serde_json::Value = serde_json::from_slice(&plan_out.stdout)?;
+    assert_eq!(plan_json["total_layers"], 4);
+
+    // 3. Cyclic workflow JSON must fail validation with non-zero exit code.
+    let cyclic_path = dir.join("cyclic.json");
+    fs::write(
+        &cyclic_path,
+        r#"{
+            "schema_version": 1,
+            "workflow_id": "cyclic-cli-check",
+            "name": "Cyclic Check",
+            "nodes": [
+                { "node_id": "step-a", "label": "A", "depends_on": ["step-b"], "action": { "kind": "filter" } },
+                { "node_id": "step-b", "label": "B", "depends_on": ["step-a"], "action": { "kind": "filter" } }
+            ]
+        }"#,
+    )?;
+    let bad_val = Command::new(exe)
+        .args([
+            "workflow",
+            "validate",
+            &cyclic_path.to_string_lossy(),
+            "--json",
+        ])
+        .output()?;
+    assert!(!bad_val.status.success());
+    let bad_json: serde_json::Value = serde_json::from_slice(&bad_val.stdout)?;
+    assert_eq!(bad_json["valid"], false);
+
+    let _ = fs::remove_dir_all(&dir);
+    Ok(())
+}
+
+#[test]
+fn cli_workflow_run_linear_media_tar_zst_e2e() -> Result<(), Box<dyn Error>> {
+    let exe = env!("CARGO_BIN_EXE_filefusion");
+    let dir = temp_test_dir("s6_wfl_linear")?;
+    let watch_dir = dir.join("watch");
+    let linear_out = dir.join("linear_out");
+    fs::create_dir_all(&watch_dir)?;
+
+    let linear_yaml = dir.join("linear.yaml");
+    let exp_lin = Command::new(exe)
+        .args([
+            "workflow",
+            "export",
+            "watch-media-scrub-webp-archive",
+            "--format",
+            "yaml",
+            "-o",
+            &linear_yaml.to_string_lossy(),
+        ])
+        .output()?;
+    assert!(exp_lin.status.success());
+
+    let bmp_seed = dir.join("seed.bmp");
+    write_noisy_test_bmp(&bmp_seed, 128, 128)?;
+    let png_input = watch_dir.join("photo.png");
+    let conv_png = Command::new(exe)
+        .args([
+            "convert",
+            &bmp_seed.to_string_lossy(),
+            "--to",
+            "png",
+            "-o",
+            &png_input.to_string_lossy(),
+        ])
+        .output()?;
+    assert!(conv_png.status.success());
+    fs::write(watch_dir.join("tiny.txt"), b"skip me")?;
+
+    let run_lin = Command::new(exe)
+        .args([
+            "workflow",
+            "run",
+            &linear_yaml.to_string_lossy(),
+            &watch_dir.to_string_lossy(),
+            "-o",
+            &linear_out.to_string_lossy(),
+            "--mirror-root",
+            &watch_dir.to_string_lossy(),
+            "--json",
+        ])
+        .output()?;
+    assert!(run_lin.status.success());
+    let lin_json: serde_json::Value = serde_json::from_slice(&run_lin.stdout)?;
+    assert_eq!(lin_json["succeeded_nodes"], 4);
+    assert_eq!(lin_json["failed_nodes"], 0);
+    let tar_zst_path = lin_json["final_outputs"][0]
+        .as_str()
+        .ok_or("missing tar.zst final output")?;
+    let list_lin = Command::new(exe)
+        .args(["archive", "list", tar_zst_path, "--json"])
+        .output()?;
+    assert!(list_lin.status.success());
+    let members_lin: serde_json::Value = serde_json::from_slice(&list_lin.stdout)?;
+    assert_eq!(members_lin.as_array().map(Vec::len), Some(1));
+
+    let _ = fs::remove_dir_all(&dir);
+    Ok(())
+}
+
+const CLI_DIAMOND_WORKFLOW_JSON: &str = r#"{
+    "schema_version": 1,
+    "workflow_id": "cli-diamond-dag",
+    "name": "CLI Diamond DAG",
+    "naming_template": "{stem}.{ext}",
+    "mirror_directories": false,
+    "collision_policy": "overwrite_with_backup",
+    "nodes": [
+        { "node_id": "inspect", "label": "Inspect", "depends_on": [], "action": { "kind": "inspect", "deep": true } },
+        {
+            "node_id": "wm-pdf",
+            "label": "Watermark PDF",
+            "depends_on": ["inspect"],
+            "condition": { "formats": ["pdf"] },
+            "action": { "kind": "pdf_watermark", "text": "INTERNAL", "opacity": 0.25, "font_size": 24.0, "rotation_deg": 45.0 }
+        },
+        {
+            "node_id": "md-html",
+            "label": "Markdown to HTML",
+            "depends_on": ["inspect"],
+            "condition": { "extensions": ["md"] },
+            "action": { "kind": "convert", "target_format": "html", "strip_metadata": true }
+        },
+        {
+            "node_id": "pack",
+            "label": "Pack ZIP",
+            "depends_on": ["wm-pdf", "md-html"],
+            "action": { "kind": "archive_pack", "container": "zip", "archive_name": "bundle.zip", "strip_metadata": true }
+        },
+        {
+            "node_id": "seal",
+            "label": "Encrypt ffenc",
+            "depends_on": ["pack"],
+            "action": { "kind": "encrypt_ffenc", "passphrase_env": "CLI_DAG_KEY", "strip_metadata": true }
+        }
+    ]
+}"#;
+
+#[test]
+fn cli_workflow_run_diamond_fanout_and_decrypt_e2e() -> Result<(), Box<dyn Error>> {
+    let exe = env!("CARGO_BIN_EXE_filefusion");
+    let dir = temp_test_dir("s6_wfl_diamond")?;
+    let diamond_in = dir.join("diamond_in");
+    let diamond_out = dir.join("diamond_out");
+    let dry_out = dir.join("dry_out");
+    fs::create_dir_all(&diamond_in)?;
+
+    let pdf_path = diamond_in.join("brief.pdf");
+    fs::write(
+        &pdf_path,
+        job_manager::build_simple_text_pdf_bytes(&["Stage 6 CLI Diamond DAG"]),
+    )?;
+    let md_path = diamond_in.join("agenda.md");
+    fs::write(&md_path, "# CLI Diamond\n\n- Verified DAG step\n")?;
+
+    let secret_path = dir.join("dag.key");
+    fs::write(&secret_path, "cli-dag-passphrase\n")?;
+
+    let diamond_json_wf = dir.join("diamond.json");
+    fs::write(&diamond_json_wf, CLI_DIAMOND_WORKFLOW_JSON)?;
+
+    // Dry-run leaves output directory absent.
+    let dry_run = Command::new(exe)
+        .args([
+            "workflow",
+            "run",
+            &diamond_json_wf.to_string_lossy(),
+            &diamond_in.to_string_lossy(),
+            "-o",
+            &dry_out.to_string_lossy(),
+            "--secret-file",
+            &format!("CLI_DAG_KEY={}", secret_path.display()),
+            "--dry-run",
+            "--json",
+        ])
+        .output()?;
+    assert!(dry_run.status.success());
+    assert!(!dry_out.exists());
+
+    // Live execution produces sealed .ffenc containing both brief.pdf and agenda.html.
+    let live_run = Command::new(exe)
+        .args([
+            "workflow",
+            "run",
+            &diamond_json_wf.to_string_lossy(),
+            &diamond_in.to_string_lossy(),
+            "-o",
+            &diamond_out.to_string_lossy(),
+            "--secret-file",
+            &format!("CLI_DAG_KEY={}", secret_path.display()),
+            "--fail-fast",
+            "--json",
+        ])
+        .output()?;
+    assert!(live_run.status.success());
+    let live_json: serde_json::Value = serde_json::from_slice(&live_run.stdout)?;
+    assert_eq!(live_json["succeeded_nodes"], 5);
+    assert_eq!(live_json["failed_nodes"], 0);
+    let ffenc_out = live_json["final_outputs"][0]
+        .as_str()
+        .ok_or("missing ffenc final output")?;
+
+    let decrypted_zip = dir.join("decrypted_bundle.zip");
+    let dec_out = Command::new(exe)
+        .args([
+            "decrypt",
+            ffenc_out,
+            "-o",
+            &decrypted_zip.to_string_lossy(),
+            "--passphrase-env",
+            "CLI_DAG_KEY",
+            "--overwrite",
+            "--json",
+        ])
+        .env("CLI_DAG_KEY", "cli-dag-passphrase")
+        .output()?;
+    assert!(dec_out.status.success());
+
+    let list_zip = Command::new(exe)
+        .args([
+            "archive",
+            "list",
+            &decrypted_zip.to_string_lossy(),
+            "--json",
+        ])
+        .output()?;
+    assert!(list_zip.status.success());
+    let zip_members: serde_json::Value = serde_json::from_slice(&list_zip.stdout)?;
+    let names: Vec<&str> = zip_members
+        .as_array()
+        .ok_or("expected member array")?
+        .iter()
+        .filter_map(|m| m["path"].as_str())
+        .collect();
+    assert_eq!(names.len(), 2);
+    assert!(names.contains(&"brief.pdf"));
+    assert!(names.contains(&"agenda.html"));
+
+    let _ = fs::remove_dir_all(&dir);
+    Ok(())
+}
+
+#[test]
+fn cli_batch_mirror_root_and_date_template_corpus_e2e() -> Result<(), Box<dyn Error>> {
+    let exe = env!("CARGO_BIN_EXE_filefusion");
+    let dir = temp_test_dir("s6_batch_mirror")?;
+    let src_tree = dir.join("src_tree");
+    let sub_a = src_tree.join("finance").join("q4");
+    let sub_b = src_tree.join("engineering");
+    let batch_out = dir.join("batch_out");
+    let single_out = dir.join("single_out");
+    fs::create_dir_all(&sub_a)?;
+    fs::create_dir_all(&sub_b)?;
+
+    let doc_a = sub_a.join("budget.md");
+    let doc_b = sub_b.join("spec.md");
+    fs::write(&doc_a, "# Q4 Budget\n\n- Approved\n")?;
+    fs::write(&doc_b, "# Engine Spec\n\n- Deterministic\n")?;
+
+    let expected_date = file_core::utc_date_from_unix_secs(
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_or(0, |d| d.as_secs()),
+    );
+
+    // 1. Batch convert with --mirror-root and YYYY-MM-DD {date} template.
+    let batch_res = Command::new(exe)
+        .args([
+            "batch",
+            &src_tree.to_string_lossy(),
+            "-o",
+            &batch_out.to_string_lossy(),
+            "--mirror-root",
+            &src_tree.to_string_lossy(),
+            "--template",
+            "{date}-{stem}.{ext}",
+            "--to",
+            "html",
+            "--json",
+        ])
+        .output()?;
+    assert!(batch_res.status.success());
+    let batch_json: serde_json::Value = serde_json::from_slice(&batch_res.stdout)?;
+    assert_eq!(batch_json["total_inputs"], 2);
+    assert_eq!(batch_json["succeeded"], 2);
+    assert_eq!(batch_json["failed"], 0);
+
+    let mirrored_a = batch_out
+        .join("finance")
+        .join("q4")
+        .join(format!("{expected_date}-budget.html"));
+    let mirrored_b = batch_out
+        .join("engineering")
+        .join(format!("{expected_date}-spec.html"));
+    assert!(mirrored_a.exists());
+    assert!(mirrored_b.exists());
+
+    // 2. Single-file `convert` also honors --mirror-root and --template when `-o` is a directory.
+    fs::create_dir_all(&single_out)?;
+    let conv_res = Command::new(exe)
+        .args([
+            "convert",
+            &doc_a.to_string_lossy(),
+            "--to",
+            "html",
+            "-o",
+            &single_out.to_string_lossy(),
+            "--mirror-root",
+            &src_tree.to_string_lossy(),
+            "--template",
+            "{date}-{stem}.{ext}",
+            "--json",
+        ])
+        .output()?;
+    assert!(conv_res.status.success());
+    assert!(
+        single_out
+            .join("finance")
+            .join("q4")
+            .join(format!("{expected_date}-budget.html"))
+            .exists()
+    );
+
+    // 3. Traversal in --template must fail cleanly without creating escaped files.
+    let bad_tpl = Command::new(exe)
+        .args([
+            "batch",
+            &src_tree.to_string_lossy(),
+            "-o",
+            &batch_out.to_string_lossy(),
+            "--template",
+            "../{stem}.{ext}",
+            "--to",
+            "html",
+            "--json",
+        ])
+        .output()?;
+    assert!(!bad_tpl.status.success());
+
+    let _ = fs::remove_dir_all(&dir);
+    Ok(())
+}

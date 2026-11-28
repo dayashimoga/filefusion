@@ -519,3 +519,14 @@
 - [x] `[6.2.1]` Implement `crates/job-manager/src/workflow_executor.rs` and wire execution types into `crates/job-manager/src/lib.rs` (`FR-WFL-001`, `FR-BAT-002`): add `JobManager::execute_workflow` and `JobManager::execute_workflow_file` dispatching all 10 typed `WorkflowAction` variants (`Filter`, `Inspect`, `MetadataScrub`, `Compress`, `Convert`, `ArchivePack`, `PdfWatermark`, `PdfProtect`, `EncryptFfenc`, `DedupQuarantine`).
 - [x] `[6.2.1]` Implement conditional routing, parallel fan-out / converging fan-in (`ArchivePack`, `DedupQuarantine`), RAII intermediate temp staging cleanup, leaf destination mirroring (`mirror_root`, `naming_template`, `collision_policy`), runtime `passphrase_env`/override secret lookup, `dry_run`, and cooperative cancellation.
 - [x] `[6.2.1]` Backfill `0975528` (`stage-6.1.2`) onto `6.1.2` in `docs/PROGRESS.md`, add 3 end-to-end execution tests verifying linear `.png` -> EXIF scrub -> `.webp` -> `.tar.zst`, diamond fan-out PDF watermark + Markdown -> HTML + ZIP + `.ffenc`, directory mirroring, dry-run, and cancellation (`138` native workspace tests and `102` WASM-featured tests across 12 crates passing with zero Clippy warnings and `Cargo.toml`/`Cargo.lock` untouched), and append Entry 054 to `TODO.md` / `CHANGELOG.md`.
+
+
+
+---
+
+## [2026-11-28] Entry 055 — Stage 6 Subphase 6.2.2 Stage 6 CLI (`filefusion workflow`, `batch`) & Multi-Step DAG Corpus Tests (Stage 6 Completion)
+
+### Completed in Subphase 6.2.2
+- [x] `[6.2.2]` Implement `apps/cli/src/stage6_cmds.rs` and wire `Commands::Workflow` (`samples`, `presets`, `export`, `validate`, `plan`, `run`), `Commands::Batch` (`--mirror-root`, `--template`, `--to`, `--dry-run`), plus `--mirror-root`/`--template` options on `compress` and `convert` cleanly in `apps/cli/src/main.rs` (`MOD-RULE-03`, `FR-WFL-001`, `FR-BAT-002`).
+- [x] `[6.2.2]` Add `simulated_format`/`simulated_size` virtual dry-run inspection support in `crates/job-manager/src/workflow_executor.rs` so multi-layer dry-run DAG pipelines simulate downstream routing without touching disk.
+- [x] `[6.2.2]` Add 4 end-to-end Stage 6 CLI & DAG corpus tests in `apps/cli/tests/cli_smoke.rs` (`cli_smoke`: 21 tests, `142` native / `102` WASM-featured tests passing with zero warnings and `Cargo.toml`/`Cargo.lock` untouched), backfill `f5765ef` (`stage-6.2.1`) in `docs/PROGRESS.md`, and append Entry 055 to `TODO.md` / `CHANGELOG.md`.

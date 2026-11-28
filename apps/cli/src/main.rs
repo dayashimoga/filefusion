@@ -8,6 +8,7 @@
 
 mod stage4_cmds;
 mod stage5_cmds;
+mod stage6_cmds;
 
 use std::fmt::Write as _;
 use std::io::{self, Write};
@@ -89,7 +90,7 @@ struct Cli {
 }
 
 #[derive(Debug, Clone, Copy, ValueEnum)]
-enum CliProfile {
+pub(crate) enum CliProfile {
     Lossless,
     Balanced,
     Web,
@@ -110,7 +111,7 @@ impl From<CliProfile> for CompressionProfile {
 }
 
 #[derive(Debug, Clone, Copy, ValueEnum)]
-enum CliTargetFormat {
+pub(crate) enum CliTargetFormat {
     Jpeg,
     Png,
     Webp,
@@ -266,6 +267,12 @@ enum Commands {
         /// Allow writing a same-format output even if it is not smaller than the input.
         #[arg(long)]
         no_noop_guard: bool,
+        /// Input root directory for preserving mirrored subdirs when `-o` is a directory (`FR-BAT-002`).
+        #[arg(long, value_name = "DIR")]
+        mirror_root: Option<PathBuf>,
+        /// Filename template (`{stem}`, `{ext}`, `{date}`, `{hash8}`, `{profile}`, `{index}`).
+        #[arg(long, value_name = "TEMPLATE")]
+        template: Option<String>,
         /// Overwrite existing destination file (saving a `.bak` backup per safety policy).
         #[arg(long)]
         overwrite: bool,
@@ -296,6 +303,12 @@ enum Commands {
         /// Strip non-essential author/generator/EXIF metadata (`FR-MET-002`).
         #[arg(long)]
         strip_metadata: bool,
+        /// Input root directory for preserving mirrored subdirs when `-o` is a directory (`FR-BAT-002`).
+        #[arg(long, value_name = "DIR")]
+        mirror_root: Option<PathBuf>,
+        /// Filename template (`{stem}`, `{ext}`, `{date}`, `{hash8}`, `{profile}`, `{index}`).
+        #[arg(long, value_name = "TEMPLATE")]
+        template: Option<String>,
         /// Overwrite existing destination file (saving a `.bak` backup per safety policy).
         #[arg(long)]
         overwrite: bool,
@@ -333,6 +346,13 @@ enum Commands {
     Diff(Box<stage5_cmds::DiffArgs>),
     /// Analyze directory treemap, domain/format disk footprint & largest files (`FR-DUP-003`).
     Storage(Box<stage5_cmds::StorageArgs>),
+    /// Validate, plan, export, and execute declarative JSON/YAML DAG workflows (`FR-WFL-001`).
+    Workflow {
+        #[command(subcommand)]
+        action: stage6_cmds::WorkflowAction,
+    },
+    /// Batch-compress or batch-convert files with `--mirror-root` and `--template` (`FR-BAT-002`).
+    Batch(Box<stage6_cmds::BatchArgs>),
     /// Run deterministic host throughput micro-benchmarks across `FastCDC` and `Zstd`.
     Bench {
         /// Iterations per micro-benchmark workload (`1..=200`).
@@ -618,6 +638,8 @@ const fn command_requests_json(command: &Commands) -> bool {
         Commands::Dedup { action } => stage5_cmds::dedup_action_wants_json(action),
         Commands::Diff(args) => args.json,
         Commands::Storage(args) => args.json,
+        Commands::Workflow { action } => stage6_cmds::workflow_action_wants_json(action),
+        Commands::Batch(args) => args.json,
     }
 }
 
@@ -822,51 +844,43 @@ fn run() -> CliExitCode {
         return report_cli_error(&err, wants_json || cli.log_json);
     }
 
-    match cli.command {
+    dispatch_command(cli.command, &loaded.config, cli.log_json)
+}
+
+fn dispatch_command(
+    command: Commands,
+    config: &file_core::FileFusionConfig,
+    log_json: bool,
+) -> CliExitCode {
+    match command {
         Commands::Doctor { json } => {
-            let report = run_doctor_probe_with_config(&loaded.config);
+            let report = run_doctor_probe_with_config(config);
             if json {
                 emit_json_stdout(&report)
             } else {
                 emit_text_stdout(&format_doctor_human(&report), false)
             }
         }
-        cmd @ Commands::Inspect { .. } => handle_inspect_command(&cmd, cli.log_json),
-        cmd @ Commands::Compress { .. } => {
-            handle_compress_command(&cmd, &loaded.config, cli.log_json)
-        }
-        cmd @ Commands::Convert { .. } => {
-            handle_convert_command(&cmd, &loaded.config, cli.log_json)
-        }
-        Commands::Archive { action } => {
-            handle_archive_command(&action, &loaded.config, cli.log_json)
-        }
-        Commands::Pdf { action } => {
-            stage4_cmds::handle_pdf_command(&action, &loaded.config, cli.log_json)
-        }
-        Commands::Repair(args) => {
-            stage4_cmds::handle_repair_command(&args, &loaded.config, cli.log_json)
-        }
+        cmd @ Commands::Inspect { .. } => handle_inspect_command(&cmd, log_json),
+        cmd @ Commands::Compress { .. } => handle_compress_command(&cmd, config, log_json),
+        cmd @ Commands::Convert { .. } => handle_convert_command(&cmd, config, log_json),
+        Commands::Archive { action } => handle_archive_command(&action, config, log_json),
+        Commands::Pdf { action } => stage4_cmds::handle_pdf_command(&action, config, log_json),
+        Commands::Repair(args) => stage4_cmds::handle_repair_command(&args, config, log_json),
         Commands::Metadata { action } => {
-            stage4_cmds::handle_metadata_command(&action, &loaded.config, cli.log_json)
+            stage4_cmds::handle_metadata_command(&action, config, log_json)
         }
-        Commands::Encrypt(args) => {
-            stage4_cmds::handle_encrypt_command(&args, &loaded.config, cli.log_json)
+        Commands::Encrypt(args) => stage4_cmds::handle_encrypt_command(&args, config, log_json),
+        Commands::Decrypt(args) => stage4_cmds::handle_decrypt_command(&args, config, log_json),
+        Commands::Dedup { action } => stage5_cmds::handle_dedup_command(&action, config, log_json),
+        Commands::Diff(args) => stage5_cmds::handle_diff_command(&args, config, log_json),
+        Commands::Storage(args) => stage5_cmds::handle_storage_command(&args, config, log_json),
+        Commands::Workflow { action } => {
+            stage6_cmds::handle_workflow_command(&action, config, log_json)
         }
-        Commands::Decrypt(args) => {
-            stage4_cmds::handle_decrypt_command(&args, &loaded.config, cli.log_json)
-        }
-        Commands::Dedup { action } => {
-            stage5_cmds::handle_dedup_command(&action, &loaded.config, cli.log_json)
-        }
-        Commands::Diff(args) => {
-            stage5_cmds::handle_diff_command(&args, &loaded.config, cli.log_json)
-        }
-        Commands::Storage(args) => {
-            stage5_cmds::handle_storage_command(&args, &loaded.config, cli.log_json)
-        }
+        Commands::Batch(args) => stage6_cmds::handle_batch_command(&args, config, log_json),
         Commands::Bench { iterations, json } => {
-            let mgr = JobManager::from_config(&loaded.config);
+            let mgr = JobManager::from_config(config);
             let ctx = mgr.create_context("cli-bench");
             match mgr.run_quick_benchmark(iterations, &ctx) {
                 Ok(report) => {
@@ -876,7 +890,7 @@ fn run() -> CliExitCode {
                         emit_text_stdout(&format_bench_human(&report), false)
                     }
                 }
-                Err(err) => report_cli_error(&err, json || cli.log_json),
+                Err(err) => report_cli_error(&err, json || log_json),
             }
         }
         Commands::Config { .. } => CliExitCode::Success,
@@ -933,6 +947,8 @@ fn handle_compress_command(
         solve_quality,
         strip_metadata,
         no_noop_guard,
+        mirror_root,
+        template,
         overwrite,
         json,
     } = command
@@ -943,18 +959,49 @@ fn handle_compress_command(
     let mgr = JobManager::from_config(config);
     let ctx = mgr.create_context("cli-compress");
     let target_fmt = (*format).map(FormatId::from);
-    let dest = output
-        .clone()
-        .unwrap_or_else(|| default_compressed_output_path(input, target_fmt));
+    let comp_profile = CompressionProfile::from(*profile);
+    let policy = collision_policy(*overwrite);
+    let dest = if mirror_root.is_some()
+        || template.is_some()
+        || output.as_ref().is_some_and(|p| p.is_dir())
+    {
+        let tmpl = template.as_deref().unwrap_or("{stem}.opt.{ext}");
+        let target_ext = target_fmt.and_then(|fmt| fmt.canonical_extensions().first().copied());
+        match stage6_cmds::resolve_cli_mirrored_destination(
+            input,
+            output.as_deref(),
+            mirror_root.as_deref(),
+            tmpl,
+            target_ext,
+            comp_profile,
+            0,
+            policy,
+        ) {
+            Ok(Some(resolved)) => {
+                if let Some(parent) = resolved.parent()
+                    && !parent.as_os_str().is_empty()
+                    && let Err(err) = std::fs::create_dir_all(parent)
+                {
+                    return report_cli_error(&FileFusionError::from(err), *json || log_json);
+                }
+                resolved
+            }
+            Ok(None) => return CliExitCode::Success,
+            Err(err) => return report_cli_error(&err, *json || log_json),
+        }
+    } else {
+        output
+            .clone()
+            .unwrap_or_else(|| default_compressed_output_path(input, target_fmt))
+    };
     let req = CompressionRequest {
-        profile: CompressionProfile::from(*profile),
+        profile: comp_profile,
         target_format: target_fmt,
         target_max_bytes: *target_max_bytes,
         min_ssim: *min_ssim,
         strip_metadata: *strip_metadata,
         no_op_if_larger: !*no_noop_guard,
     };
-    let policy = collision_policy(*overwrite);
     match mgr.compress_file(input, &dest, &req, *solve_quality, policy, &ctx) {
         Ok(report) => {
             if *json {
@@ -1033,6 +1080,8 @@ fn handle_convert_command(
         force_loss,
         no_preserve_structure,
         strip_metadata,
+        mirror_root,
+        template,
         overwrite,
         json,
     } = command
@@ -1056,16 +1105,46 @@ fn handle_convert_command(
     }
 
     let ctx = mgr.create_context("cli-convert");
-    let dest = output
-        .clone()
-        .unwrap_or_else(|| default_converted_output_path(input, target));
+    let policy = collision_policy(*overwrite);
+    let dest = if mirror_root.is_some()
+        || template.is_some()
+        || output.as_ref().is_some_and(|p| p.is_dir())
+    {
+        let tmpl = template.as_deref().unwrap_or("{stem}.{ext}");
+        let target_ext = target.canonical_extensions().first().copied();
+        match stage6_cmds::resolve_cli_mirrored_destination(
+            input,
+            output.as_deref(),
+            mirror_root.as_deref(),
+            tmpl,
+            target_ext,
+            CompressionProfile::BalancedOptimal,
+            0,
+            policy,
+        ) {
+            Ok(Some(resolved)) => {
+                if let Some(parent) = resolved.parent()
+                    && !parent.as_os_str().is_empty()
+                    && let Err(err) = std::fs::create_dir_all(parent)
+                {
+                    return report_cli_error(&FileFusionError::from(err), *json || log_json);
+                }
+                resolved
+            }
+            Ok(None) => return CliExitCode::Success,
+            Err(err) => return report_cli_error(&err, *json || log_json),
+        }
+    } else {
+        output
+            .clone()
+            .unwrap_or_else(|| default_converted_output_path(input, target))
+    };
     let req = ConversionRequest {
         target_format: target,
         strip_metadata: *strip_metadata,
         preserve_structure: !*no_preserve_structure,
         fail_on_breaking_loss: !*force_loss,
     };
-    let policy = collision_policy(*overwrite);
     match mgr.convert_file(input, &dest, &req, policy, &ctx) {
         Ok(report) => {
             if *json {

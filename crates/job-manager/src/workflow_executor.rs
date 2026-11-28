@@ -146,6 +146,8 @@ struct ArtifactEntry {
     original_source: PathBuf,
     current_path: PathBuf,
     parent_succeeded: bool,
+    simulated_format: Option<FormatId>,
+    simulated_size: u64,
 }
 
 struct TempStageGuard {
@@ -234,6 +236,8 @@ impl JobManager {
                 original_source: p.clone(),
                 current_path: p.clone(),
                 parent_succeeded: true,
+                simulated_format: None,
+                simulated_size: 0,
             })
             .collect();
 
@@ -412,6 +416,8 @@ fn gather_node_candidates(
                 original_source: entry.original_source.clone(),
                 current_path: entry.current_path.clone(),
                 parent_succeeded: !any_parent_failed,
+                simulated_format: None,
+                simulated_size: 0,
             })
             .collect();
     }
@@ -474,7 +480,7 @@ fn run_per_item_node(
 
     for (idx, item) in candidates.iter().enumerate() {
         env.ctx.check_cancelled()?;
-        let inspected = inspect_candidate(item)?;
+        let inspected = inspect_candidate(item, env.opts.dry_run)?;
         if !matches_condition(node, item, &inspected) {
             skipped += 1;
             traces.push(WorkflowItemTrace {
@@ -494,12 +500,22 @@ fn run_per_item_node(
                 } else {
                     WorkflowNodeStatus::Succeeded
                 };
+                let (sim_fmt, sim_sz) = if env.opts.dry_run {
+                    (
+                        Some(expected_output_format(&node.action, inspected.format)),
+                        inspected.byte_size,
+                    )
+                } else {
+                    (None, 0)
+                };
                 succeeded += 1;
                 outputs.push(out_path.clone());
                 emitted.push(ArtifactEntry {
                     original_source: item.original_source.clone(),
                     current_path: out_path.clone(),
                     parent_succeeded: true,
+                    simulated_format: sim_fmt,
+                    simulated_size: sim_sz,
                 });
                 traces.push(WorkflowItemTrace {
                     input_path: item.current_path.clone(),
@@ -566,7 +582,7 @@ fn run_fan_in_node(
 
     for item in candidates {
         env.ctx.check_cancelled()?;
-        let inspected = inspect_candidate(item)?;
+        let inspected = inspect_candidate(item, env.opts.dry_run)?;
         if matches_condition(node, item, &inspected) {
             matched_items.push(item.clone());
         } else {
@@ -651,35 +667,13 @@ fn execute_archive_fan_in_node(
         env.stage_root.join(&node.node_id).join(archive_name)
     };
     if env.opts.dry_run {
-        traces.push(WorkflowItemTrace {
-            input_path: matched_items[0].current_path.clone(),
-            output_path: Some(dest_path.clone()),
-            status: WorkflowNodeStatus::DryRun,
-            detail: format!(
-                "dry-run archive_pack ({matched_count} inputs -> {})",
-                redact_path_for_log(&dest_path.to_string_lossy())
-            ),
-        });
-        let emitted = vec![ArtifactEntry {
-            original_source: matched_items[0].original_source.clone(),
-            current_path: dest_path.clone(),
-            parent_succeeded: true,
-        }];
-        return Ok((
-            WorkflowNodeExecutionResult {
-                node_id: node.node_id.clone(),
-                layer: node.layer,
-                label: node.label.clone(),
-                status: WorkflowNodeStatus::DryRun,
-                matched_items: matched_count,
-                succeeded_items: matched_count,
-                skipped_items: skipped,
-                failed_items: 0,
-                outputs: vec![dest_path],
-                item_traces: traces,
-                error: None,
-            },
-            emitted,
+        return Ok(dry_run_archive_fan_in(
+            node,
+            matched_items,
+            skipped,
+            traces,
+            container,
+            dest_path,
         ));
     }
 
@@ -707,6 +701,8 @@ fn execute_archive_fan_in_node(
                 original_source: matched_items[0].original_source.clone(),
                 current_path: final_archive.clone(),
                 parent_succeeded: true,
+                simulated_format: None,
+                simulated_size: 0,
             }];
             Ok((
                 WorkflowNodeExecutionResult {
@@ -743,6 +739,49 @@ fn execute_archive_fan_in_node(
             Vec::new(),
         )),
     }
+}
+
+fn dry_run_archive_fan_in(
+    node: &PlannedWorkflowNode,
+    matched_items: &[ArtifactEntry],
+    skipped: usize,
+    mut traces: Vec<WorkflowItemTrace>,
+    container: optimization_engine::ArchiveContainerKind,
+    dest_path: PathBuf,
+) -> (WorkflowNodeExecutionResult, Vec<ArtifactEntry>) {
+    let matched_count = matched_items.len();
+    traces.push(WorkflowItemTrace {
+        input_path: matched_items[0].current_path.clone(),
+        output_path: Some(dest_path.clone()),
+        status: WorkflowNodeStatus::DryRun,
+        detail: format!(
+            "dry-run archive_pack ({matched_count} inputs -> {})",
+            redact_path_for_log(&dest_path.to_string_lossy())
+        ),
+    });
+    let emitted = vec![ArtifactEntry {
+        original_source: matched_items[0].original_source.clone(),
+        current_path: dest_path.clone(),
+        parent_succeeded: true,
+        simulated_format: Some(container.outer_format_id()),
+        simulated_size: matched_items.iter().map(|m| m.simulated_size.max(1)).sum(),
+    }];
+    (
+        WorkflowNodeExecutionResult {
+            node_id: node.node_id.clone(),
+            layer: node.layer,
+            label: node.label.clone(),
+            status: WorkflowNodeStatus::DryRun,
+            matched_items: matched_count,
+            succeeded_items: matched_count,
+            skipped_items: skipped,
+            failed_items: 0,
+            outputs: vec![dest_path],
+            item_traces: traces,
+            error: None,
+        },
+        emitted,
+    )
 }
 
 fn execute_archive_pack(
@@ -854,7 +893,26 @@ struct InspectedCandidate {
     extension: Option<String>,
 }
 
-fn inspect_candidate(item: &ArtifactEntry) -> FileFusionResult<InspectedCandidate> {
+fn inspect_candidate(item: &ArtifactEntry, dry_run: bool) -> FileFusionResult<InspectedCandidate> {
+    if dry_run
+        && !item.current_path.exists()
+        && let Some(format) = item.simulated_format
+    {
+        let domain =
+            file_core::classify_processing_domain(format, false, format == FormatId::Ffenc);
+        let extension = item
+            .current_path
+            .extension()
+            .and_then(|e| e.to_str())
+            .map(str::to_owned);
+        return Ok(InspectedCandidate {
+            domain,
+            format,
+            byte_size: item.simulated_size.max(1),
+            hash8: String::from("00000000"),
+            extension,
+        });
+    }
     let report = inspect_path(&item.current_path, false)?;
     let domain = report.classification.map_or_else(
         || {
@@ -884,6 +942,23 @@ fn inspect_candidate(item: &ArtifactEntry) -> FileFusionResult<InspectedCandidat
         hash8,
         extension,
     })
+}
+
+const fn expected_output_format(action: &WorkflowAction, input_format: FormatId) -> FormatId {
+    match action {
+        WorkflowAction::Compress { target_format, .. } => match target_format {
+            Some(fmt) => *fmt,
+            None => input_format,
+        },
+        WorkflowAction::Convert { target_format, .. } => *target_format,
+        WorkflowAction::ArchivePack { container, .. } => container.outer_format_id(),
+        WorkflowAction::PdfWatermark { .. } | WorkflowAction::PdfProtect { .. } => FormatId::Pdf,
+        WorkflowAction::EncryptFfenc { .. } => FormatId::Ffenc,
+        WorkflowAction::Filter {}
+        | WorkflowAction::Inspect { .. }
+        | WorkflowAction::MetadataScrub { .. }
+        | WorkflowAction::DedupQuarantine { .. } => input_format,
+    }
 }
 
 fn matches_condition(

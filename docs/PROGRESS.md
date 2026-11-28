@@ -9,12 +9,29 @@
 
 - **Stage:** Stage 6 — Workflow Automation
 - **Phase:** Phase 6.2 — DAG Execution Engine & Workflow CLI
-- **Subphase:** `6.2.1` — L5 DAG pipeline executor (`JobManager::execute_workflow`) & multi-step fan-out/conditional routing
+- **Subphase:** `6.2.2` — Stage 6 CLI (`filefusion workflow`, batch `--mirror-root`/`--template`) & multi-step DAG corpus tests
 - **Status:** `COMPLETE`
 
 ---
 
 ## Subphase Execution Log
+
+### Subphase 6.2.2 — Stage 6 CLI (`filefusion workflow`, batch `--mirror-root`/`--template`) & multi-step DAG corpus tests (Stage 6 Completion)
+
+| Field | Detail |
+| :--- | :--- |
+| **Stage** | Stage 6 — Workflow Automation |
+| **Phase** | Phase 6.2 — DAG Execution Engine & Workflow CLI |
+| **Subphase** | `6.2.2` — Stage 6 CLI (`filefusion workflow`, batch `--mirror-root`/`--template`) & multi-step DAG corpus tests |
+| **Status** | `COMPLETE` |
+| **Assigned Agents** | Agent 2 (Rust Core Engineer), Agent 8 (QA & Automation Engineer), Agent 9 (Security Engineer), Agent 12 (Independent Reviewer) |
+| **Planned Maximum Duration** | 3 hours |
+| **Actual Duration** | ~10 minutes |
+| **Acceptance Criteria** | 1. Implement `apps/cli/src/stage6_cmds.rs` and wire `Commands::Workflow` (`samples`, `presets`, `export`, `validate`, `plan`, `run` with `--secret-file`, `--mirror-root`, `--dry-run`, `--fail-fast`, `--json`) and `Commands::Batch` (`--mirror-root`, `--template`, `--to`, `--profile`, `--strip-metadata`, `--dry-run`, `--overwrite`/`--skip-existing`, `--json`), plus `--mirror-root`/`--template` on `compress`/`convert` in `apps/cli/src/main.rs` (`FR-WFL-001`, `FR-BAT-002`, `MOD-RULE-03`).<br>2. Support multi-step dry-run virtual intermediate inspection in `crates/job-manager/src/workflow_executor.rs` (`ArtifactEntry::simulated_format`) without bypassing disk existence on real inputs/executions.<br>3. Add 4 end-to-end Stage 6 CLI & DAG corpus tests in `apps/cli/tests/cli_smoke.rs` (`cli_workflow_validate_plan_export_and_samples_e2e`, `cli_workflow_run_linear_media_tar_zst_e2e`, `cli_workflow_run_diamond_fanout_and_decrypt_e2e`, `cli_batch_mirror_root_and_date_template_corpus_e2e`; `21` total in `cli_smoke`, `142` native workspace tests / `102` WASM-featured tests across 12 crates passing with zero warnings and `Cargo.toml`/`Cargo.lock` untouched), backfill `f5765ef` (`stage-6.2.1`) onto `6.2.1`, append Entry 055 to `TODO.md`/`CHANGELOG.md`, pass Agent 12 audit, commit, tag `stage-6.2.2`, and push. |
+| **Test Results** | `cargo fmt --all -- --check`: PASS; `cargo clippy --workspace --all-targets --locked -- -D warnings`: PASS (0 warnings); `cargo clippy --no-default-features --features wasm --locked -- -D warnings` (9 WASM crates): PASS (0 warnings); `cargo test --workspace --locked`: 142 passed, 0 failed (`codec-registry`: 3, `compression-archive`: 5, `compression-audio`: 4, `compression-core`: 3, `compression-image`: 3, `compression-office`: 3, `compression-pdf`: 11, `compression-video`: 4, `conversion-core`: 8, `file-core`: 29, `filefusion` unit: 1, `cli_smoke`: 21, `hardware-acceleration`: 3, `job-manager`: 27, `optimization-engine`: 10, `quality-engine`: 2, `validation-engine`: 5); WASM-featured unit tests (12 crates): 102 passed, 0 failed; Agent 12 independent audit: **PASS**; `Cargo.lock`: untouched. |
+| **Files Changed** | `apps/cli/src/{main.rs,stage6_cmds.rs}`, `apps/cli/tests/cli_smoke.rs`, `crates/job-manager/src/workflow_executor.rs`, `docs/PROGRESS.md`, `TODO.md`, `CHANGELOG.md` |
+| **Commit Reference** | Tagged `stage-6.2.2` on `main` (pushed to `origin`; exact SHA backfilled in `7.1.1`) |
+| **Outstanding Issues** | None |
 
 ### Subphase 6.2.1 — L5 DAG pipeline executor (`JobManager::execute_workflow`) & multi-step fan-out/conditional routing
 
@@ -30,7 +47,7 @@
 | **Acceptance Criteria** | 1. Implement `crates/job-manager/src/workflow_executor.rs` and re-export execution types (`WorkflowExecutionOptions`, `WorkflowExecutionReport`, `WorkflowNodeExecutionResult`, `WorkflowItemTrace`, `WorkflowNodeStatus`) from `crates/job-manager/src/lib.rs` (`FR-WFL-001`, `FR-BAT-002`).<br>2. Implement `JobManager::execute_workflow` and `JobManager::execute_workflow_file`: dispatch all 10 `WorkflowAction` variants (`Filter`, `Inspect`, `MetadataScrub`, `Compress`, `Convert`, `ArchivePack`, `PdfWatermark`, `PdfProtect`, `EncryptFfenc`, `DedupQuarantine`) across linear, parallel fan-out, and converging fan-in DAG edges with per-item conditional routing, RAII temporary intermediate staging, mirrored leaf output destinations (`mirror_root`, `naming_template`, `collision_policy`), env/override secret lookup (`passphrase_env`), `dry_run`, and `< 500 ms` cooperative cancellation.<br>3. Backfill `0975528` (`stage-6.1.2`) onto `6.1.2` in `docs/PROGRESS.md`, add 3 end-to-end execution tests covering linear image -> scrub -> WebP -> `.tar.zst`, diamond fan-out/fan-in PDF watermark + Markdown -> HTML + ZIP + `.ffenc`, directory mirroring, dry-run, and cancellation, pass `cargo fmt --all -- --check`, native & WASM Clippy (`-D warnings`), `cargo test --workspace --locked` (`138` passed), and 12-crate WASM-featured tests (`102` passed) with `Cargo.toml`/`Cargo.lock` untouched, append `TODO.md` Entry 054 & `CHANGELOG.md` `[0.6.2-stage6.2.1]`, pass Agent 12 independent audit, commit, tag `stage-6.2.1`, and push. |
 | **Test Results** | `cargo fmt --all -- --check`: PASS; `cargo clippy --workspace --all-targets --locked -- -D warnings`: PASS (0 warnings); `cargo clippy --no-default-features --features wasm --locked -- -D warnings` (9 WASM crates): PASS (0 warnings); `cargo test --workspace --locked`: 138 passed, 0 failed (`codec-registry`: 3, `compression-archive`: 5, `compression-audio`: 4, `compression-core`: 3, `compression-image`: 3, `compression-office`: 3, `compression-pdf`: 11, `compression-video`: 4, `conversion-core`: 8, `file-core`: 29, `filefusion` unit: 1, `cli_smoke`: 17, `hardware-acceleration`: 3, `job-manager`: 27, `optimization-engine`: 10, `quality-engine`: 2, `validation-engine`: 5); WASM-featured unit tests (12 crates): 102 passed, 0 failed (`job-manager`: 23); Agent 12 independent audit: **PASS**; `Cargo.lock`: untouched. |
 | **Files Changed** | `crates/job-manager/src/{lib.rs,workflow_executor.rs}`, `docs/PROGRESS.md`, `TODO.md`, `CHANGELOG.md` |
-| **Commit Reference** | Tagged `stage-6.2.1` on `main` (pushed to `origin`; exact SHA backfilled in `6.2.2`) |
+| **Commit Reference** | `f5765ef` (`tag stage-6.2.1` on `main`, pushed to `origin`) |
 | **Outstanding Issues** | None |
 
 ### Subphase 6.1.2 — Declarative JSON/YAML DAG workflow definition, validator & topological graph planner (`job-manager/src/workflow.rs`)
@@ -1035,4 +1052,4 @@
 | `6.1.1` | Batch output naming templates (`{date}`, directory mirroring), reusable preset store (JSON/YAML) & local schedule evaluator (`file-core`, `job-manager`) | `COMPLETE` | Agent 2, Agent 4, Agent 8, Agent 12 | 3 hours |
 | `6.1.2` | Declarative JSON/YAML DAG workflow definition, validator & topological graph planner (`job-manager/src/workflow.rs`) | `COMPLETE` | Agent 3, Agent 2, Agent 9, Agent 12 | 4 hours |
 | `6.2.1` | L5 DAG pipeline executor (`JobManager::execute_workflow`) & multi-step fan-out/conditional routing | `COMPLETE` | Agent 2, Agent 3, Agent 8, Agent 12 | 4 hours |
-| `6.2.2` | Stage 6 CLI (`filefusion workflow`, batch `--mirror-root`/`--template`) & multi-step DAG corpus tests | `QUEUED` | Agent 2, Agent 8, Agent 9, Agent 12 | 3 hours |
+| `6.2.2` | Stage 6 CLI (`filefusion workflow`, batch `--mirror-root`/`--template`) & multi-step DAG corpus tests | `COMPLETE` | Agent 2, Agent 8, Agent 9, Agent 12 | 3 hours |
