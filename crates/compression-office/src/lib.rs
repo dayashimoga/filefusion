@@ -87,7 +87,8 @@ fn extract_container_text(
 
     if enforce_mimetype_spec && requires_uncompressed_mimetype_first(format) {
         if let Ok(first) = archive.by_index(0) {
-            if first.name() == "mimetype" && first.compression() != CompressionMethod::Stored {
+            let is_mimetype = first.name().is_ok_and(|n| n == "mimetype");
+            if is_mimetype && first.compression() != CompressionMethod::Stored {
                 return Err(FileFusionError::new(
                     ErrorCode::FmtCorrupt,
                     "ODF/EPUB `mimetype` entry must remain uncompressed (`Stored`)",
@@ -101,7 +102,15 @@ fn extract_container_text(
         let mut entry = archive.by_index(idx).map_err(|err| {
             FileFusionError::new(ErrorCode::FmtCorrupt, format!("corrupt entry {idx}: {err}"))
         })?;
-        let name = entry.name().to_owned();
+        let name = entry
+            .name()
+            .map_err(|err| {
+                FileFusionError::new(
+                    ErrorCode::FmtCorrupt,
+                    format!("malformed entry name {idx}: {err}"),
+                )
+            })?
+            .to_string();
         let lower = name.to_ascii_lowercase();
         if !is_optimizable_xml_entry(&lower)
             || lower.starts_with("docprops/")
@@ -408,7 +417,7 @@ mod tests {
 
         let mut archive = ZipArchive::new(std::io::Cursor::new(repacked))?;
         let first = archive.by_index(0)?;
-        assert_eq!(first.name(), "mimetype");
+        assert_eq!(first.name()?, "mimetype");
         assert_eq!(first.compression(), CompressionMethod::Stored);
         drop(first);
 

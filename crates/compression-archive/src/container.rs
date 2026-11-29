@@ -455,16 +455,19 @@ fn list_zip_members(
         let entry = archive.by_index(idx).map_err(|err| {
             FileFusionError::new(ErrorCode::FmtCorrupt, format!("zip entry error: {err}"))
         })?;
+        let raw_name = entry.name().map_err(|err| {
+            FileFusionError::new(
+                ErrorCode::FmtCorrupt,
+                format!("malformed zip entry name: {err}"),
+            )
+        })?;
         if entry.is_symlink() {
             return Err(FileFusionError::new(
                 ErrorCode::SecTraversal,
-                format!(
-                    "zip archive contains forbidden symlink entry `{}`",
-                    entry.name()
-                ),
+                format!("zip archive contains forbidden symlink entry `{raw_name}`"),
             ));
         }
-        let clean = validate_archive_member_path(entry.name())?;
+        let clean = validate_archive_member_path(&raw_name)?;
         cumulative_uncompressed = cumulative_uncompressed.saturating_add(entry.size());
         validate_expansion_budget(archive_len, cumulative_uncompressed, 0, limits)?;
         out.push(ArchiveMemberMetadata {
@@ -495,13 +498,19 @@ fn read_zip_entries_checked(
         let mut entry = archive.by_index(idx).map_err(|err| {
             FileFusionError::new(ErrorCode::FmtCorrupt, format!("zip entry error: {err}"))
         })?;
+        let raw_name = entry.name().map_err(|err| {
+            FileFusionError::new(
+                ErrorCode::FmtCorrupt,
+                format!("malformed zip entry name: {err}"),
+            )
+        })?;
         if entry.is_symlink() {
             return Err(FileFusionError::new(
                 ErrorCode::SecTraversal,
-                format!("zip archive contains forbidden symlink `{}`", entry.name()),
+                format!("zip archive contains forbidden symlink `{raw_name}`"),
             ));
         }
-        let clean = validate_archive_member_path(entry.name())?;
+        let clean = validate_archive_member_path(&raw_name)?;
         if entry.is_dir() {
             continue;
         }

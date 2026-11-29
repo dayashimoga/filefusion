@@ -6,6 +6,7 @@
 #![forbid(unsafe_code)]
 
 pub mod bomb_guard;
+pub mod license_guard;
 pub mod path_guard;
 pub mod xml_guard;
 
@@ -18,6 +19,11 @@ use file_core::{
 };
 
 pub use bomb_guard::{BombGuardError, StreamingExpansionGuard, validate_expansion_budget};
+pub use license_guard::{
+    ALLOWED_LICENSES, FORBIDDEN_COPYLEFT_LICENSES, LicenseAuditReport, LicenseSafetyError,
+    PackageLicenseRecord, audit_packages, generate_cyclonedx_sbom, generate_spdx_sbom,
+    validate_license_expression,
+};
 pub use path_guard::{
     PathSafetyError, is_reserved_dos_device, validate_archive_member_path,
     validate_destination_containment,
@@ -279,5 +285,66 @@ mod tests {
 
         let _ = fs::remove_dir_all(&dir);
         Ok(())
+    }
+
+    #[test]
+    fn license_expression_validator_accepts_permissive_and_rejects_copyleft() {
+        assert!(validate_license_expression("MIT").is_ok());
+        assert!(validate_license_expression("Apache-2.0").is_ok());
+        assert!(validate_license_expression("MIT OR Apache-2.0").is_ok());
+        assert!(validate_license_expression("Apache-2.0 / MIT").is_ok());
+        assert!(validate_license_expression("BSD-3-Clause").is_ok());
+        assert!(validate_license_expression("MPL-2.0").is_ok());
+        assert!(validate_license_expression("CC0-1.0").is_ok());
+        assert!(validate_license_expression("(Apache-2.0 OR MIT) AND BSD-3-Clause").is_ok());
+        assert!(validate_license_expression("(MIT OR Apache-2.0) AND Unicode-3.0").is_ok());
+        assert!(
+            validate_license_expression("Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT")
+                .is_ok()
+        );
+
+        // Rejection of copyleft
+        let gpl = validate_license_expression("GPL-3.0");
+        assert!(gpl.is_err());
+        if let Err(LicenseSafetyError::CopyleftContamination { license }) = gpl {
+            assert_eq!(license, "GPL-3.0");
+        } else {
+            panic!("expected copyleft contamination");
+        }
+
+        let agpl = validate_license_expression("AGPL-3.0-only");
+        assert!(agpl.is_err());
+
+        // Rejection of unknown / proprietary
+        let unknown = validate_license_expression("Proprietary-Commercial-Only");
+        assert!(unknown.is_err());
+    }
+
+    #[test]
+    fn audit_packages_and_sbom_generation_cyclonedx_and_spdx() {
+        let pkgs = vec![
+            PackageLicenseRecord::new("file-core", "0.1.0", "Apache-2.0 OR MIT", true),
+            PackageLicenseRecord::new("blake3", "1.8.8", "CC0-1.0 OR Apache-2.0", false),
+            PackageLicenseRecord::new("zstd", "0.14.0", "MIT", false),
+        ];
+
+        let audit = audit_packages(&pkgs);
+        assert!(audit.is_compliant);
+        assert_eq!(audit.total_packages, 3);
+        assert_eq!(audit.unapproved_packages, Vec::new());
+
+        let cdx = generate_cyclonedx_sbom(&pkgs, "test-uuid-1234", "2026-11-29T00:00:00Z");
+        assert_eq!(cdx["bomFormat"], "CycloneDX");
+        assert_eq!(cdx["specVersion"], "1.5");
+        let comps = cdx["components"].as_array().expect("components array");
+        assert_eq!(comps.len(), 3);
+        assert_eq!(comps[1]["name"], "blake3");
+        assert_eq!(comps[1]["purl"], "pkg:cargo/blake3@1.8.8");
+
+        let spdx = generate_spdx_sbom(&pkgs, "2026-11-29T00:00:00Z");
+        assert_eq!(spdx["spdxVersion"], "SPDX-2.3");
+        let spdx_pkgs = spdx["packages"].as_array().expect("packages array");
+        // Root package + 3 dependencies = 4
+        assert_eq!(spdx_pkgs.len(), 4);
     }
 }

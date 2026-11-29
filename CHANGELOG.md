@@ -739,3 +739,27 @@
 - **Added:** Adversarial Security Corpus Documentation (`fixtures/security/README.md`): detailed catalog of security attack vectors across traversal, zip bombs, XML/SVG exploits, executable spoofing, and cryptographic tampering.
 - **Added:** Comprehensive Malformed Corpus Integration Suite (`tests/security/malformed_corpus_tests.rs`): 17 adversarial security integration tests covering zip-slip variations, tar-slip directory traversal, forbidden tar symlinks, zip bombs (1000:1 ratio), byte limit ceilings, depth limits, XML/SVG Billion Laughs/XXE/depth bombs, PE extension spoofing (`innocent.png` containing MZ bytes), truncated/corrupt archives, and `.ffenc` tampered ciphertext MAC verification failure.
 - **Changed:** Verified clean `cargo fmt --all -- --check`, 0 Clippy warnings across workspace (`cargo clippy --workspace --all-targets --locked -- -D warnings`), 217 passing Rust workspace tests across all 18 crates (`cargo test --workspace --locked`), clean `pnpm --dir apps/web check` (0 errors, 0 warnings), clean `pnpm --dir apps/web test` (63 passed across 13 suites, 100% pass), and obtained Agent 12 Independent Review approval (`VERDICT: PASS`).
+
+
+---
+
+## [0.11.1-stage11.1.2] — 2026-11-29
+
+### Subphase 11.1.2 — Full Workspace License Compliance Audit, Vulnerability Scanning & SBOM Generation (`NFR-QA-001`, `ADR-002`, `MOD-RULE-05`)
+- **Added:** Pure-Rust License Compliance Guard (`crates/validation-engine/src/license_guard.rs`): implemented `validate_license_expression`, `audit_packages`, `generate_cyclonedx_sbom`, `generate_spdx_sbom`, and `LicenseSafetyError` with `#![forbid(unsafe_code)]` and zero unwrap/expect/panic; includes a recursive-descent boolean SPDX expression parser supporting `OR`, `AND`, `/`, parentheses, and compound terms (`Apache-2.0 WITH LLVM-exception`).
+- **Added:** Full Workspace License Audit & Allowlist (`deny.toml`, `LICENSES.md`): audited all 386 direct and transitive crates in `Cargo.lock` across 32 distinct license expressions, verifying 100% compliance with allowed permissive licenses (`MIT`, `Apache-2.0`, `BSD-2/3-Clause`, `ISC`, `Zlib`, `MPL-2.0`, `Unicode`, `CC0-1.0`, `BSL-1.0`, `NCSA`, `0BSD`, `Unlicense`) and 0 copyleft (`GPL`/`AGPL`/`SSPL`) dependencies in Tier 1.
+- **Added:** Machine-Readable Software Bill of Materials Specifications (`sbom/`):
+  - `sbom/filefusion.cyclonedx.json`: CycloneDX v1.5 JSON specification covering all 20 workspace application crates and 366 third-party library components with Package URLs (`purl`), declared SPDX licenses, and VCS references.
+  - `sbom/filefusion.spdx.json`: SPDX v2.3 JSON specification with `SPDXRef-DOCUMENT`, root package `filefusion`, and downstream `SPDXRef-Package-*` packages.
+  - `sbom/README.md`: complete documentation on SBOM generation, verification, and standards compliance.
+  - `scripts/generate_sboms.js`: automated script regenerating both CycloneDX and SPDX SBOM specifications from `cargo metadata`.
+- **Added:** CLI `filefusion sbom` Command Suite (`apps/cli/src/stage11_cmds.rs`, `apps/cli/src/main.rs`):
+  - `filefusion sbom generate`: exports `--format cyclonedx` or `--format spdx` to stdout or file destination (`-o`).
+  - `filefusion sbom audit`: prints human-readable or `--json` license compliance report verifying 100% compliance.
+- **Added:** Vulnerability Resolution & Mitigations:
+  - Upgraded `zip` from `7.3` to `9.9.0` in `Cargo.toml`, completely resolving all 8 upstream advisories (`RUSTSEC-2026-0367` through `RUSTSEC-2026-0548`).
+  - Quarantined `sevenz-rust 0.6.1` advisory `RUSTSEC-2026-0245`: architecturally neutralized via in-memory decompression and `validate_destination_containment`, documented in `deny.toml` and `LICENSES.md`, with clean `cargo audit --ignore RUSTSEC-2026-0245` (0 vulnerabilities found).
+- **Added:** Integration & Smoke Test Suites:
+  - `tests/security/license_and_sbom_tests.rs`: 7 tests covering workspace license compliance, CycloneDX/SPDX schema conformance, copyleft rejection, allowlist coverage, `sevenz-rust` containment isolation, and `zip` upgrade verification (100% pass).
+  - `apps/cli/tests/sbom_smoke.rs`: 2 tests covering CLI audit and generate behaviors in text, JSON, and file output modes (100% pass).
+- **Changed:** Verified clean `cargo fmt --all -- --check`, 0 Clippy warnings across workspace (`cargo clippy --workspace --all-targets --locked -- -D warnings`), 228 passing Rust workspace tests across all 20 crates (`cargo test --workspace --locked`), clean `pnpm --dir apps/web check` (0 errors, 0 warnings), clean `pnpm --dir apps/web test` (63 passed across 13 suites, 100% pass), and obtained Agent 12 Independent Review approval (`VERDICT: PASS`).

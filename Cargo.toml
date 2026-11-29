@@ -69,7 +69,7 @@ toml = "0.8"
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter", "fmt", "json"] }
 xxhash-rust = { version = "0.8", features = ["xxh64"] }
-zip = { version = "7.3", default-features = false, features = ["deflate-flate2", "aes-crypto", "time"] }
+zip = { version = "9.9", default-features = false, features = ["deflate-flate2", "aes-crypto", "time"] }
 zstd = "0.14"
 
 file-core = { path = "crates/file-core" }

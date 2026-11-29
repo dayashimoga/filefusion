@@ -181,7 +181,12 @@ pub fn read_validated_zip_entries(
                 format!("corrupt container entry {idx}: {err}"),
             )
         })?;
-        let raw_name = entry.name().to_owned();
+        let raw_name = entry.name().map_err(|err| {
+            FileFusionError::new(
+                ErrorCode::FmtCorrupt,
+                format!("malformed container entry name: {err}"),
+            )
+        })?;
         if entry.is_dir() {
             let _ = validate_archive_member_path(&raw_name)?;
             continue;

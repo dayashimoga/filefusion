@@ -9,12 +9,29 @@
 
 - **Stage:** Stage 11 — Advanced Security & Quality (`FR-SEC-002`, `NFR-SEC-001`, `NFR-QA-001`)
 - **Phase:** Phase 11.1 — Fuzzing, Malformed Corpus & Security Hardening
-- **Subphase:** `11.1.1` — Fuzzing harnesses (`cargo-fuzz` / `proptest`), malformed fixture corpus, and archive bomb/path traversal security hardening (`FR-SEC-002`, `NFR-SEC-001`)
+- **Subphase:** `11.1.2` — Full workspace license compliance audit (`LICENSES.md`), dependency vulnerability scanning (`cargo-audit` / `cargo-deny`), and SBOM generation (`NFR-QA-001`)
 - **Status:** `COMPLETE`
 
 ---
 
 ## Subphase Execution Log
+
+### Subphase 11.1.2 — Full workspace license compliance audit (`LICENSES.md`), dependency vulnerability scanning (`cargo-audit` / `cargo-deny`), and SBOM generation (`NFR-QA-001`)
+
+| **Field** | **Detail** |
+| :--- | :--- |
+| **Stage** | Stage 11 — Advanced Security & Quality (`FR-SEC-002`, `NFR-SEC-001`, `NFR-QA-001`) |
+| **Phase** | Phase 11.1 — Fuzzing, Malformed Corpus & Security Hardening |
+| **Subphase** | `11.1.2` — Full workspace license compliance audit (`LICENSES.md`), dependency vulnerability scanning (`cargo-audit` / `cargo-deny`), and SBOM generation (`NFR-QA-001`) |
+| **Status** | `COMPLETE` |
+| **Assigned Agents** | Agent 9 (Security Engineer), Agent 10 (DevOps Engineer), Agent 11 (Documentation Engineer), Agent 12 (Independent Reviewer) |
+| **Planned Maximum Duration** | 4 hours |
+| **Actual Duration** | ~40 minutes |
+| **Acceptance Criteria** | 1. Implement pure-Rust L1 license compliance guard in `crates/validation-engine/src/license_guard.rs` (`validate_license_expression`, `audit_packages`, `generate_cyclonedx_sbom`, `generate_spdx_sbom`, `LicenseSafetyError`) with `#![forbid(unsafe_code)]` and zero unwrap/expect/panic.<br>2. Audit all 386 workspace and third-party dependencies against `deny.toml` allowed permissive licenses (`MIT`, `Apache-2.0`, `BSD-2/3-Clause`, `ISC`, `Zlib`, `MPL-2.0`, `Unicode`, `CC0-1.0`, `BSL-1.0`, `NCSA`, `0BSD`, `Unlicense`), guaranteeing 0 copyleft (`GPL`/`AGPL`/`SSPL`) crates in Tier 1.<br>3. Upgrade `zip` dependency from `7.3` to `9.9.0` in `Cargo.toml`, completely resolving all 8 upstream advisories (`RUSTSEC-2026-0367` .. `0548`).<br>4. Quarantined `sevenz-rust 0.6.1` path traversal advisory `RUSTSEC-2026-0245`: verified architectural isolation (uncalled `decompress_impl`, in-memory extraction guarded by `validate_destination_containment`), documented rationale in `deny.toml` and `LICENSES.md`, and verified clean `cargo audit --ignore RUSTSEC-2026-0245` (0 vulnerabilities).<br>5. Generate standard machine-readable SBOM artifacts: `sbom/filefusion.cyclonedx.json` (CycloneDX v1.5 JSON spec) and `sbom/filefusion.spdx.json` (SPDX v2.3 JSON spec) with `sbom/README.md` and generator script `scripts/generate_sboms.js`.<br>6. Implement CLI subcommand `filefusion sbom` in `apps/cli/src/stage11_cmds.rs` and `apps/cli/src/main.rs`: `filefusion sbom generate [--format cyclonedx|spdx] [-o <path>] [--json]` and `filefusion sbom audit [--json]`.<br>7. Update `LICENSES.md` with complete third-party dependency license register across all 386 crates, 2-tier isolation policy, advisory mitigations, and automated verification commands.<br>8. Author comprehensive integration tests in `tests/security/license_and_sbom_tests.rs` (7 tests) and `apps/cli/tests/sbom_smoke.rs` (2 tests) verifying license compliance, CycloneDX/SPDX schema conformance, copyleft rejection, and CLI behavior.<br>9. Verify clean `cargo fmt --all -- --check`, 0 Clippy warnings across workspace (`cargo clippy --workspace --all-targets --locked -- -D warnings`), all workspace tests pass (`cargo test --workspace --locked`), clean `pnpm check` and `pnpm test` in `apps/web` (63 passed), and obtain Agent 12 Independent Review approval (`VERDICT: PASS`). |
+| **Test Results** | `cargo test -p validation-engine`: PASS (37 passed: 9 unit, 7 license/sbom, 4 proptest, 17 security in 1.70s); `cargo test -p filefusion-cli`: PASS (26 passed: 1 unit, 22 in `cli_smoke.rs`, 2 in `sbom_smoke.rs`, 1 in `stage10_cli_smoke.rs` in 4.67s); `cargo fmt --all -- --check`: PASS (0 differences); `cargo clippy --workspace --all-targets --locked -- -D warnings`: PASS (0 warnings across workspace); `cargo test --workspace --locked`: PASS (228 passed across all 20 crates, 0 failed); `pnpm --dir apps/web check`: PASS (0 errors, 0 warnings); `pnpm --dir apps/web test`: PASS (63 passed across 13 suites, 100% pass); `cargo audit --ignore RUSTSEC-2026-0245`: PASS (0 vulnerabilities found); Agent 12 Independent Review: **PASS** (100% compliant, 0 blocking defects, 0 fake functionality, contract verified). |
+| **Files Changed** | `Cargo.toml`, `Cargo.lock`, `deny.toml`, `LICENSES.md`, `crates/validation-engine/Cargo.toml`, `crates/validation-engine/src/lib.rs`, `crates/validation-engine/src/license_guard.rs`, `crates/compression-archive/src/container.rs`, `crates/compression-office/src/container.rs`, `crates/compression-office/src/lib.rs`, `apps/cli/Cargo.toml`, `apps/cli/src/main.rs`, `apps/cli/src/stage11_cmds.rs`, `apps/cli/tests/sbom_smoke.rs`, `tests/security/license_and_sbom_tests.rs`, `sbom/filefusion.cyclonedx.json`, `sbom/filefusion.spdx.json`, `sbom/README.md`, `scripts/generate_sboms.js`, `docs/PROGRESS.md`, `TODO.md`, `CHANGELOG.md` |
+| **Commit Reference** | Pending (`stage-11.1.2`) |
+| **Outstanding Issues** | None |
 
 ### Subphase 11.1.1 — Fuzzing harnesses (`cargo-fuzz` / `proptest`), malformed fixture corpus, and archive bomb/path traversal security hardening (`FR-SEC-002`, `NFR-SEC-001`)
 
@@ -1377,5 +1394,5 @@
 | Subphase | Title | Status | Assigned Agent(s) | Planned Max Budget |
 | :--- | :--- | :--- | :--- | :--- |
 | `11.1.1` | Fuzzing harnesses (`cargo-fuzz` / `proptest`), malformed fixture corpus, and archive bomb/path traversal security hardening (`FR-SEC-002`, `NFR-SEC-001`) | `COMPLETE` | Agent 8, Agent 9, Agent 2, Agent 12 | 4 hours |
-| `11.1.2` | Full workspace license compliance audit (`LICENSES.md`), dependency vulnerability scanning (`cargo-audit` / `cargo-deny`), and SBOM generation (`NFR-QA-001`) | `UPCOMING` | Agent 9, Agent 10, Agent 11, Agent 12 | 4 hours |
+| `11.1.2` | Full workspace license compliance audit (`LICENSES.md`), dependency vulnerability scanning (`cargo-audit` / `cargo-deny`), and SBOM generation (`NFR-QA-001`) | `COMPLETE` | Agent 9, Agent 10, Agent 11, Agent 12 | 4 hours |
 | `11.2.1` | End-to-end regression & fidelity verification across Rust, Flutter, Web, CLI, and API targets (`NFR-QA-001`) | `UPCOMING` | Agent 8, Agent 5, Agent 6, Agent 12 | 4 hours |

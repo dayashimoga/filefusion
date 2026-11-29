@@ -7,6 +7,7 @@
 #![forbid(unsafe_code)]
 
 mod stage10_cmds;
+mod stage11_cmds;
 mod stage4_cmds;
 mod stage5_cmds;
 mod stage6_cmds;
@@ -384,6 +385,11 @@ enum Commands {
         #[command(subcommand)]
         action: stage10_cmds::CloudAction,
     },
+    /// Generate machine-readable Software Bill of Materials (SBOM) or audit workspace licenses (`NFR-QA-001`, `ADR-002`).
+    Sbom {
+        #[command(subcommand)]
+        action: stage11_cmds::SbomAction,
+    },
 }
 
 #[derive(Debug, Subcommand)]
@@ -667,6 +673,10 @@ const fn command_requests_json(command: &Commands) -> bool {
         },
         Commands::Server { action } => stage10_cmds::server_action_wants_json(action),
         Commands::Cloud { action } => stage10_cmds::cloud_action_wants_json(action),
+        Commands::Sbom { action } => match action {
+            stage11_cmds::SbomAction::Generate(args) => args.json,
+            stage11_cmds::SbomAction::Audit(args) => args.json,
+        },
     }
 }
 
@@ -926,6 +936,10 @@ fn dispatch_command(
             stage10_cmds::handle_server_command(&action, config, log_json)
         }
         Commands::Cloud { action } => stage10_cmds::handle_cloud_command(&action, config, log_json),
+        Commands::Sbom { action } => match stage11_cmds::handle_sbom_command(action.clone()) {
+            ExitCode::SUCCESS => CliExitCode::Success,
+            _ => CliExitCode::OperationalFailure,
+        },
     }
 }
 
