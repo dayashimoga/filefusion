@@ -848,3 +848,13 @@
 - **Fixed:** Added `RUSTSEC-2026-0246` (`sevenz-rust` unmaintained advisory) to `deny.toml` `[advisories].ignore` with architectural safety rationale (sandboxed in-memory extraction with destination validation).
 - **Fixed:** Updated `[bans].wildcards = "allow"` in `deny.toml` so `cargo-deny` does not treat internal workspace path dependency inheritance as prohibited wildcards.
 - **Changed:** Verified complete audit suite passes with exit code 0: `cargo deny check advisories licenses bans sources` (`advisories ok, bans ok, licenses ok, sources ok`).
+
+
+---
+
+## [1.0.1-ci.4] — 2026-11-29
+
+### Flutter SDK Pinning & Analysis Options Exclusion for Android/Mobile CI
+- **Fixed:** Pinned Flutter SDK in `.github/workflows/build-apps.yml` to `3.38.4`, matching the project's certified Dart 3.10 / Flutter 3.38 baseline and preventing breaking Flutter 3.50+ `material_ui` package decoupling in CI.
+- **Fixed:** Added explicit analyzer exclusions for `build/**` and platform directories in `apps/mobile/analysis_options.yaml` and `apps/desktop/analysis_options.yaml`.
+- **Changed:** Verified 100% test pass across all Flutter targets: `apps/mobile` (6 passed), `apps/desktop` (5 passed), `packages/filefusion_ui` (41 passed), with 0 analyzer issues.

@@ -962,3 +962,13 @@
 - [x] Configure `wildcards = "allow"` under `[bans]` in `deny.toml` to prevent `cargo-deny` from falsely rejecting local intra-workspace path dependency inheritance as wildcards.
 - [x] Verify local `cargo-deny 0.22.2` execution (`cargo deny --manifest-path ./Cargo.toml --all-features check advisories licenses bans sources`) passes 100% cleanly (`advisories ok, bans ok, licenses ok, sources ok`, exit code 0).
 - [x] Verify `tests/security/license_and_sbom_tests.rs` (7/7 passed) and `apps/cli/tests/sbom_smoke.rs` (2/2 passed) continue to pass cleanly.
+
+
+---
+
+## [2026-11-29] Entry 078 — Flutter SDK Pinning & Analysis Options Exclusion for Android/Mobile CI (`PLAT-AND`, `PLAT-IOS`, `NFR-QA-001`)
+
+### Completed in Entry 078
+- [x] Pin Flutter SDK version in `.github/workflows/build-apps.yml` to `3.38.4` (`subosito/flutter-action` with `flutter-version: "3.38.4"`), matching the local toolchain baseline and preventing unpinned `channel: stable` from pulling Flutter 3.50.1 with breaking `material_ui` package decoupling.
+- [x] Configure explicit `analyzer.exclude` patterns for `build/**` and platform directories in `apps/mobile/analysis_options.yaml` (`build/**`, `android/**`, `ios/**`) and `apps/desktop/analysis_options.yaml` (`build/**`, `windows/**`, `linux/**`, `macos/**`).
+- [x] Verify local `dart analyze` and `flutter test` across all Flutter packages: `apps/mobile` (6/6 passed, 0 issues), `apps/desktop` (5/5 passed, 0 issues), and `packages/filefusion_ui` (41/41 passed, 0 issues).
