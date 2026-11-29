@@ -16,5 +16,17 @@ wasm = []
 file-core.workspace = true
 serde.workspace = true
 
+[dev-dependencies]
+compression-archive.workspace = true
+flate2.workspace = true
+job-manager.workspace = true
+proptest.workspace = true
+tar.workspace = true
+zip.workspace = true
+
+[[test]]
+name = "security"
+path = "../../tests/security/malformed_corpus_tests.rs"
+
 [lints]
 workspace = true

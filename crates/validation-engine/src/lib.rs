@@ -1,11 +1,14 @@
 //! `validation-engine`: L1 untrusted-input security and integrity gate.
 //!
-//! Enforces path-traversal rejection and decompression-bomb ceilings defined in
-//! `docs/CONTRACTS.md` and `SECURITY.md`.
+//! Enforces path-traversal rejection, decompression-bomb ceilings, XML/SVG entity safety,
+//! and staged output verification defined in `docs/CONTRACTS.md` and `SECURITY.md`.
 
 #![forbid(unsafe_code)]
 
-use core::fmt;
+pub mod bomb_guard;
+pub mod path_guard;
+pub mod xml_guard;
+
 use std::fs;
 use std::path::Path;
 
@@ -13,178 +16,15 @@ use file_core::{
     ErrorCode, FileFusionError, FileFusionResult, FormatId, OutputValidator, ResourceLimits,
     ValidationOutcome, detect_signature_from_path,
 };
-use serde::{Deserialize, Serialize};
 
-/// Reasons an archive member path is rejected by the security gate.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub enum PathSafetyError {
-    /// Member path was empty or whitespace-only.
-    EmptyPath,
-    /// Member path contained an embedded null byte.
-    NullByte,
-    /// Member path started with `/` or `\` (absolute or root-relative).
-    AbsoluteOrRooted,
-    /// Member path contained a Windows drive or colon prefix (e.g. `C:`).
-    DrivePrefix,
-    /// Member path contained a `..` parent traversal segment.
-    ParentTraversal,
-}
-
-impl fmt::Display for PathSafetyError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::EmptyPath => write!(f, "archive member path cannot be empty"),
-            Self::NullByte => write!(f, "archive member path contains a null byte"),
-            Self::AbsoluteOrRooted => write!(f, "archive member path cannot be absolute"),
-            Self::DrivePrefix => write!(f, "archive member path cannot include a drive prefix"),
-            Self::ParentTraversal => write!(f, "archive member path attempts parent traversal"),
-        }
-    }
-}
-
-impl std::error::Error for PathSafetyError {}
-
-impl From<PathSafetyError> for FileFusionError {
-    fn from(err: PathSafetyError) -> Self {
-        let msg = err.to_string();
-        Self::new(ErrorCode::SecTraversal, msg)
-            .with_remediation(
-                "Archive extraction aborted; inspect archive entries before retrying.",
-            )
-            .with_source(err)
-    }
-}
-
-/// Reasons a decompression or nested container payload violates [`ResourceLimits`].
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub enum BombGuardError {
-    /// Container nesting exceeded `max_archive_depth`.
-    DepthExceeded {
-        /// Observed nesting depth.
-        depth: u8,
-        /// Configured ceiling.
-        max_depth: u8,
-    },
-    /// Uncompressed payload exceeded `max_uncompressed_bytes`.
-    UncompressedSizeExceeded {
-        /// Observed uncompressed bytes.
-        bytes: u64,
-        /// Configured ceiling.
-        max_bytes: u64,
-    },
-    /// Compression ratio exceeded `max_expansion_ratio`.
-    ExpansionRatioExceeded {
-        /// Observed expansion ratio (`uncompressed / max(1, compressed)`).
-        ratio: u64,
-        /// Configured ceiling.
-        max_ratio: u32,
-    },
-}
-
-impl fmt::Display for BombGuardError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::DepthExceeded { depth, max_depth } => {
-                write!(f, "archive nesting depth {depth} exceeds limit {max_depth}")
-            }
-            Self::UncompressedSizeExceeded { bytes, max_bytes } => {
-                write!(
-                    f,
-                    "uncompressed size {bytes} bytes exceeds limit {max_bytes}"
-                )
-            }
-            Self::ExpansionRatioExceeded { ratio, max_ratio } => {
-                write!(f, "expansion ratio {ratio}:1 exceeds ceiling {max_ratio}:1")
-            }
-        }
-    }
-}
-
-impl std::error::Error for BombGuardError {}
-
-impl From<BombGuardError> for FileFusionError {
-    fn from(err: BombGuardError) -> Self {
-        let msg = err.to_string();
-        Self::new(ErrorCode::SecBomb, msg)
-            .with_remediation(
-                "Reject untrusted bomb payload or explicitly increase ResourceLimits if trusted.",
-            )
-            .with_source(err)
-    }
-}
-
-/// Validates and normalizes an untrusted archive member path (`FR-SEC-001`).
-///
-/// # Errors
-/// Returns [`PathSafetyError`] if the path is empty, contains null bytes,
-/// is rooted/absolute, carries a Windows drive prefix, or uses `..` segments.
-pub fn validate_archive_member_path(raw: &str) -> Result<String, PathSafetyError> {
-    if raw.trim().is_empty() {
-        return Err(PathSafetyError::EmptyPath);
-    }
-    if raw.contains('\0') {
-        return Err(PathSafetyError::NullByte);
-    }
-    if raw.starts_with('/') || raw.starts_with('\\') {
-        return Err(PathSafetyError::AbsoluteOrRooted);
-    }
-
-    let normalized = raw.replace('\\', "/");
-    let mut parts = Vec::new();
-    for (idx, segment) in normalized.split('/').enumerate() {
-        if segment.is_empty() || segment == "." {
-            continue;
-        }
-        if idx == 0 && segment.contains(':') {
-            return Err(PathSafetyError::DrivePrefix);
-        }
-        if segment == ".." {
-            return Err(PathSafetyError::ParentTraversal);
-        }
-        parts.push(segment);
-    }
-
-    if parts.is_empty() {
-        return Err(PathSafetyError::EmptyPath);
-    }
-
-    Ok(parts.join("/"))
-}
-
-/// Validates container depth, uncompressed size, and expansion ratio against [`ResourceLimits`].
-///
-/// # Errors
-/// Returns [`BombGuardError`] if any resource ceiling is exceeded.
-pub fn validate_expansion_budget(
-    compressed_bytes: u64,
-    uncompressed_bytes: u64,
-    depth: u8,
-    limits: &ResourceLimits,
-) -> Result<(), BombGuardError> {
-    if depth > limits.max_archive_depth {
-        return Err(BombGuardError::DepthExceeded {
-            depth,
-            max_depth: limits.max_archive_depth,
-        });
-    }
-    if uncompressed_bytes > limits.max_uncompressed_bytes {
-        return Err(BombGuardError::UncompressedSizeExceeded {
-            bytes: uncompressed_bytes,
-            max_bytes: limits.max_uncompressed_bytes,
-        });
-    }
-    if uncompressed_bytes > 0 {
-        let denom = compressed_bytes.max(1);
-        let ratio = uncompressed_bytes.div_ceil(denom);
-        if ratio > u64::from(limits.max_expansion_ratio) {
-            return Err(BombGuardError::ExpansionRatioExceeded {
-                ratio,
-                max_ratio: limits.max_expansion_ratio,
-            });
-        }
-    }
-    Ok(())
-}
+pub use bomb_guard::{BombGuardError, StreamingExpansionGuard, validate_expansion_budget};
+pub use path_guard::{
+    PathSafetyError, is_reserved_dos_device, validate_archive_member_path,
+    validate_destination_containment,
+};
+pub use xml_guard::{
+    MAX_XML_ELEMENT_DEPTH, MAX_XML_ENTITIES, XmlSafetyReport, validate_xml_svg_security,
+};
 
 /// Default L1 [`OutputValidator`] verifying file non-emptiness, size ceiling, and
 /// magic-byte signature conformance before atomic destination promote (`FR-VAL-001`).
@@ -257,6 +97,7 @@ impl OutputValidator for MagicByteOutputValidator {
 }
 
 #[cfg(test)]
+#[allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 mod tests {
     use super::*;
     use file_core::CliExitCode;
@@ -280,6 +121,10 @@ mod tests {
             Err(PathSafetyError::AbsoluteOrRooted)
         );
         assert_eq!(
+            validate_archive_member_path("//server/share/file"),
+            Err(PathSafetyError::AbsoluteOrRooted)
+        );
+        assert_eq!(
             validate_archive_member_path("C:\\Windows\\System32\\cmd.exe"),
             Err(PathSafetyError::DrivePrefix)
         );
@@ -291,6 +136,24 @@ mod tests {
             validate_archive_member_path("sub\\..\\..\\evil.sh"),
             Err(PathSafetyError::ParentTraversal)
         );
+        assert_eq!(
+            validate_archive_member_path("folder/nul"),
+            Err(PathSafetyError::ReservedDeviceName("nul".to_string()))
+        );
+        assert_eq!(
+            validate_archive_member_path("CON.txt"),
+            Err(PathSafetyError::ReservedDeviceName("CON.txt".to_string()))
+        );
+        assert_eq!(
+            validate_archive_member_path("folder/file.txt:stream"),
+            Err(PathSafetyError::AlternateDataStream(
+                "file.txt:stream".to_string()
+            ))
+        );
+        assert_eq!(
+            validate_archive_member_path("folder/file.txt "),
+            Err(PathSafetyError::TrailingSpaceOrDot("file.txt ".to_string()))
+        );
     }
 
     #[test]
@@ -299,6 +162,9 @@ mod tests {
             validate_archive_member_path("./docs\\reports/q1.pdf"),
             Ok(String::from("docs/reports/q1.pdf"))
         );
+        let dest = Path::new("/tmp/extract");
+        let target = validate_destination_containment(dest, "docs/sub/report.pdf").unwrap();
+        assert_eq!(target, dest.join("docs/sub/report.pdf"));
     }
 
     #[test]
@@ -325,6 +191,44 @@ mod tests {
             ),
             Err(BombGuardError::UncompressedSizeExceeded { .. })
         ));
+    }
+
+    #[test]
+    fn streaming_expansion_guard_tracks_and_enforces_budget() {
+        let limits = ResourceLimits::default();
+        let mut guard = StreamingExpansionGuard::new(&limits, 1000, 1).unwrap();
+        assert_eq!(guard.observe_chunk(5000), Ok(()));
+        assert_eq!(guard.total_uncompressed(), 5000);
+        assert_eq!(guard.current_ratio(), 5);
+
+        // Exceeding 100:1 ratio ceiling
+        assert!(matches!(
+            guard.observe_chunk(200_000),
+            Err(BombGuardError::ExpansionRatioExceeded { .. })
+        ));
+    }
+
+    #[test]
+    fn xml_security_rejects_billion_laughs_and_xxe() {
+        let limits = ResourceLimits::default();
+
+        let safe_svg =
+            b"<svg xmlns=\"http://www.w3.org/2000/svg\"><rect width=\"100\" height=\"100\"/></svg>";
+        let res = validate_xml_svg_security(safe_svg, &limits).unwrap();
+        assert_eq!(res.entity_count, 0);
+        assert_eq!(res.max_element_depth, 1);
+
+        let nested_svg = b"<svg><g id=\"layer1\"><rect width=\"10\" height=\"10\"/></g></svg>";
+        let res_nested = validate_xml_svg_security(nested_svg, &limits).unwrap();
+        assert_eq!(res_nested.max_element_depth, 2);
+
+        let billion_laughs = b"<?xml version=\"1.0\"?>\n<!DOCTYPE lolz [\n <!ENTITY lol \"lol\">\n <!ENTITY lol2 \"&lol;&lol;\">\n]>\n<lolz>&lol2;</lolz>";
+        let err = validate_xml_svg_security(billion_laughs, &limits).unwrap_err();
+        assert_eq!(err.diagnostic.code, ErrorCode::SecBomb);
+
+        let xxe = b"<?xml version=\"1.0\"?>\n<!DOCTYPE foo [\n<!ENTITY xxe SYSTEM \"file:///etc/passwd\">\n]>\n<foo>&xxe;</foo>";
+        let err = validate_xml_svg_security(xxe, &limits).unwrap_err();
+        assert_eq!(err.diagnostic.code, ErrorCode::SecTraversal);
     }
 
     #[test]

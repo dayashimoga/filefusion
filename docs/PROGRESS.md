@@ -7,14 +7,31 @@
 
 ## Current Active Subphase
 
-- **Stage:** Stage 10 — REST API & Cloud Server (`apps/api` for `PLAT-API`, `FR-CLD-001`, `ADR-010`)
-- **Phase:** Phase 10.2 — Multi-Tenant Auth, Quotas, CLI & Container Packaging
-- **Subphase:** `10.2.2` — Stage 10 CLI client, API integration test corpus, and container packaging (`Podman` / `Dockerfile`) (`FR-CLD-001`, `ADR-010`, `PLAT-CLI`, `PLAT-API`)
-- **Status:** `COMPLETE` (Stage 10 Complete)
+- **Stage:** Stage 11 — Advanced Security & Quality (`FR-SEC-002`, `NFR-SEC-001`, `NFR-QA-001`)
+- **Phase:** Phase 11.1 — Fuzzing, Malformed Corpus & Security Hardening
+- **Subphase:** `11.1.1` — Fuzzing harnesses (`cargo-fuzz` / `proptest`), malformed fixture corpus, and archive bomb/path traversal security hardening (`FR-SEC-002`, `NFR-SEC-001`)
+- **Status:** `COMPLETE`
 
 ---
 
 ## Subphase Execution Log
+
+### Subphase 11.1.1 — Fuzzing harnesses (`cargo-fuzz` / `proptest`), malformed fixture corpus, and archive bomb/path traversal security hardening (`FR-SEC-002`, `NFR-SEC-001`)
+
+| **Field** | **Detail** |
+| :--- | :--- |
+| **Stage** | Stage 11 — Advanced Security & Quality (`FR-SEC-002`, `NFR-SEC-001`, `NFR-QA-001`) |
+| **Phase** | Phase 11.1 — Fuzzing, Malformed Corpus & Security Hardening |
+| **Subphase** | `11.1.1` — Fuzzing harnesses (`cargo-fuzz` / `proptest`), malformed fixture corpus, and archive bomb/path traversal security hardening (`FR-SEC-002`, `NFR-SEC-001`) |
+| **Status** | `COMPLETE` |
+| **Assigned Agents** | Agent 8 (QA & Automation Engineer), Agent 9 (Security Engineer), Agent 2 (Rust Core Engineer), Agent 12 (Independent Reviewer) |
+| **Planned Maximum Duration** | 4 hours |
+| **Actual Duration** | ~35 minutes |
+| **Acceptance Criteria** | 1. Implement comprehensive path traversal guard in `crates/validation-engine/src/path_guard.rs` (`validate_archive_member_path`, `validate_destination_containment`, `is_reserved_dos_device`) rejecting null bytes, empty paths, absolute/rooted paths, Windows drive prefixes (`C:`), parent traversal (`..`), DOS device names (`CON`, `PRN`, `AUX`, `NUL`, `COM1..9`, `LPT1..9`), NTFS Alternate Data Streams (`:`), and trailing spaces/dots.<br>2. Integrate destination containment validation into `crates/compression-archive/src/container.rs` ensuring safe directory extraction without file write escapes or orphaned files.<br>3. Implement expansion bomb guard in `crates/validation-engine/src/bomb_guard.rs` (`validate_expansion_budget`, `StreamingExpansionGuard`) enforcing saturating math, maximum expansion ratio ceiling, total uncompressed byte limits, and nesting depth limits.<br>4. Implement XML/SVG security scanner in `crates/validation-engine/src/xml_guard.rs` (`validate_xml_svg_security`, `XmlSafetyReport`) rejecting Billion Laughs recursive entity expansions (`MAX_XML_ENTITIES = 0`), XXE external entity references (`SYSTEM`/`PUBLIC`), and deep element recursion (`MAX_XML_ELEMENT_DEPTH = 32`).<br>5. Author property-based fuzz test suite in `crates/validation-engine/tests/proptest_security.rs` executing 2000 arbitrary iterations verifying path safety invariants, expansion budget invariants, streaming guard bounds, and panic-free XML security analysis.<br>6. Create standalone `cargo-fuzz` target infrastructure in `fuzz/` (`fuzz_path_traversal`, `fuzz_expansion_budget`, `fuzz_magic_bytes`, `fuzz_xml_security`) with documentation in `fuzz/README.md`.<br>7. Create adversarial security fixture documentation in `fixtures/security/README.md` cataloging malformed vectors across traversal, bombs, XML exploits, extension spoofing, and cryptographic tampering.<br>8. Author comprehensive adversarial security integration suite in `tests/security/malformed_corpus_tests.rs` (17 tests covering zip-slip, tar-slip, forbidden symlinks, zip bombs, uncompressed byte ceilings, depth limits, XML/SVG Billion Laughs/XXE/depth bombs, PE extension spoofing, truncated archives, and `.ffenc` tampered ciphertext MAC rejection).<br>9. Verify `cargo fmt`, 0 Clippy warnings across workspace (`cargo clippy --workspace --all-targets --locked -- -D warnings`), 217+ workspace tests pass (`cargo test --workspace --locked`), clean `pnpm check` and `pnpm test` in `apps/web` (63 passed), and obtain Agent 12 Independent Review approval (`VERDICT: PASS`). |
+| **Test Results** | `cargo test -p validation-engine`: PASS (28 passed: 7 unit, 4 proptest, 17 security in 0.58s); `cargo fmt --all -- --check`: PASS (0 differences); `cargo clippy --workspace --all-targets --locked -- -D warnings`: PASS (0 warnings across workspace); `cargo test --workspace --locked`: PASS (217+ passed across all 18 crates, 0 failed); `pnpm --dir apps/web check`: PASS (0 errors, 0 warnings); `pnpm --dir apps/web test`: PASS (63 passed across 13 suites, 100% pass); Agent 12 Independent Review: **PASS** (100% compliant, 0 blocking defects, 0 fake functionality, contract verified). |
+| **Files Changed** | `crates/validation-engine/src/path_guard.rs`, `crates/validation-engine/src/bomb_guard.rs`, `crates/validation-engine/src/xml_guard.rs`, `crates/validation-engine/src/lib.rs`, `crates/validation-engine/Cargo.toml`, `crates/validation-engine/tests/proptest_security.rs`, `crates/compression-archive/src/container.rs`, `Cargo.toml`, `Cargo.lock`, `fuzz/Cargo.toml`, `fuzz/fuzz_targets/fuzz_path_traversal.rs`, `fuzz/fuzz_targets/fuzz_expansion_budget.rs`, `fuzz/fuzz_targets/fuzz_magic_bytes.rs`, `fuzz/fuzz_targets/fuzz_xml_security.rs`, `fuzz/README.md`, `fixtures/security/README.md`, `tests/security/malformed_corpus_tests.rs`, `docs/PROGRESS.md`, `TODO.md`, `CHANGELOG.md` |
+| **Commit Reference** | Pending (`stage-11.1.1`) |
+| **Outstanding Issues** | None |
 
 ### Subphase 10.2.2 — Stage 10 CLI client, API integration test corpus, and container packaging (`Podman` / `Dockerfile`) (`FR-CLD-001`, `ADR-010`, `PLAT-CLI`, `PLAT-API`)
 
@@ -1359,6 +1376,6 @@
 
 | Subphase | Title | Status | Assigned Agent(s) | Planned Max Budget |
 | :--- | :--- | :--- | :--- | :--- |
-| `11.1.1` | Fuzzing harnesses (`cargo-fuzz` / `proptest`), malformed fixture corpus, and archive bomb/path traversal security hardening (`FR-SEC-002`, `NFR-SEC-001`) | `UPCOMING` | Agent 8, Agent 9, Agent 2, Agent 12 | 4 hours |
+| `11.1.1` | Fuzzing harnesses (`cargo-fuzz` / `proptest`), malformed fixture corpus, and archive bomb/path traversal security hardening (`FR-SEC-002`, `NFR-SEC-001`) | `COMPLETE` | Agent 8, Agent 9, Agent 2, Agent 12 | 4 hours |
 | `11.1.2` | Full workspace license compliance audit (`LICENSES.md`), dependency vulnerability scanning (`cargo-audit` / `cargo-deny`), and SBOM generation (`NFR-QA-001`) | `UPCOMING` | Agent 9, Agent 10, Agent 11, Agent 12 | 4 hours |
 | `11.2.1` | End-to-end regression & fidelity verification across Rust, Flutter, Web, CLI, and API targets (`NFR-QA-001`) | `UPCOMING` | Agent 8, Agent 5, Agent 6, Agent 12 | 4 hours |

@@ -1,0 +1,37 @@
+[package]
+name = "filefusion-fuzz"
+version = "0.0.0"
+publish = false
+edition = "2024"
+
+[package.metadata]
+cargo-fuzz = true
+
+[dependencies]
+libfuzzer-sys = "0.4"
+file-core = { path = "../crates/file-core" }
+validation-engine = { path = "../crates/validation-engine" }
+
+[[bin]]
+name = "fuzz_path_traversal"
+path = "fuzz_targets/fuzz_path_traversal.rs"
+test = false
+doc = false
+
+[[bin]]
+name = "fuzz_expansion_budget"
+path = "fuzz_targets/fuzz_expansion_budget.rs"
+test = false
+doc = false
+
+[[bin]]
+name = "fuzz_magic_bytes"
+path = "fuzz_targets/fuzz_magic_bytes.rs"
+test = false
+doc = false
+
+[[bin]]
+name = "fuzz_xml_security"
+path = "fuzz_targets/fuzz_xml_security.rs"
+test = false
+doc = false

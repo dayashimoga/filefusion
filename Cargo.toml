@@ -53,6 +53,7 @@ lz4_flex = { version = "0.14", default-features = false, features = ["std", "saf
 lzma-rust2 = "0.26"
 oxipng = { version = "9.1", default-features = false }
 oxiarc-bzip2 = "0.4"
+proptest = { version = "1.5", default-features = false, features = ["std"] }
 ravif = { version = "0.11", default-features = false }
 rayon = "1.10"
 rgb = "0.8"

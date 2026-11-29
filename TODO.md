@@ -781,3 +781,34 @@
   - `containers/README.md`: complete documentation of container architecture, Podman CLI commands, memory/resource boundaries, and health verification.
 - [x] `[10.2.2]` Author end-to-end integration test suite in `apps/cli/tests/stage10_cli_smoke.rs`: comprehensive multi-step test (`stage10_cli_server_and_cloud_subcommands_end_to_end`) running live `ApiServer` in dedicated background thread, executing CLI subcommands for health check, API key creation, key listing, quota queries, synchronous file submission with wait and download, job status queries, job listing, artifact download, and key revocation (100% pass in 0.62s).
 - [x] `[10.2.2]` Verify clean `cargo fmt --all -- --check`, 0 Clippy warnings across workspace (`cargo clippy --workspace --all-targets --locked -- -D warnings`), 194 passing Rust workspace tests across all 18 crates (`cargo test --workspace --locked`), clean `pnpm --dir apps/web check` (0 errors, 0 warnings), clean `pnpm --dir apps/web test` (63 passed across 13 suites, 100% pass), and obtain Agent 12 Independent Review approval (`VERDICT: PASS`), formally certifying completion of Stage 10.
+
+
+---
+
+## [2026-11-29] Entry 071 — Stage 11 Subphase 11.1.1 Fuzzing Harnesses, Malformed Fixture Corpus & Security Hardening (`FR-SEC-002`, `NFR-SEC-001`)
+
+### Completed in Subphase 11.1.1
+- [x] `[11.1.1]` Implement comprehensive path traversal hardening in `crates/validation-engine/src/path_guard.rs` (`PathSafetyError`, `validate_archive_member_path`, `validate_destination_containment`, `is_reserved_dos_device`):
+  - Strictly rejects null bytes (`\0`), empty paths, absolute/rooted paths (`/`, `\`), Windows drive prefixes (`C:`), and parent directory traversal (`..`).
+  - Strictly rejects legacy DOS reserved device names on Windows (`CON`, `PRN`, `AUX`, `NUL`, `COM1`..`COM9`, `LPT1`..`LPT9`, with or without extensions).
+  - Strictly rejects NTFS Alternate Data Streams (`file.txt:hidden`) and trailing spaces or dots (`evil.exe `) that cause Windows filesystem aliasing escapes.
+  - Verifies canonical destination containment preventing directory traversal or escapes outside destination directories.
+- [x] `[11.1.1]` Integrate safe extraction validation in `crates/compression-archive/src/container.rs`:
+  - Validates all archive member paths against `validate_destination_containment(dest_dir, &entry.path)` before writing files.
+  - Guarantees immediate cleanup on containment violation or extraction failure.
+- [x] `[11.1.1]` Implement archive bomb and expansion guard in `crates/validation-engine/src/bomb_guard.rs` (`BombGuardError`, `validate_expansion_budget`, `StreamingExpansionGuard`):
+  - Enforces saturating arithmetic, maximum compression expansion ratio ceiling (default 100:1 via `div_ceil`), total uncompressed byte limits (`max_uncompressed_bytes`), and directory/archive recursion depth limits (`MAX_DIRECTORY_DEPTH = 32`).
+  - Implements stateful `StreamingExpansionGuard` tracking chunk-by-chunk uncompressed decompressed bytes in flight with immediate abort on budget or ratio exhaustion.
+- [x] `[11.1.1]` Implement pure-Rust, zero-allocation XML and SVG security scanner in `crates/validation-engine/src/xml_guard.rs` (`validate_xml_svg_security`, `XmlSafetyReport`):
+  - Strictly rejects Billion Laughs recursive entity expansion attacks (`<!ENTITY`, `MAX_XML_ENTITIES = 0`, `ErrorCode::SecBomb`).
+  - Strictly rejects XXE external entity schemes (`SYSTEM`, `PUBLIC`, `ErrorCode::SecTraversal`).
+  - Strictly rejects deep element nesting bombs (`MAX_XML_ELEMENT_DEPTH = 32`, `ErrorCode::SecBomb`).
+- [x] `[11.1.1]` Author property-based fuzz test suite in `crates/validation-engine/tests/proptest_security.rs`:
+  - 4 property tests (500 iterations each, 2000 total) verifying arbitrary path safety invariants, expansion budget invariants, streaming guard accounting, and panic-free XML security analysis.
+- [x] `[11.1.1]` Build `cargo-fuzz` fuzzing target infrastructure in `fuzz/`:
+  - Created `fuzz/Cargo.toml`, `fuzz/fuzz_targets/fuzz_path_traversal.rs`, `fuzz/fuzz_targets/fuzz_expansion_budget.rs`, `fuzz/fuzz_targets/fuzz_magic_bytes.rs`, `fuzz/fuzz_targets/fuzz_xml_security.rs`, and comprehensive usage documentation in `fuzz/README.md`.
+- [x] `[11.1.1]` Document adversarial security corpus in `fixtures/security/README.md`:
+  - Catalogs malformed vectors across zip-slip/tar-slip traversal, DOS device attacks, ADS streams, zip bombs, XML/SVG exploits, executable extension spoofing, and cryptographic ciphertext tampering.
+- [x] `[11.1.1]` Author comprehensive adversarial security integration test corpus in `tests/security/malformed_corpus_tests.rs`:
+  - 17 adversarial integration tests covering relative zip-slip, backslash zip-slip, absolute/rooted zip-slip, UNC zip-slip, drive-letter zip-slip, Windows DOS device paths, NTFS alternate data streams, tar-slip directory traversal, forbidden tar symlink attacks, 1000:1 zip bomb expansion ratio rejection, uncompressed byte ceiling rejection, nesting depth rejection, XML Billion Laughs bomb rejection, SVG XXE injection rejection, XML element depth bomb rejection, PE extension spoofing (`innocent.png` containing MZ bytes), truncated/empty archives, and `.ffenc` tampered ciphertext MAC verification failure.
+- [x] `[11.1.1]` Verify clean `cargo fmt --all -- --check`, 0 Clippy warnings across workspace (`cargo clippy --workspace --all-targets --locked -- -D warnings`), 217 passing Rust workspace tests across all 18 crates (`cargo test --workspace --locked`), clean `pnpm --dir apps/web check` (0 errors, 0 warnings), clean `pnpm --dir apps/web test` (63 passed across 13 suites, 100% pass), and obtain Agent 12 Independent Review approval (`VERDICT: PASS`).

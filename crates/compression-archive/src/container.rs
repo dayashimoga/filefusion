@@ -12,7 +12,9 @@ use file_core::{
 use serde::{Deserialize, Serialize};
 use sevenz_rust::{SevenZArchiveEntry, SevenZReader, SevenZWriter};
 use tar::{Archive as TarArchive, Builder as TarBuilder, Header as TarHeader};
-use validation_engine::{validate_archive_member_path, validate_expansion_budget};
+use validation_engine::{
+    validate_archive_member_path, validate_destination_containment, validate_expansion_budget,
+};
 use zip::write::SimpleFileOptions;
 use zip::{CompressionMethod, ZipArchive, ZipWriter};
 
@@ -409,8 +411,7 @@ pub fn extract_archive_safely(
 
         for entry in entries {
             ctx.check_cancelled()?;
-            let clean_rel = validate_archive_member_path(&entry.path)?;
-            let target = dest_dir.join(&clean_rel);
+            let target = validate_destination_containment(dest_dir, &entry.path)?;
             if let Some(parent) = target.parent() {
                 fs::create_dir_all(parent)?;
             }
