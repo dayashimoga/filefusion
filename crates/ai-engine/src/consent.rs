@@ -18,14 +18,16 @@ pub enum AiProvider {
     LocalHeuristic,
     /// Local in-process ONNX model inference.
     LocalOnnx,
+    /// Optional user-configured Ollama local server (`http://localhost:11434`).
+    OllamaLocal,
+    /// Optional user-configured `LocalAI` self-hosted server (`http://localhost:8080/v1`).
+    LocalAiCompatible,
     /// Optional user-configured `OpenAI` or `OpenAI`-compatible endpoint.
     OpenAiCompatible,
     /// Optional user-configured Anthropic Claude endpoint.
     AnthropicCompatible,
     /// Optional user-configured Google Gemini endpoint.
     GeminiCompatible,
-    /// Optional user-configured Ollama local server.
-    OllamaLocal,
 }
 
 impl AiProvider {
@@ -34,15 +36,31 @@ impl AiProvider {
     pub const fn is_local(&self) -> bool {
         matches!(
             self,
-            Self::LocalHeuristic | Self::LocalOnnx | Self::OllamaLocal
+            Self::LocalHeuristic | Self::LocalOnnx | Self::OllamaLocal | Self::LocalAiCompatible
         )
+    }
+
+    /// Default base endpoint URL for this provider.
+    #[must_use]
+    pub const fn default_endpoint_url(&self) -> &'static str {
+        match self {
+            Self::LocalHeuristic | Self::LocalOnnx => "",
+            Self::OllamaLocal => "http://localhost:11434",
+            Self::LocalAiCompatible => "http://localhost:8080/v1",
+            Self::OpenAiCompatible => "https://api.openai.com/v1",
+            Self::AnthropicCompatible => "https://api.anthropic.com/v1",
+            Self::GeminiCompatible => "https://generativelanguage.googleapis.com/v1beta",
+        }
     }
 
     /// Default cost per 1,000 input tokens in USD.
     #[must_use]
     pub const fn default_input_cost_per_1k_tokens(&self) -> f64 {
         match self {
-            Self::LocalHeuristic | Self::LocalOnnx | Self::OllamaLocal => 0.0,
+            Self::LocalHeuristic
+            | Self::LocalOnnx
+            | Self::OllamaLocal
+            | Self::LocalAiCompatible => 0.0,
             Self::OpenAiCompatible => 0.0015,
             Self::AnthropicCompatible => 0.0030,
             Self::GeminiCompatible => 0.0010,
@@ -53,9 +71,26 @@ impl AiProvider {
     #[must_use]
     pub const fn default_output_cost_per_1k_tokens(&self) -> f64 {
         match self {
-            Self::LocalHeuristic | Self::LocalOnnx | Self::OllamaLocal => 0.0,
+            Self::LocalHeuristic
+            | Self::LocalOnnx
+            | Self::OllamaLocal
+            | Self::LocalAiCompatible => 0.0,
             Self::OpenAiCompatible | Self::GeminiCompatible => 0.0020,
             Self::AnthropicCompatible => 0.0150,
+        }
+    }
+}
+
+impl std::fmt::Display for AiProvider {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::LocalHeuristic => write!(f, "LocalHeuristic"),
+            Self::LocalOnnx => write!(f, "LocalOnnx"),
+            Self::OllamaLocal => write!(f, "OllamaLocal"),
+            Self::LocalAiCompatible => write!(f, "LocalAiCompatible"),
+            Self::OpenAiCompatible => write!(f, "OpenAiCompatible"),
+            Self::AnthropicCompatible => write!(f, "AnthropicCompatible"),
+            Self::GeminiCompatible => write!(f, "GeminiCompatible"),
         }
     }
 }

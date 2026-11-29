@@ -4,6 +4,7 @@
 //! - Mandatory Privacy & Cost Consent Gate (`consent.rs`) ensuring 100% offline-first operation by default.
 //! - Deterministic local heuristic intelligence (`heuristic.rs`) for extractive summarization, smart filename suggestion, tabular parsing, and prompt-to-workflow DAG synthesis.
 //! - Local ONNX runtime adapter (`onnx.rs`) with memory bounds checking and seamless automatic heuristic fallback.
+//! - External AI provider adapters (`provider.rs`, `transport.rs`) for `OpenAI`, Anthropic, Gemini, Ollama, and `LocalAI`.
 //!
 //! # Safety
 //! This crate strictly enforces `#![forbid(unsafe_code)]` and zero panics in production code paths.
@@ -14,6 +15,8 @@
 pub mod consent;
 pub mod heuristic;
 pub mod onnx;
+pub mod provider;
+pub mod transport;
 
 use std::path::PathBuf;
 
@@ -21,9 +24,13 @@ pub use consent::{
     AiAuditEntry, AiConsentGate, AiConsentPolicy, AiConsentToken, AiCostEstimate, AiProvider,
     AiRequest, AiTaskKind,
 };
-use file_core::FileFusionResult;
+use file_core::{ErrorCode, FileFusionError, FileFusionResult};
 pub use heuristic::{LocalHeuristicEngine, SynthesizedWorkflowPipeline, SynthesizedWorkflowStep};
 pub use onnx::{OnnxModelMetadata, OnnxRuntimeAdapter, OnnxStatus};
+pub use provider::{ExternalAiClient, ProviderConfig, ProviderResponse};
+pub use transport::{
+    HttpMethod, HttpRequest, HttpResponse, HttpTransport, MockHttpTransport, TcpHttpTransport,
+};
 
 /// Unified high-level facade for `FileFusion` AI Intelligence.
 #[derive(Debug, Clone)]
@@ -31,6 +38,7 @@ pub struct AiEngine {
     consent_gate: AiConsentGate,
     heuristic_engine: LocalHeuristicEngine,
     onnx_adapter: OnnxRuntimeAdapter,
+    external_client: Option<ExternalAiClient>,
 }
 
 impl Default for AiEngine {
@@ -47,6 +55,7 @@ impl AiEngine {
             consent_gate: AiConsentGate::new(policy),
             heuristic_engine: LocalHeuristicEngine::new(),
             onnx_adapter: OnnxRuntimeAdapter::default(),
+            external_client: None,
         }
     }
 
@@ -61,7 +70,15 @@ impl AiEngine {
             consent_gate: AiConsentGate::new(policy),
             heuristic_engine: LocalHeuristicEngine::new(),
             onnx_adapter: OnnxRuntimeAdapter::new(model_path, max_memory_bytes),
+            external_client: None,
         }
+    }
+
+    /// Attaches an external AI client to this engine instance.
+    #[must_use]
+    pub fn with_external_client(mut self, client: ExternalAiClient) -> Self {
+        self.external_client = Some(client);
+        self
     }
 
     /// Returns a reference to the active Privacy & Cost Consent Gate.
@@ -82,10 +99,43 @@ impl AiEngine {
         &self.onnx_adapter
     }
 
+    /// Returns a reference to the optional external AI client.
+    #[must_use]
+    pub const fn external_client(&self) -> Option<&ExternalAiClient> {
+        self.external_client.as_ref()
+    }
+
+    /// Executes an external model completion after evaluating the consent gate.
+    ///
+    /// # Errors
+    /// Returns [`FileFusionError`] if consent is denied, if no client is configured,
+    /// or if the external provider returns an error.
+    pub fn execute_completion(
+        &self,
+        request: &AiRequest,
+        system_prompt: &str,
+        max_tokens: Option<usize>,
+    ) -> FileFusionResult<ProviderResponse> {
+        self.consent_gate.evaluate_request(request)?;
+
+        let Some(client) = &self.external_client else {
+            return Err(FileFusionError::new(
+                ErrorCode::EngMissing,
+                format!(
+                    "No external AI client configured for requested provider '{}'",
+                    request.provider
+                ),
+            )
+            .with_remediation("Configure provider credentials and transport in AiEngine."));
+        };
+
+        client.execute(system_prompt, &request.input_text, max_tokens)
+    }
+
     /// Summarizes a document after verifying the Privacy & Cost Consent Gate.
     ///
     /// # Errors
-    /// Returns [`file_core::FileFusionError`] if AI is disabled by policy, if consent
+    /// Returns [`FileFusionError`] if AI is disabled by policy, if consent
     /// is required, or if token/cost limits are exceeded.
     pub fn summarize_document(
         &self,
@@ -98,6 +148,25 @@ impl AiEngine {
             Ok(self
                 .onnx_adapter
                 .summarize(&request.input_text, max_sentences))
+        } else if !request.provider.is_local()
+            || request.provider == AiProvider::OllamaLocal
+            || request.provider == AiProvider::LocalAiCompatible
+        {
+            if let Some(client) = &self.external_client {
+                if client.config().provider == request.provider {
+                    let system = format!(
+                        "Summarize the provided document concisely in no more than {max_sentences} sentences."
+                    );
+                    if let Ok(resp) = client.execute(&system, &request.input_text, Some(256)) {
+                        if !resp.text.is_empty() {
+                            return Ok(resp.text);
+                        }
+                    }
+                }
+            }
+            Ok(self
+                .heuristic_engine
+                .summarize_text(&request.input_text, max_sentences))
         } else {
             Ok(self
                 .heuristic_engine
@@ -108,7 +177,7 @@ impl AiEngine {
     /// Suggests a standardized, semantic filename from document text.
     ///
     /// # Errors
-    /// Returns [`file_core::FileFusionError`] if AI processing is rejected by consent policy.
+    /// Returns [`FileFusionError`] if AI processing is rejected by consent policy.
     pub fn suggest_filename(
         &self,
         request: &AiRequest,
@@ -120,6 +189,26 @@ impl AiEngine {
             Ok(self
                 .onnx_adapter
                 .suggest_filename(&request.input_text, extension))
+        } else if !request.provider.is_local()
+            || request.provider == AiProvider::OllamaLocal
+            || request.provider == AiProvider::LocalAiCompatible
+        {
+            if let Some(client) = &self.external_client {
+                if client.config().provider == request.provider {
+                    let system = format!(
+                        "Generate a short, standardized filename for the document without spaces, using format YYYY-MM-DD_title.{extension}. Output ONLY the filename."
+                    );
+                    if let Ok(resp) = client.execute(&system, &request.input_text, Some(64)) {
+                        let cleaned = resp.text.trim().trim_matches('`').trim();
+                        if !cleaned.is_empty() && cleaned.contains('.') {
+                            return Ok(cleaned.to_string());
+                        }
+                    }
+                }
+            }
+            Ok(self
+                .heuristic_engine
+                .suggest_filename(&request.input_text, extension))
         } else {
             Ok(self
                 .heuristic_engine
@@ -130,7 +219,7 @@ impl AiEngine {
     /// Extracts structured table rows from text.
     ///
     /// # Errors
-    /// Returns [`file_core::FileFusionError`] if AI processing is rejected by consent policy.
+    /// Returns [`FileFusionError`] if AI processing is rejected by consent policy.
     pub fn extract_table(&self, request: &AiRequest) -> FileFusionResult<Vec<Vec<String>>> {
         self.consent_gate.evaluate_request(request)?;
         Ok(self.heuristic_engine.extract_table(&request.input_text))
@@ -139,7 +228,7 @@ impl AiEngine {
     /// Synthesizes a valid `FileFusion` DAG workflow pipeline from natural language prompt.
     ///
     /// # Errors
-    /// Returns [`file_core::FileFusionError`] if AI processing is rejected by consent policy
+    /// Returns [`FileFusionError`] if AI processing is rejected by consent policy
     /// or if the prompt is invalid.
     pub fn prompt_to_workflow(
         &self,
