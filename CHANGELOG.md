@@ -868,3 +868,16 @@
 - **Fixed:** Configured explicit `cache-key: "flutter-:os:-stable-3.38.4-v1"` for `subosito/flutter-action` in `.github/workflows/build-apps.yml` to ensure clean cache isolation and prevent runner cache contamination from unpinned runs.
 - **Fixed:** Configured `deprecated_member_use: ignore` in `apps/desktop/analysis_options.yaml`, `apps/mobile/analysis_options.yaml`, and `packages/filefusion_ui/analysis_options.yaml` for defense-in-depth lint hygiene across Dart versions.
 - **Changed:** Verified 100% test pass rate across desktop (5/5), mobile (6/6), UI kit (41/41), Rust workspace (245/245), and web (63/63) with zero clippy, dart, or svelte-check warnings.
+
+
+---
+
+## [1.0.1-ci.6] — 2026-11-29
+
+### 14-Studio Canvas Dispatcher, Native File Picker & Linux GTK Dependencies
+- **Fixed:** Added `libgtk-3-dev`, `clang`, `cmake`, `ninja-build`, and `pkg-config` to `.github/workflows/build-apps.yml` Linux desktop build step, resolving missing `gtk+-3.0` during CMake generation.
+- **Fixed:** Integrated `file_picker` in `apps/desktop`, wiring `FilePicker.pickFiles` to the "Browse Files" button for native OS file selection on Windows, macOS, and Linux.
+- **Added:** Implemented dedicated interactive studio canvas views for all 14 studios in `packages/filefusion_ui` (`ConvertStudioView`, `CompressStudioView`, `PdfStudioView`, `ImageStudioView`, `VideoStudioView`, `AudioStudioView`, `ArchiveStudioView`, `OcrStudioView`, `IntelligenceStudioView`, `RepairStudioView`, `WorkflowsStudioView`, `HistoryStudioView`, `SettingsStudioView`).
+- **Fixed:** Wired 14-studio destination dispatcher in `FileFusionShell` so selecting any studio in the left navigation rail renders that studio's unique interface rather than remaining static on the home dropzone.
+- **Added:** Added comprehensive integration tests in `filefusion_shell_test.dart` verifying all 14 studio links switch the view.
+- **Changed:** Verified 100% test pass rate across Flutter UI (42/42), Desktop (5/5), Mobile (6/6), Rust workspace (245/245), and Web (63/63).

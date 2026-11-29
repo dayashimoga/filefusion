@@ -76,5 +76,52 @@ void main() {
       await tester.tap(find.byTooltip('Toggle Theme'));
       expect(themeToggled, isTrue);
     });
+
+    testWidgets('Clicking every link in left panel switches to that specific studio view',
+        (tester) async {
+      tester.view.physicalSize = const Size(1280, 900);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: FileFusionShell(
+            onToggleTheme: () {},
+          ),
+        ),
+      );
+
+      // Verify each studio renders its unique title/content upon rail selection
+      final studioChecks = <StudioDestination, String>{
+        StudioDestination.workspace: 'Drop files here to inspect & process',
+        StudioDestination.convert: 'Document & Media Converter',
+        StudioDestination.compress: 'Adaptive Compression & Optimization Engine',
+        StudioDestination.pdf: 'Universal PDF Studio',
+        StudioDestination.image: 'Image Studio & SIMD Optimizer',
+        StudioDestination.video: 'Video Studio & Hardware Transcoder',
+        StudioDestination.audio: 'Audio Studio & Acoustics Processor',
+        StudioDestination.archive: 'Archive Manager & Sandboxed Container',
+        StudioDestination.ocr: 'OCR & Structured Text Extraction',
+        StudioDestination.intelligence: 'File Intelligence & Hex Analysis',
+        StudioDestination.repair: 'File Repair & Structural Recovery',
+        StudioDestination.workflows: 'Automation Workflows',
+        StudioDestination.history: 'Job History & Audit Receipts',
+        StudioDestination.settings: 'Platform Settings & Governance',
+      };
+
+      for (final entry in studioChecks.entries) {
+        final dest = entry.key;
+        final expectedText = entry.value;
+
+        // Scroll rail if needed and tap
+        await tester.tap(find.text(dest.shortName).first);
+        await tester.pumpAndSettle();
+
+        // Canvas must contain the studio-specific header text
+        expect(find.textContaining(expectedText), findsWidgets,
+            reason: 'Studio ${dest.shortName} failed to display expected canvas content');
+      }
+    });
   });
 }

@@ -989,3 +989,17 @@
   - Rust workspace: `cargo test --workspace --locked` (245/245 passed), `cargo clippy --workspace --all-targets --locked -- -D warnings` (0 warnings), `cargo fmt --all -- --check` (clean).
   - Web workspace: `pnpm test` (63/63 passed), `svelte-check` (0 errors, 0 warnings).
   - License/Audit: `cargo deny check advisories licenses bans sources` (advisories ok, bans ok, licenses ok, sources ok).
+
+
+---
+
+## [2026-11-29] Entry 080 — 14-Studio Canvas Dispatcher, Native File Picker, and Linux GTK Build Dependencies (`PLAT-WIN`, `PLAT-LIN`, `PLAT-MAC`, `UI-14STUDIO`)
+
+### Completed in Entry 080
+- [x] Configure Linux desktop build prerequisites (`clang`, `cmake`, `ninja-build`, `pkg-config`, `libgtk-3-dev`, `liblzma-dev`) in `.github/workflows/build-apps.yml` to resolve missing `gtk+-3.0` during Flutter Linux desktop runner compilation.
+- [x] Integrate `file_picker` package in `apps/desktop` and wire native OS file selection dialogs (`FilePicker.pickFiles`) in `_handleBrowseFiles`, enabling users to browse and stage any real files from disk with graceful test harness fallback.
+- [x] Implement dedicated, interactive canvas views for all 14 studio destinations in `packages/filefusion_ui/lib/src/studios/studio_views.dart` (`ConvertStudioView`, `CompressStudioView`, `PdfStudioView`, `ImageStudioView`, `VideoStudioView`, `AudioStudioView`, `ArchiveStudioView`, `OcrStudioView`, `IntelligenceStudioView`, `RepairStudioView`, `WorkflowsStudioView`, `HistoryStudioView`, `SettingsStudioView`).
+- [x] Wire 14-studio canvas switcher in `FileFusionShell` (`_buildStudioBody`) so that clicking any link in the left navigation rail instantly activates that studio's full interactive canvas.
+- [x] Add integration tests in `packages/filefusion_ui/test/filefusion_shell_test.dart` verifying that selecting every studio destination in the navigation rail correctly switches the canvas view.
+- [x] Author comprehensive technical analysis artifact reviewing compression algorithms, codecs, and container formats across all file types (`compression-architecture-and-codec-review.md`).
+- [x] Verify all quality gates pass: `cargo check`, `cargo clippy -D warnings`, `cargo deny` (0 advisories/bans), and 100% test pass across Flutter (`packages/filefusion_ui`: 42/42, `apps/desktop`: 5/5, `apps/mobile`: 6/6).

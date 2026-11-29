@@ -10,6 +10,7 @@ import '../palette/command_item.dart';
 import '../palette/command_palette.dart';
 import '../progressive/preset_selector.dart';
 import '../progressive/progressive_disclosure_card.dart';
+import '../studios/studio_views.dart';
 import '../theme/theme_tokens.dart';
 
 /// Top-level responsive navigation shell for FileFusion across Desktop and Mobile.
@@ -133,8 +134,7 @@ class _FileFusionShellState extends State<FileFusionShell> {
                       ),
                       // Studio Content Body
                       Expanded(
-                        child: widget.activeStudioBody ??
-                            _buildDefaultStudioBody(context, isDark),
+                        child: _buildStudioBody(context, isDark),
                       ),
                     ],
                   ),
@@ -145,6 +145,96 @@ class _FileFusionShellState extends State<FileFusionShell> {
         ),
       ),
     );
+  }
+
+  Widget _buildStudioBody(BuildContext context, bool isDark) {
+    if (widget.activeStudioBody != null) {
+      return widget.activeStudioBody!;
+    }
+    switch (_currentDestination) {
+      case StudioDestination.workspace:
+        return _buildDefaultStudioBody(context, isDark);
+      case StudioDestination.convert:
+        return ConvertStudioView(
+          inspectedFiles: widget.inspectedFiles,
+          onActionTriggered: widget.onActionTriggered,
+          onBrowseFiles: widget.onBrowseFiles,
+        );
+      case StudioDestination.compress:
+        return CompressStudioView(
+          inspectedFiles: widget.inspectedFiles,
+          onActionTriggered: widget.onActionTriggered,
+          onBrowseFiles: widget.onBrowseFiles,
+        );
+      case StudioDestination.pdf:
+        return PdfStudioView(
+          inspectedFiles: widget.inspectedFiles,
+          onActionTriggered: widget.onActionTriggered,
+          onBrowseFiles: widget.onBrowseFiles,
+        );
+      case StudioDestination.image:
+        return ImageStudioView(
+          inspectedFiles: widget.inspectedFiles,
+          onActionTriggered: widget.onActionTriggered,
+          onBrowseFiles: widget.onBrowseFiles,
+        );
+      case StudioDestination.video:
+        return VideoStudioView(
+          inspectedFiles: widget.inspectedFiles,
+          onActionTriggered: widget.onActionTriggered,
+          onBrowseFiles: widget.onBrowseFiles,
+        );
+      case StudioDestination.audio:
+        return AudioStudioView(
+          inspectedFiles: widget.inspectedFiles,
+          onActionTriggered: widget.onActionTriggered,
+          onBrowseFiles: widget.onBrowseFiles,
+          onRemoveFile: widget.onRemoveFile,
+        );
+      case StudioDestination.archive:
+        return ArchiveStudioView(
+          inspectedFiles: widget.inspectedFiles,
+          onActionTriggered: widget.onActionTriggered,
+          onBrowseFiles: widget.onBrowseFiles,
+        );
+      case StudioDestination.ocr:
+        return OcrStudioView(
+          inspectedFiles: widget.inspectedFiles,
+          onActionTriggered: widget.onActionTriggered,
+          onBrowseFiles: widget.onBrowseFiles,
+        );
+      case StudioDestination.intelligence:
+        return IntelligenceStudioView(
+          inspectedFiles: widget.inspectedFiles,
+          onActionTriggered: widget.onActionTriggered,
+          onBrowseFiles: widget.onBrowseFiles,
+        );
+      case StudioDestination.repair:
+        return RepairStudioView(
+          inspectedFiles: widget.inspectedFiles,
+          onActionTriggered: widget.onActionTriggered,
+          onBrowseFiles: widget.onBrowseFiles,
+        );
+      case StudioDestination.workflows:
+        return WorkflowsStudioView(
+          onRunWorkflow: (pipeline) {
+            widget.onActionTriggered?.call('run_workflow_${pipeline.nodes.length}_steps');
+          },
+        );
+      case StudioDestination.history:
+        return HistoryStudioView(
+          onClearHistory: () {
+            widget.onActionTriggered?.call('clear_history');
+          },
+        );
+      case StudioDestination.settings:
+        return SettingsStudioView(
+          onRunDoctor: () {
+            widget.onActionTriggered?.call('run_doctor');
+          },
+          onToggleTheme: widget.onToggleTheme,
+        );
+    }
   }
 
   Widget _buildDefaultStudioBody(BuildContext context, bool isDark) {

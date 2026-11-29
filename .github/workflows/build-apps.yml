@@ -335,6 +335,13 @@ jobs:
           cache: true
           cache-key: "flutter-:os:-stable-3.38.4-v1"
 
+      - name: Install Linux desktop build dependencies
+        if: matrix.target == 'linux'
+        shell: bash
+        run: |
+          sudo apt-get update -y
+          sudo apt-get install -y clang cmake ninja-build pkg-config libgtk-3-dev liblzma-dev
+
       - name: Build & stage Flutter target or Rust FFI foundation
         shell: bash
         run: |

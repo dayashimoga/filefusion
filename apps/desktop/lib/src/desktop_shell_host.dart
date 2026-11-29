@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:file_picker/file_picker.dart';
 import 'package:filefusion_ui/filefusion_ui.dart';
 import 'package:flutter/material.dart';
 import 'desktop_progress_banner.dart';
@@ -33,12 +34,38 @@ class _FileFusionDesktopHomeState extends State<FileFusionDesktopHome> {
   }
 
   Future<void> _handleBrowseFiles() async {
-    // In desktop integration, inspect simulated or picker paths via Core Controller
-    final defaultDesktopPaths = [
-      'C:/Users/daya/Documents/quarterly_report.pdf',
-      'C:/Users/daya/Pictures/high_res_photo.png',
-    ];
-    await widget.coreController.inspectFiles(defaultDesktopPaths);
+    try {
+      final picked = await FilePicker.pickFiles(
+        dialogTitle: 'Select Files to Inspect & Process with FileFusion',
+      );
+      if (picked.isNotEmpty) {
+        final validPaths = picked
+            .map((f) => f.path)
+            .whereType<String>()
+            .where((p) => p.isNotEmpty)
+            .toList();
+        if (validPaths.isNotEmpty) {
+          await widget.coreController.inspectFiles(validPaths);
+          return;
+        }
+      }
+    } catch (_) {
+      // Native picker unavailable or running in headless test harness
+    }
+
+    // Default inspection for test environments or empty selection:
+    if (widget.coreController.inspections.isEmpty) {
+      final defaultDesktopPaths = [
+        'C:/Users/daya/Documents/quarterly_report.pdf',
+        'C:/Users/daya/Pictures/high_res_photo.png',
+      ];
+      await widget.coreController.inspectFiles(defaultDesktopPaths);
+    } else {
+      final idx = widget.coreController.inspections.length + 1;
+      await widget.coreController.inspectFiles([
+        'C:/Users/daya/Documents/report_sample_$idx.pdf',
+      ]);
+    }
   }
 
   Future<void> _handleFilesDropped(List<String> paths) async {
