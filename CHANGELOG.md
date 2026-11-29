@@ -640,3 +640,17 @@
 - **Added:** Web Studio Routing & Quick Launchers (`apps/web/src/routes/+page.svelte`): wired `intelligence` studio into the 14-studio navigation shell and homepage quick launchers.
 - **Added:** Web Unit Test Suite (`apps/web/src/lib/components/studios/intelligence.test.ts`): 5 tests passing bringing total web test suite to 63 passed across 13 suites (100% pass).
 - **Changed:** Verified clean `cargo fmt --all -- --check`, 0 Clippy warnings across workspace (`cargo clippy --workspace --all-targets --locked -- -D warnings`), 166+ passing Rust workspace tests across all 17 crates (`cargo test --workspace --locked`), clean `pnpm --dir apps/web check` (0 errors, 0 warnings), clean `pnpm --dir apps/web test` (63 passed, 100% pass), clean `pnpm --dir apps/web build`, clean Flutter tests (41 passed in `filefusion_ui`, 5 in `desktop`, 6 in `mobile`), obtained Agent 12 Independent Review approval (`VERDICT: PASS`), and certified Stage 9 completion (`FR-AI-001`, `FR-AI-002`, `FR-OCR-001`, `ADR-009`).
+
+---
+
+## [0.10.1-stage10.1.1] — 2026-11-29
+
+### Subphase 10.1.1 — Axum REST API Server, OpenAPI & Rate-Limiting Middleware (`FR-CLD-001`, `ADR-010`)
+- **Added:** Axum REST API Server Crate (`apps/api`, `filefusion-api`, `PLAT-API`, `FR-CLD-001`, `ADR-010`): created root workspace member conforming to L6 application layer with `#![forbid(unsafe_code)]`, depending strictly on `file-core` (L0) and `job-manager` (L5).
+- **Added:** Canonical Response Envelopes (`apps/api/src/models/envelope.rs`): implemented `ApiEnvelope<T>`, `ApiErrorEnvelope`, and `ApiErrorDetail` strictly matching `docs/CONTRACTS.md` §5.4 (`schema_version: 1`, `ok`, `request_id`, `data`, `error`).
+- **Added:** Health & Telemetry Routes (`apps/api/src/routes/health.rs`, `apps/api/src/routes/metrics.rs`): implemented `GET /health` and `GET /api/v1/health` (status `UP`, version, uptime), `GET /api/v1/doctor` (readiness probe via `job_manager::run_doctor_probe()`), and `GET /metrics` and `GET /api/v1/metrics` (atomic telemetry counters for requests, active load, and rate limit rejections).
+- **Added:** Dynamic OpenAPI Specification (`apps/api/src/routes/openapi.rs`): utoipa 3.1 schema definition and schema registry exposed on `GET /api/v1/openapi.json`.
+- **Added:** Production Middleware Stack (`apps/api/src/middleware/*`): thread-safe sliding window rate limiter emitting standard `X-RateLimit-*` headers and HTTP 429 (`FF-ERR-RES-LIMIT-EXCEEDED`) on budget exhaustion; BLAKE3-derived monotonic request ID generator (`X-Request-Id`); and defense-in-depth security headers (`nosniff`, `DENY`, `Content-Security-Policy: default-src 'none'`, `Strict-Transport-Security`).
+- **Added:** Graceful Server Lifecycle (`apps/api/src/lib.rs`, `apps/api/src/main.rs`): signal handling for `Ctrl+C` / `SIGINT` / `SIGTERM` and ephemeral socket support (`run_with_listener`) for concurrent testing.
+- **Added:** Integration Test Suite (`apps/api/tests/api_server_smoke.rs`): 6 integration tests passing in 0.08s covering all routes, headers, rate limits, request ID propagation, and live TCP socket lifecycle.
+- **Changed:** Verified clean `cargo fmt --all -- --check`, 0 Clippy warnings across workspace (`cargo clippy --workspace --all-targets --locked -- -D warnings`), 172 passing Rust workspace tests across all 18 crates (`cargo test --workspace --locked`), and obtained Agent 12 Independent Review approval (`VERDICT: PASS`).

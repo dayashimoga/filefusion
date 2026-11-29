@@ -694,3 +694,21 @@
 - [x] `[9.2.1]` Wire `intelligence` studio into `apps/web/src/routes/+page.svelte` dynamic studio routing and quick launcher grid.
 - [x] `[9.2.1]` Add Web unit test suite in `apps/web/src/lib/components/studios/intelligence.test.ts` (5 tests passing).
 - [x] `[9.2.1]` Verify clean `cargo fmt --all -- --check`, 0 Clippy warnings across workspace (`cargo clippy --workspace --all-targets --locked -- -D warnings`), 166+ passing Rust workspace tests across all 17 crates (`cargo test --workspace --locked`), clean `pnpm --dir apps/web check` (0 errors, 0 warnings), clean `pnpm --dir apps/web test` (63 passed across 13 suites, 100% pass), clean `pnpm --dir apps/web build`, clean Flutter tests (41 passed in `filefusion_ui`, 5 in `desktop`, 6 in `mobile`), obtain Agent 12 Independent Review approval (`VERDICT: PASS`), and certify Stage 9 completion.
+
+---
+
+## [2026-11-29] Entry 067 — Stage 10 Subphase 10.1.1 Axum REST API Server, OpenAPI & Rate-Limiting Middleware (PLAT-API, FR-CLD-001, ADR-010)
+
+### Completed in Subphase 10.1.1
+- [x] `[10.1.1]` Initialize `apps/api` (`filefusion-api`) in root workspace `Cargo.toml` with strict `#![forbid(unsafe_code)]` and MSRV `1.85`.
+- [x] `[10.1.1]` Adhere strictly to L6 architecture boundaries (`FF-MOD-001`): `apps/api` depends strictly on `file-core` (L0) and `job-manager` (L5), respecting `MOD-RULE-01` and `MOD-RULE-03`.
+- [x] `[10.1.1]` Implement canonical JSON response envelopes conforming strictly to `docs/CONTRACTS.md` §5.4: `ApiEnvelope<T>`, `ApiErrorEnvelope`, and `ApiErrorDetail` with `schema_version: 1`, `ok`, `request_id`, `data`, and `error`.
+- [x] `[10.1.1]` Implement core health, doctor, and observability routes (`apps/api/src/routes/health.rs`, `apps/api/src/routes/metrics.rs`): `GET /health` and `GET /api/v1/health` (service status `UP`, uptime, version), `GET /api/v1/doctor` (engine readiness via `job_manager::run_doctor_probe()`), and `GET /metrics` and `GET /api/v1/metrics` (atomic telemetry counters for total, active, and rate-limited requests).
+- [x] `[10.1.1]` Generate dynamic OpenAPI 3.1 specification via `utoipa` schema registry and expose endpoint on `GET /api/v1/openapi.json` (`apps/api/src/routes/openapi.rs`).
+- [x] `[10.1.1]` Implement security and resilience middleware:
+  - Sliding window rate limiter (`apps/api/src/middleware/rate_limit.rs`) emitting RFC headers (`X-RateLimit-Limit`, `X-RateLimit-Remaining`, `X-RateLimit-Reset`) and returning HTTP 429 (`FF-ERR-RES-LIMIT-EXCEEDED`) on budget exhaustion.
+  - Monotonic and BLAKE3-hashed request ID generator (`apps/api/src/middleware/request_id.rs`) injecting `X-Request-Id` into request extensions and reflecting in response headers.
+  - Defense-in-depth security headers (`apps/api/src/middleware/security_headers.rs`): `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Content-Security-Policy: default-src 'none'; frame-ancestors 'none'`, `X-XSS-Protection: 1; mode=block`, and `Strict-Transport-Security`.
+- [x] `[10.1.1]` Implement graceful server shutdown on OS termination signals (`Ctrl+C` / `SIGINT` / `SIGTERM`) and support running with ephemeral listener (`run_with_listener`) for zero-port-conflict integration testing.
+- [x] `[10.1.1]` Author comprehensive integration test suite (`apps/api/tests/api_server_smoke.rs`) covering all 6 test cases: `health_and_doctor_endpoints_return_standard_envelope`, `metrics_endpoint_tracks_telemetry_counters`, `openapi_specification_generates_valid_schema`, `rate_limiting_middleware_rejects_exceeded_budget_with_429`, `request_id_header_is_propagated_and_reflected`, and `live_tcp_listener_ephemeral_socket_end_to_end` (100% pass in 0.08s).
+- [x] `[10.1.1]` Verify clean `cargo fmt --all -- --check`, 0 Clippy warnings across workspace (`cargo clippy --workspace --all-targets --locked -- -D warnings`), 172 passing Rust workspace tests across all 18 crates (`cargo test --workspace --locked`), and obtain Agent 12 Independent Review approval (`VERDICT: PASS`).

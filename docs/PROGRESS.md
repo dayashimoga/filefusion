@@ -7,14 +7,31 @@
 
 ## Current Active Subphase
 
-- **Stage:** Stage 9 — AI Intelligence (`crates/ai-engine` for `FR-AI-001..002`)
-- **Phase:** Phase 9.2 — Document Intelligence Pipeline & UI Integration
-- **Subphase:** `9.2.1` — Document intelligence pipeline (smart table extraction, summarization, OCR text enhancement, and prompt-to-workflow generation) with CLI & UI integration (`FR-AI-001`, `FR-AI-002`, `FR-OCR-001`)
-- **Status:** `COMPLETE` (Stage 9 Certified: `FR-AI-001`, `FR-AI-002`, `FR-OCR-001`, `ADR-009`)
+- **Stage:** Stage 10 — REST API & Cloud Server (`apps/api` for `PLAT-API`, `FR-CLD-001`, `ADR-010`)
+- **Phase:** Phase 10.1 — Axum HTTP Server, OpenAPI & Job Streaming
+- **Subphase:** `10.1.1` — Axum REST API server crate (`apps/api` for `PLAT-API`), OpenAPI spec generator, health/metrics endpoints, and rate-limiting middleware (`FR-CLD-001`, `ADR-010`)
+- **Status:** `COMPLETE`
 
 ---
 
 ## Subphase Execution Log
+
+### Subphase 10.1.1 — Axum REST API server crate (`apps/api` for `PLAT-API`), OpenAPI spec generator, health/metrics endpoints, and rate-limiting middleware (`FR-CLD-001`, `ADR-010`)
+
+| **Field** | **Detail** |
+| :--- | :--- |
+| **Stage** | Stage 10 — REST API & Cloud Server (`apps/api` for `PLAT-API`, `FR-CLD-001`, `ADR-010`) |
+| **Phase** | Phase 10.1 — Axum HTTP Server, OpenAPI & Job Streaming |
+| **Subphase** | `10.1.1` — Axum REST API server crate (`apps/api` for `PLAT-API`), OpenAPI spec generator, health/metrics endpoints, and rate-limiting middleware (`FR-CLD-001`, `ADR-010`) |
+| **Status** | `COMPLETE` |
+| **Assigned Agents** | Agent 2 (Rust Core Engineer), Agent 9 (Security Engineer), Agent 10 (DevOps Engineer), Agent 12 (Independent Reviewer) |
+| **Planned Maximum Duration** | 4 hours |
+| **Actual Duration** | ~35 minutes |
+| **Acceptance Criteria** | 1. Initialize `apps/api` (`filefusion-api`) in root workspace `Cargo.toml` with strict `#![forbid(unsafe_code)]` and MSRV `1.85`.<br>2. Adhere strictly to L6 architecture boundaries (`FF-MOD-001`): `apps/api` depends strictly on `file-core` and `job-manager`.<br>3. Implement canonical JSON response envelopes (`ApiEnvelope<T>`, `ApiErrorEnvelope`, `ApiErrorDetail`) conforming strictly to `docs/CONTRACTS.md` §5.4 (`schema_version: 1`, `ok`, `request_id`, `data`, `error`).<br>4. Implement core health and observability routes: `GET /health` and `GET /api/v1/health` (service status `UP`, uptime, version), `GET /api/v1/doctor` (engine readiness via `job_manager::run_doctor_probe()`), and `GET /metrics` and `GET /api/v1/metrics` (atomic telemetry counters).<br>5. Generate dynamic OpenAPI 3.1 specification via `utoipa` with schema registry exposed on `GET /api/v1/openapi.json`.<br>6. Implement security and resilience middleware: thread-safe sliding window rate limiter emitting standard `X-RateLimit-*` headers and HTTP 429 (`FF-ERR-RES-LIMIT-EXCEEDED`) on budget exhaustion; `X-Request-Id` generation, propagation, and reflection; and static security headers (`X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `CSP`, `Strict-Transport-Security`).<br>7. Implement graceful server shutdown on OS termination signals (`Ctrl+C` / `SIGINT` / `SIGTERM`) and support running with ephemeral listener for integration testing.<br>8. Author comprehensive integration test suite (`apps/api/tests/api_server_smoke.rs`) covering all endpoints, headers, rate limiting, request ID propagation, and live TCP socket communication; verify `cargo fmt`, 0 Clippy warnings, all 172 workspace tests pass, and obtain Agent 12 Independent Review (`VERDICT: PASS`). |
+| **Test Results** | `cargo test -p filefusion-api`: PASS (6 passed, 0 failed); `cargo fmt --all -- --check`: PASS (0 differences); `cargo clippy --workspace --all-targets --locked -- -D warnings`: PASS (0 warnings across workspace); `cargo test --workspace --locked`: PASS (172 passed across all 18 workspace crates); Agent 12 Independent Review: **PASS** (100% compliant, 0 blocking defects, 0 fake functionality, contract verified). |
+| **Files Changed** | `Cargo.toml`, `Cargo.lock`, `apps/api/Cargo.toml`, `apps/api/src/lib.rs`, `apps/api/src/main.rs`, `apps/api/src/config.rs`, `apps/api/src/state.rs`, `apps/api/src/models/*`, `apps/api/src/middleware/*`, `apps/api/src/routes/*`, `apps/api/tests/api_server_smoke.rs`, `docs/PROGRESS.md`, `TODO.md`, `CHANGELOG.md` |
+| **Commit Reference** | Pending commit (`stage-10.1.1`) |
+| **Outstanding Issues** | None |
 
 ### Subphase 9.2.1 — Document intelligence pipeline (smart table extraction, summarization, OCR text enhancement, and prompt-to-workflow generation) with CLI & UI integration (`FR-AI-001`, `FR-AI-002`, `FR-OCR-001`)
 
@@ -1280,7 +1297,7 @@
 
 | Subphase | Title | Status | Assigned Agent(s) | Planned Max Budget |
 | :--- | :--- | :--- | :--- | :--- |
-| `10.1.1` | Axum REST API server crate (`apps/api` for `PLAT-API`), OpenAPI spec generator, health/metrics endpoints, and rate-limiting middleware (`FR-CLD-001`, `ADR-010`) | `UPCOMING` | Agent 2, Agent 9, Agent 10, Agent 12 | 4 hours |
+| `10.1.1` | Axum REST API server crate (`apps/api` for `PLAT-API`), OpenAPI spec generator, health/metrics endpoints, and rate-limiting middleware (`FR-CLD-001`, `ADR-010`) | `COMPLETE` | Agent 2, Agent 9, Agent 10, Agent 12 | 4 hours |
 | `10.1.2` | Async job submission, status polling, and chunked multipart streaming transfer with token-bucket rate limiting (`FR-CLD-001`, `ADR-010`) | `UPCOMING` | Agent 2, Agent 9, Agent 8, Agent 12 | 4 hours |
 | `10.2.1` | Multi-tenant auth, API key lifecycle management, and resource quotas (`FR-CLD-001`, `ADR-010`) | `UPCOMING` | Agent 9, Agent 2, Agent 8, Agent 12 | 4 hours |
 | `10.2.2` | Stage 10 CLI client, API integration test corpus, and container packaging (`Podman` / `Dockerfile`) | `UPCOMING` | Agent 10, Agent 8, Agent 2, Agent 12 | 4 hours |

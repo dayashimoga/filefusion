@@ -19,6 +19,7 @@ members = [
     "crates/job-manager",
     "crates/flutter-bridge",
     "apps/cli",
+    "apps/api",
     "packages/filefusion_wasm",
 ]
 
