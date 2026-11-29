@@ -763,3 +763,23 @@
   - `tests/security/license_and_sbom_tests.rs`: 7 tests covering workspace license compliance, CycloneDX/SPDX schema conformance, copyleft rejection, allowlist coverage, `sevenz-rust` containment isolation, and `zip` upgrade verification (100% pass).
   - `apps/cli/tests/sbom_smoke.rs`: 2 tests covering CLI audit and generate behaviors in text, JSON, and file output modes (100% pass).
 - **Changed:** Verified clean `cargo fmt --all -- --check`, 0 Clippy warnings across workspace (`cargo clippy --workspace --all-targets --locked -- -D warnings`), 228 passing Rust workspace tests across all 20 crates (`cargo test --workspace --locked`), clean `pnpm --dir apps/web check` (0 errors, 0 warnings), clean `pnpm --dir apps/web test` (63 passed across 13 suites, 100% pass), and obtained Agent 12 Independent Review approval (`VERDICT: PASS`).
+
+
+---
+
+## [0.11.2-stage11.2.1] — 2026-11-29
+
+### Subphase 11.2.1 — End-to-End Regression & Fidelity Verification Across Rust, Flutter, Web, CLI, and API Targets (`NFR-QA-001`, `FR-FID-001`, `FR-FID-002`)
+- **Added:** Cross-Platform Fidelity Integration Suite (`tests/fidelity/conversion_fidelity_tests.rs`): 6 comprehensive integration tests verifying structural fidelity preservation (headings, tables, links, images), exhaustive pre-flight unsupported feature warnings matrix (`FID-XLSX-FORMULAS`, `FID-PPTX-ANIMATIONS`, `FID-MARKUP-PLAINTEXT`, `FID-CSV-FLATTEN`, `FID-DRM-ENCRYPTED`, `FID-ALPHA-DROP`, `FID-ANIM-FLATTEN`), breaking-loss preflight gate enforcement (`fail_on_breaking_loss`), RFC 4180 CSV $\leftrightarrow$ JSON $\leftrightarrow$ YAML tabular roundtrip, perceptual metrics (SSIM, PSNR, `diff_pixel_buffers`, bit-exact), and cross-platform schema stability matching `docs/CONTRACTS.md §3.2`.
+- **Added:** CLI & API Regression Smoke Test Suite (`apps/cli/tests/fidelity_regression_smoke.rs`): 4 integration tests executing compiled CLI binary and in-process Axum API server: `--preflight-only` route evaluation without disk side-effects, structural preservation HTML telemetry, `doctor` and `inspect` regression probes, and end-to-end HTTP API job submission, polling, and artifact retrieval.
+- **Added:** Integration Test Target Configuration: wired `[[test]] name = "fidelity"` into `crates/job-manager/Cargo.toml`.
+- **Changed:** Cross-Platform Verification Certified:
+  - Rust workspace: 238 passed across all 20 crates (`cargo test --workspace --locked`).
+  - Web: 63 passed across 13 suites (`pnpm --dir apps/web test`, `svelte-check` 0 errors, 0 warnings).
+  - WASM: 16 passed across 2 suites (`pnpm --dir packages/filefusion_wasm test`).
+  - Flutter UI Kit: 41 passed (`flutter test` in `packages/filefusion_ui`).
+  - Flutter Desktop: 5 passed (`flutter test` in `apps/desktop`).
+  - Flutter Mobile: 6 passed (`flutter test` in `apps/mobile`).
+  - Security audit: `cargo audit --ignore RUSTSEC-2026-0245` (0 vulnerabilities found).
+  - Formatting & lints: `cargo fmt --all -- --check` clean, 0 Clippy warnings across workspace (`cargo clippy --workspace --all-targets --locked -- -D warnings`).
+- **Changed:** Obtained Agent 12 Independent Review approval (`VERDICT: PASS`), certifying Stage 11 completion.

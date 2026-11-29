@@ -848,3 +848,33 @@
   - `tests/security/license_and_sbom_tests.rs`: 7 tests covering workspace license compliance, CycloneDX/SPDX schema conformance, copyleft rejection, allowlist coverage, `sevenz-rust` containment isolation, and `zip` upgrade verification (100% pass).
   - `apps/cli/tests/sbom_smoke.rs`: 2 tests covering CLI audit and generate behaviors in text, JSON, and file output modes (100% pass).
 - [x] `[11.1.2]` Verify clean `cargo fmt --all -- --check`, 0 Clippy warnings across workspace (`cargo clippy --workspace --all-targets --locked -- -D warnings`), 228 passing Rust workspace tests across all 20 crates (`cargo test --workspace --locked`), clean `pnpm --dir apps/web check` (0 errors, 0 warnings), clean `pnpm --dir apps/web test` (63 passed across 13 suites, 100% pass), and obtain Agent 12 Independent Review approval (`VERDICT: PASS`).
+
+
+---
+
+## [2026-11-29] Entry 073 — Stage 11 Subphase 11.2.1 End-to-End Regression & Fidelity Verification Across Rust, Flutter, Web, CLI, and API Targets (`NFR-QA-001`, `FR-FID-001`, `FR-FID-002`)
+
+### Completed in Subphase 11.2.1
+- [x] `[11.2.1]` Author comprehensive end-to-end Rust fidelity integration test suite in `tests/fidelity/conversion_fidelity_tests.rs` (6 tests):
+  - `test_fidelity_markup_hierarchy_and_element_preservation`: validates end-to-end structural fidelity preservation (headings, tables, links, embedded images) converting Markdown -> HTML -> Markdown with `ConversionFidelityReport` quantitative parity (`FR-FID-001`).
+  - `test_fidelity_preflight_warnings_exhaustive_matrix`: verifies full unsupported feature pre-flight warning taxonomy across spreadsheet loss (`FID-XLSX-FORMULAS`, `BreakingLoss`), presentation slide transitions/animations (`FID-PPTX-ANIMATIONS`, `BreakingLoss`), markup styling stripping (`FID-MARKUP-PLAINTEXT`, `Warning`), structured data flattening (`FID-CSV-FLATTEN`, `Warning`), DRM/encrypted container rejection (`FID-DRM-ENCRYPTED`, `BreakingLoss`), alpha channel dropping (`FID-ALPHA-DROP`, `Warning`), and animated GIF flattening (`FID-ANIM-FLATTEN`, `Warning`) (`FR-FID-002`).
+  - `test_fidelity_breaking_loss_gate_enforcement`: verifies `fail_on_breaking_loss = true` strictly rejects breaking conversions with `IntInvariant` and zero output file creation, while `fail_on_breaking_loss = false` succeeds and preserves pre-flight warnings in report.
+  - `test_fidelity_tabular_rfc4180_and_json_yaml_roundtrip`: verifies lossless tabular data roundtripping across RFC 4180 CSV with quotes/commas, JSON array-of-objects, and indented YAML.
+  - `test_fidelity_perceptual_quality_metrics_and_noop_guard`: verifies SSIM windowed calculation, PSNR (dB) metrics, bit-exact comparisons, and No-Op Guard integrity (`FR-OPT-001`, `FR-VAL-001`).
+  - `test_cross_platform_fidelity_and_preflight_schema_stability`: verifies wire JSON schema compatibility across Rust core, Flutter FFI bridge, and WebAssembly worker types matching `docs/CONTRACTS.md` §3.2.
+- [x] `[11.2.1]` Author end-to-end CLI & API regression smoke test suite in `apps/cli/tests/fidelity_regression_smoke.rs` (4 tests):
+  - `cli_fidelity_preflight_only_evaluates_routes_without_side_effects`: validates CLI `convert --preflight-only --json` evaluates conversion feasibility and outputs warnings without writing disk files or mutating inputs.
+  - `cli_fidelity_structural_preservation_json_telemetry`: validates CLI `convert` emits quantitative fidelity metrics (`headings_preserved`, `tables_preserved`, `links_preserved`, `images_preserved`) with verified HTML output tags.
+  - `cli_fidelity_inspect_and_doctor_regression`: validates CLI `doctor` probe returns valid capabilities, platform info, and tool availability, and CLI `inspect` outputs canonical format detection, MIME types, and entropy.
+  - `cli_fidelity_api_server_e2e_conversion_job`: validates in-process Axum API server job lifecycle with asynchronous base64 submission, job status polling, and chunked result artifact download.
+- [x] `[11.2.1]` Wire `tests/fidelity/conversion_fidelity_tests.rs` into `crates/job-manager/Cargo.toml` as `[[test]] name = "fidelity"`.
+- [x] `[11.2.1]` Execute full cross-platform test suites:
+  - Rust workspace: 238 passed across all 20 crates (`cargo test --workspace --locked`, 0 failed).
+  - Web: 63 passed across 13 suites (`pnpm --dir apps/web test`, 100% pass, `svelte-check` 0 errors, 0 warnings).
+  - WASM: 16 passed across 2 suites (`pnpm --dir packages/filefusion_wasm test`, 100% pass).
+  - Flutter UI Kit (`packages/filefusion_ui`): 41 passed (`flutter test`, 0 failed).
+  - Flutter Desktop (`apps/desktop`): 5 passed (`flutter test`, 0 failed).
+  - Flutter Mobile (`apps/mobile`): 6 passed (`flutter test`, 0 failed).
+  - Security audit: `cargo audit --ignore RUSTSEC-2026-0245` (0 vulnerabilities found).
+  - Formatting & lints: `cargo fmt --all -- --check` (0 differences), `cargo clippy --workspace --all-targets --locked -- -D warnings` (0 warnings).
+- [x] `[11.2.1]` Obtain Agent 12 Independent Review approval (`VERDICT: PASS`), certifying Stage 11 completion.

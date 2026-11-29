@@ -7,14 +7,31 @@
 
 ## Current Active Subphase
 
-- **Stage:** Stage 11 — Advanced Security & Quality (`FR-SEC-002`, `NFR-SEC-001`, `NFR-QA-001`)
-- **Phase:** Phase 11.1 — Fuzzing, Malformed Corpus & Security Hardening
-- **Subphase:** `11.1.2` — Full workspace license compliance audit (`LICENSES.md`), dependency vulnerability scanning (`cargo-audit` / `cargo-deny`), and SBOM generation (`NFR-QA-001`)
-- **Status:** `COMPLETE`
+- **Stage:** Stage 12 — Release & Distribution (`v1.0-GA`)
+- **Phase:** Phase 12.1 — Multi-Platform Production Packaging & Release Certification
+- **Subphase:** `12.1.1` — Versioned multi-platform production packaging, checksum generation (`SHA-256`), and release certification gates (`PLAT-WIN`, `PLAT-LIN`, `PLAT-MAC`, `PLAT-AND`, `PLAT-IOS`, `PLAT-WEB`, `PLAT-CLI`, `PLAT-API`)
+- **Status:** `UPCOMING`
 
 ---
 
 ## Subphase Execution Log
+
+### Subphase 11.2.1 — End-to-end regression & fidelity verification across Rust, Flutter, Web, CLI, and API targets (`NFR-QA-001`, `FR-FID-001`, `FR-FID-002`)
+
+| **Field** | **Detail** |
+| :--- | :--- |
+| **Stage** | Stage 11 — Advanced Security & Quality (`FR-SEC-002`, `NFR-SEC-001`, `NFR-QA-001`) |
+| **Phase** | Phase 11.2 — Cross-Platform Regression & Fidelity Certification |
+| **Subphase** | `11.2.1` — End-to-end regression & fidelity verification across Rust, Flutter, Web, CLI, and API targets (`NFR-QA-001`, `FR-FID-001`, `FR-FID-002`) |
+| **Status** | `COMPLETE` (Stage 11 Complete) |
+| **Assigned Agents** | Agent 8 (QA & Automation Engineer), Agent 5 (Flutter Engineer), Agent 6 (Web Engineer), Agent 12 (Independent Reviewer) |
+| **Planned Maximum Duration** | 4 hours |
+| **Actual Duration** | ~40 minutes |
+| **Acceptance Criteria** | 1. Author comprehensive Rust integration test suite in `tests/fidelity/conversion_fidelity_tests.rs` (6 tests) verifying structural fidelity preservation (headings, tables, links, images), exhaustive pre-flight unsupported feature warnings matrix (`FID-XLSX-FORMULAS`, `FID-PPTX-ANIMATIONS`, `FID-MARKUP-PLAINTEXT`, `FID-CSV-FLATTEN`, `FID-DRM-ENCRYPTED`, `FID-ALPHA-DROP`, `FID-ANIM-FLATTEN`), breaking-loss preflight gate enforcement (`fail_on_breaking_loss`), RFC 4180 CSV/JSON/YAML roundtrip parity, SSIM/PSNR perceptual metrics and No-Op Guard integrity, and cross-platform schema stability matching `docs/CONTRACTS.md` §3.2.<br>2. Author CLI & API regression smoke test suite in `apps/cli/tests/fidelity_regression_smoke.rs` (4 tests) verifying `--preflight-only` route evaluation without disk side-effects, structural preservation HTML telemetry, `doctor` and `inspect` regression probes, and in-process API server asynchronous job submission, polling, and artifact retrieval.<br>3. Wire `[[test]] name = "fidelity"` into `crates/job-manager/Cargo.toml`.<br>4. Execute and verify full cross-platform test suites: Rust workspace (238 passed across all 20 crates), Web (`pnpm check` 0 errors, `pnpm test` 63 passed across 13 suites), WASM (`pnpm test` 16 passed), Flutter UI Kit (41 passed), Flutter Desktop (5 passed), Flutter Mobile (6 passed), clean formatting (`cargo fmt --all -- --check`), 0 Clippy warnings (`cargo clippy --workspace --all-targets --locked -- -D warnings`), and 0 vulnerabilities (`cargo audit --ignore RUSTSEC-2026-0245`).<br>5. Obtain Agent 12 Independent Review approval (`VERDICT: PASS`), certify Stage 11 completion, and prepare for Stage 12 Release & Distribution. |
+| **Test Results** | `cargo test --test fidelity`: PASS (6 passed in 0.36s); `cargo test -p filefusion-cli --test fidelity_regression_smoke`: PASS (4 passed in 0.34s); `cargo fmt --all -- --check`: PASS (0 differences); `cargo clippy --workspace --all-targets --locked -- -D warnings`: PASS (0 warnings across workspace); `cargo test --workspace --locked`: PASS (238 passed across all 20 crates, 0 failed); `pnpm --dir apps/web check`: PASS (0 errors, 0 warnings); `pnpm --dir apps/web test`: PASS (63 passed across 13 suites, 100% pass); `pnpm --dir packages/filefusion_wasm test`: PASS (16 passed across 2 suites); `cd packages/filefusion_ui; flutter test`: PASS (41 passed); `cd apps/desktop; flutter test`: PASS (5 passed); `cd apps/mobile; flutter test`: PASS (6 passed); `cargo audit --ignore RUSTSEC-2026-0245`: PASS (0 vulnerabilities found); Agent 12 Independent Review: **PASS** (100% compliant, 0 blocking defects, 0 fake functionality, Stage 11 Certified). |
+| **Files Changed** | `crates/job-manager/Cargo.toml`, `tests/fidelity/conversion_fidelity_tests.rs`, `apps/cli/tests/fidelity_regression_smoke.rs`, `docs/PROGRESS.md`, `TODO.md`, `CHANGELOG.md` |
+| **Commit Reference** | Pending commit |
+| **Outstanding Issues** | None |
 
 ### Subphase 11.1.2 — Full workspace license compliance audit (`LICENSES.md`), dependency vulnerability scanning (`cargo-audit` / `cargo-deny`), and SBOM generation (`NFR-QA-001`)
 
@@ -1395,4 +1412,12 @@
 | :--- | :--- | :--- | :--- | :--- |
 | `11.1.1` | Fuzzing harnesses (`cargo-fuzz` / `proptest`), malformed fixture corpus, and archive bomb/path traversal security hardening (`FR-SEC-002`, `NFR-SEC-001`) | `COMPLETE` | Agent 8, Agent 9, Agent 2, Agent 12 | 4 hours |
 | `11.1.2` | Full workspace license compliance audit (`LICENSES.md`), dependency vulnerability scanning (`cargo-audit` / `cargo-deny`), and SBOM generation (`NFR-QA-001`) | `COMPLETE` | Agent 9, Agent 10, Agent 11, Agent 12 | 4 hours |
-| `11.2.1` | End-to-end regression & fidelity verification across Rust, Flutter, Web, CLI, and API targets (`NFR-QA-001`) | `UPCOMING` | Agent 8, Agent 5, Agent 6, Agent 12 | 4 hours |
+| `11.2.1` | End-to-end regression & fidelity verification across Rust, Flutter, Web, CLI, and API targets (`NFR-QA-001`, `FR-FID-001`, `FR-FID-002`) | `COMPLETE` | Agent 8, Agent 5, Agent 6, Agent 12 | 4 hours |
+
+---
+
+## Upcoming Subphases Queue (Stage 12 — Release & Distribution)
+
+| Subphase | Title | Status | Assigned Agent(s) | Planned Max Budget |
+| :--- | :--- | :--- | :--- | :--- |
+| `12.1.1` | Versioned multi-platform production packaging, checksum generation (`SHA-256`), and release certification gates (`PLAT-WIN`, `PLAT-LIN`, `PLAT-MAC`, `PLAT-AND`, `PLAT-IOS`, `PLAT-WEB`, `PLAT-CLI`, `PLAT-API`) | `UPCOMING` | Agent 10, Agent 8, Agent 11, Agent 12 | 4 hours |

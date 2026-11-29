@@ -50,5 +50,9 @@ tokio = { workspace = true, optional = true }
 tracing.workspace = true
 validation-engine.workspace = true
 
+[[test]]
+name = "fidelity"
+path = "../../tests/fidelity/conversion_fidelity_tests.rs"
+
 [lints]
 workspace = true
