@@ -8,6 +8,8 @@
   import CompressStudio from '$lib/components/studios/CompressStudio.svelte';
   import ConvertStudio from '$lib/components/studios/ConvertStudio.svelte';
   import PdfStudio from '$lib/components/studios/PdfStudio.svelte';
+  import WorkflowsStudio from '$lib/components/studios/WorkflowsStudio.svelte';
+  import SettingsStudio from '$lib/components/studios/SettingsStudio.svelte';
   import StudioIcon from '$lib/components/icons/StudioIcon.svelte';
   import UiIcon from '$lib/components/icons/UiIcon.svelte';
 
@@ -221,6 +223,16 @@
       </div>
 
       <PdfStudio />
+    </div>
+  {:else if navigation.activeStudioId === 'workflows'}
+    <!-- Dedicated Visual Workflow Canvas Studio View -->
+    <div class="studio-workspace-view">
+      <WorkflowsStudio />
+    </div>
+  {:else if navigation.activeStudioId === 'settings'}
+    <!-- Dedicated Settings & Storage Studio View -->
+    <div class="studio-workspace-view">
+      <SettingsStudio />
     </div>
   {:else}
     <!-- Other Studio Dedicated View Shell -->
