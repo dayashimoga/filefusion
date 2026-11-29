@@ -1,5 +1,6 @@
 //! REST API route registration and dispatch (`PLAT-API`, `FR-CLD-001`).
 
+pub mod auth;
 pub mod health;
 pub mod jobs;
 pub mod metrics;
@@ -21,6 +22,19 @@ pub fn create_router() -> Router<AppState> {
         .route("/api/v1/doctor", get(health::doctor_handler))
         .route("/api/v1/metrics", get(metrics::metrics_handler))
         .route("/api/v1/openapi.json", get(openapi::openapi_handler))
+        // Multi-tenant auth, API key lifecycle, and resource quotas (FR-CLD-001, ADR-010)
+        .route(
+            "/api/v1/auth/keys",
+            post(auth::create_api_key_handler).get(auth::list_api_keys_handler),
+        )
+        .route(
+            "/api/v1/auth/keys/{id}",
+            get(auth::get_api_key_handler).delete(auth::revoke_api_key_handler),
+        )
+        .route(
+            "/api/v1/auth/tenant/quota",
+            get(auth::get_tenant_quota_handler).put(auth::update_tenant_quota_handler),
+        )
         // Job management, streaming, and chunked transfer endpoints
         .route(
             "/api/v1/jobs",

@@ -6,6 +6,7 @@ use std::time::Instant;
 
 use job_manager::JobManager;
 
+use crate::auth::ApiKeyStore;
 use crate::config::ApiConfig;
 use crate::jobs::JobRegistry;
 use crate::middleware::{RateLimiter, TokenBucketRateLimiter};
@@ -63,6 +64,8 @@ pub struct AppState {
     pub token_bucket: Arc<TokenBucketRateLimiter>,
     /// Thread-safe asynchronous job registry.
     pub job_registry: Arc<JobRegistry>,
+    /// Thread-safe API key and tenant store.
+    pub api_key_store: Arc<ApiKeyStore>,
     /// In-memory telemetry metrics.
     pub metrics: Arc<ServerMetrics>,
     /// Service startup timestamp for uptime calculations.
@@ -80,6 +83,7 @@ impl AppState {
             rate_limiter: Arc::new(RateLimiter::new(rate_limit_rpm)),
             token_bucket: Arc::new(TokenBucketRateLimiter::from_rpm(rate_limit_rpm)),
             job_registry: Arc::new(JobRegistry::new(staging_dir)),
+            api_key_store: Arc::new(ApiKeyStore::new()),
             metrics: Arc::new(ServerMetrics::default()),
             start_time: Instant::now(),
         }

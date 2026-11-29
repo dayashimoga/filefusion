@@ -2,6 +2,7 @@
 
 #![forbid(unsafe_code)]
 
+pub mod auth;
 pub mod config;
 pub mod jobs;
 pub mod middleware;
@@ -18,6 +19,8 @@ use job_manager::JobManager;
 use tower_http::cors::CorsLayer;
 use tower_http::trace::TraceLayer;
 
+pub use auth::{ApiKeyStore, AuthenticatedTenant};
+
 pub use config::ApiConfig;
 pub use jobs::{JobRecord, JobRegistry};
 pub use middleware::{RateLimiter, TokenBucketRateLimiter, TokenBucketVerdict};
@@ -29,9 +32,12 @@ pub use state::AppState;
 pub fn build_app(state: AppState) -> Router {
     let rate_limit_layer =
         axum::middleware::from_fn_with_state(state.clone(), middleware::rate_limit_middleware);
+    let auth_layer =
+        axum::middleware::from_fn_with_state(state.clone(), middleware::auth_middleware);
 
     routes::create_router()
         .with_state(state)
+        .layer(auth_layer)
         .layer(rate_limit_layer)
         .layer(from_fn(middleware::request_id_middleware))
         .layer(from_fn(middleware::security_headers_middleware))

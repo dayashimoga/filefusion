@@ -8,13 +8,30 @@
 ## Current Active Subphase
 
 - **Stage:** Stage 10 — REST API & Cloud Server (`apps/api` for `PLAT-API`, `FR-CLD-001`, `ADR-010`)
-- **Phase:** Phase 10.1 — Axum HTTP Server, OpenAPI & Job Streaming
-- **Subphase:** `10.1.2` — Async job submission, status polling, and chunked multipart streaming transfer with token-bucket rate limiting (`FR-CLD-001`, `ADR-010`)
+- **Phase:** Phase 10.2 — Multi-Tenant Auth, Quotas, CLI & Container Packaging
+- **Subphase:** `10.2.1` — Multi-tenant auth, API key lifecycle management, and resource quotas (`FR-CLD-001`, `ADR-010`)
 - **Status:** `COMPLETE`
 
 ---
 
 ## Subphase Execution Log
+
+### Subphase 10.2.1 — Multi-tenant auth, API key lifecycle management, and resource quotas (`FR-CLD-001`, `ADR-010`)
+
+| **Field** | **Detail** |
+| :--- | :--- |
+| **Stage** | Stage 10 — REST API & Cloud Server (`apps/api` for `PLAT-API`, `FR-CLD-001`, `ADR-010`) |
+| **Phase** | Phase 10.2 — Multi-Tenant Auth, Quotas, CLI & Container Packaging |
+| **Subphase** | `10.2.1` — Multi-tenant auth, API key lifecycle management, and resource quotas (`FR-CLD-001`, `ADR-010`) |
+| **Status** | `COMPLETE` |
+| **Assigned Agents** | Agent 9 (Security Engineer), Agent 2 (Rust Core Engineer), Agent 8 (QA & Automation Engineer), Agent 12 (Independent Reviewer) |
+| **Planned Maximum Duration** | 4 hours |
+| **Actual Duration** | ~35 minutes |
+| **Acceptance Criteria** | 1. Implement API key lifecycle schemas (`ApiKeyScope`, `CreateApiKeyRequest`, `CreateApiKeyResponse`, `ApiKeySummary`, `RevokeApiKeyResponse`, `TenantQuota`, `TenantUsageResponse`, `UpdateTenantQuotaRequest`) strictly conforming to `docs/CONTRACTS.md` and `ADR-010` with `utoipa::ToSchema` OpenAPI integration.<br>2. Implement thread-safe in-memory `ApiKeyStore` managing key generation (`ff_live_<64-hex>` with safe `ff_live_4f8a...` display prefixes), cryptographic token validation via BLAKE3 hashes (`ApiKeyStore::hash_token`), key revocation, and tenant quota tracking.<br>3. Implement multi-tenant authentication middleware (`auth_middleware`) that bypasses public endpoints (`/health`, `/metrics`, `/openapi.json`), enforces 401 `FF-ERR-AUTH-INVALID` on invalid/expired/revoked tokens, enforces 401 `FF-ERR-AUTH-REQUIRED` on `/api/v1/auth/*` or `X-Enforce-Auth`, and provides fallback `default_tenant_identity` for local development.<br>4. Enforce strict multi-tenant job isolation in `JobRegistry`: jobs tagged with `tenant_id`, idempotency keys scoped per tenant (`{tenant_id}:{key}`), tenant-filtered job listing, and 404 NOT FOUND concealment when accessing another tenant's jobs.<br>5. Enforce granular permissions and quotas in `apps/api/src/routes/jobs.rs`: `ApiKeyScope::Write` required for job submission/upload (403 `FF-ERR-AUTH-FORBIDDEN`), tenant allowed action whitelisting enforced (403), concurrent active jobs limit enforced (429 `FF-ERR-RES-LIMIT-EXCEEDED`), and storage byte ceiling enforced (413 `FF-ERR-RES-LIMIT-EXCEEDED`).<br>6. Implement complete Axum auth routes in `apps/api/src/routes/auth.rs`: `POST /api/v1/auth/keys` (generate key, admin-restricted for other tenants), `GET /api/v1/auth/keys` (list tenant keys), `GET /api/v1/auth/keys/{id}` (fetch key details), `DELETE /api/v1/auth/keys/{id}` (immediate key revocation), `GET /api/v1/auth/tenant/quota` (query quota and usage telemetry), and `PUT /api/v1/auth/tenant/quota` (admin-restricted quota limits update).<br>7. Register all auth handlers, schemas, and tag "Authentication & Quotas" in OpenAPI 3.1 specification (`apps/api/src/routes/openapi.rs`).<br>8. Author comprehensive integration test suite (`apps/api/tests/auth_quotas_smoke.rs`) covering 11 scenarios: unauthenticated auth rejection (401), invalid key rejection (401), enforce auth header check (401), key generation & listing, strict multi-tenant job isolation, immediate revocation invalidation, active jobs quota rejection (429), action whitelist rejection (403), read-only key rejection on submit (403), tenant quota telemetry query, and OpenAPI schema verification.<br>9. Verify `cargo fmt`, 0 Clippy warnings across workspace (`cargo clippy --workspace --all-targets --locked -- -D warnings`), all workspace tests pass (`cargo test --workspace --locked`), clean `pnpm check` and `pnpm test` in `apps/web`, and obtain Agent 12 Independent Review (`VERDICT: PASS`). |
+| **Test Results** | `cargo test -p filefusion-api`: PASS (26 passed: 6 in `api_server_smoke.rs`, 11 in `auth_quotas_smoke.rs`, 9 in `jobs_api_smoke.rs`, 0 failed in 0.35s); `cargo fmt --all -- --check`: PASS (0 formatting differences); `cargo clippy --workspace --all-targets --locked -- -D warnings`: PASS (0 warnings across workspace); `cargo test --workspace --locked`: PASS (193 passed across all 18 crates, 0 failed); `pnpm --dir apps/web check`: PASS (0 errors, 0 warnings); `pnpm --dir apps/web test`: PASS (63 passed across 13 suites, 100% pass); Agent 12 Independent Review: **PASS** (100% compliant, 0 blocking defects, 0 fake functionality, contract verified). |
+| **Files Changed** | `apps/api/src/models/auth.rs`, `apps/api/src/models/mod.rs`, `apps/api/src/auth/mod.rs`, `apps/api/src/auth/store.rs`, `apps/api/src/middleware/auth.rs`, `apps/api/src/middleware/mod.rs`, `apps/api/src/jobs/registry.rs`, `apps/api/src/routes/auth.rs`, `apps/api/src/routes/jobs.rs`, `apps/api/src/routes/mod.rs`, `apps/api/src/routes/openapi.rs`, `apps/api/src/state.rs`, `apps/api/src/lib.rs`, `apps/api/tests/auth_quotas_smoke.rs`, `docs/PROGRESS.md`, `TODO.md`, `CHANGELOG.md` |
+| **Commit Reference** | `PENDING_COMMIT` (`stage-10.2.1`) |
+| **Outstanding Issues** | None |
 
 ### Subphase 10.1.2 — Async job submission, status polling, and chunked multipart streaming transfer with token-bucket rate limiting (`FR-CLD-001`, `ADR-010`)
 
@@ -1316,5 +1333,5 @@
 | :--- | :--- | :--- | :--- | :--- |
 | `10.1.1` | Axum REST API server crate (`apps/api` for `PLAT-API`), OpenAPI spec generator, health/metrics endpoints, and rate-limiting middleware (`FR-CLD-001`, `ADR-010`) | `COMPLETE` | Agent 2, Agent 9, Agent 10, Agent 12 | 4 hours |
 | `10.1.2` | Async job submission, status polling, and chunked multipart streaming transfer with token-bucket rate limiting (`FR-CLD-001`, `ADR-010`) | `COMPLETE` | Agent 2, Agent 9, Agent 8, Agent 12 | 4 hours |
-| `10.2.1` | Multi-tenant auth, API key lifecycle management, and resource quotas (`FR-CLD-001`, `ADR-010`) | `UPCOMING` | Agent 9, Agent 2, Agent 8, Agent 12 | 4 hours |
+| `10.2.1` | Multi-tenant auth, API key lifecycle management, and resource quotas (`FR-CLD-001`, `ADR-010`) | `COMPLETE` | Agent 9, Agent 2, Agent 8, Agent 12 | 4 hours |
 | `10.2.2` | Stage 10 CLI client, API integration test corpus, and container packaging (`Podman` / `Dockerfile`) | `UPCOMING` | Agent 10, Agent 8, Agent 2, Agent 12 | 4 hours |

@@ -16,11 +16,12 @@ use futures_util::stream::{self, Stream};
 use serde::Deserialize;
 use tokio::io::AsyncReadExt;
 
+use crate::auth::AuthenticatedTenant;
 use crate::jobs::{JobExecutionPayload, execute_background_job};
 use crate::middleware::RequestId;
 use crate::models::{
-    ApiEnvelope, ApiErrorEnvelope, JobCancelResponse, JobDetailResponse, JobStatus, JobSummary,
-    SubmitJobRequest, SubmitJobResponse,
+    ApiEnvelope, ApiErrorEnvelope, ApiKeyScope, JobCancelResponse, JobDetailResponse, JobStatus,
+    JobSummary, SubmitJobRequest, SubmitJobResponse,
 };
 use crate::state::AppState;
 
@@ -78,9 +79,53 @@ pub fn decode_base64(s: &str) -> Result<Vec<u8>, &'static str> {
 pub async fn submit_job_handler(
     State(state): State<AppState>,
     Extension(req_id): Extension<RequestId>,
+    Extension(tenant): Extension<AuthenticatedTenant>,
     headers: HeaderMap,
     Json(payload): Json<SubmitJobRequest>,
 ) -> Response {
+    // 1. Verify caller has write scope
+    if !tenant.has_scope(ApiKeyScope::Write) {
+        let err_env = ApiErrorEnvelope::new(
+            req_id.0,
+            "FF-ERR-AUTH-FORBIDDEN",
+            "Write scope required for job submission",
+            "Authorization",
+            Some("Use an API key with 'write' scope.".to_string()),
+        );
+        return (StatusCode::FORBIDDEN, Json(err_env)).into_response();
+    }
+
+    // 2. Verify tenant action whitelist
+    if !tenant.can_execute_action(&payload.action) {
+        let err_env = ApiErrorEnvelope::new(
+            req_id.0,
+            "FF-ERR-AUTH-FORBIDDEN",
+            format!(
+                "Tenant '{}' is not authorized to execute action '{}'",
+                tenant.tenant_id, payload.action
+            ),
+            "Authorization",
+            Some("Request action whitelist expansion in tenant quota.".to_string()),
+        );
+        return (StatusCode::FORBIDDEN, Json(err_env)).into_response();
+    }
+
+    // 3. Check tenant active concurrent jobs quota
+    let (active_jobs, storage_used) = state.job_registry.get_tenant_usage(&tenant.tenant_id).await;
+    if active_jobs >= tenant.quota.max_active_jobs {
+        let err_env = ApiErrorEnvelope::new(
+            req_id.0,
+            "FF-ERR-RES-LIMIT-EXCEEDED",
+            format!(
+                "Tenant concurrent jobs quota exceeded ({}/{})",
+                active_jobs, tenant.quota.max_active_jobs
+            ),
+            "ResourceLimits",
+            Some("Wait for active jobs to complete or request higher quota tier.".to_string()),
+        );
+        return (StatusCode::TOO_MANY_REQUESTS, Json(err_env)).into_response();
+    }
+
     let idempotency_key = headers.get("idempotency-key").and_then(|h| h.to_str().ok());
 
     let raw_bytes = match payload.data_base64.as_deref() {
@@ -99,6 +144,21 @@ pub async fn submit_job_handler(
         },
         None => Vec::new(),
     };
+
+    // 4. Check tenant storage quota
+    if storage_used.saturating_add(raw_bytes.len() as u64) > tenant.quota.max_storage_bytes {
+        let err_env = ApiErrorEnvelope::new(
+            req_id.0,
+            "FF-ERR-RES-LIMIT-EXCEEDED",
+            format!(
+                "Tenant storage quota exceeded (limit {} bytes)",
+                tenant.quota.max_storage_bytes
+            ),
+            "ResourceLimits",
+            Some("Clean up old artifacts or request storage quota expansion.".to_string()),
+        );
+        return (StatusCode::PAYLOAD_TOO_LARGE, Json(err_env)).into_response();
+    }
 
     let max_bytes = state.config.max_memory_mb * 1024 * 1024;
     if raw_bytes.len() as u64 > max_bytes {
@@ -120,6 +180,7 @@ pub async fn submit_job_handler(
     let (record, is_hit) = state
         .job_registry
         .create_or_get_job(
+            tenant.tenant_id,
             payload.action.clone(),
             payload.filename.clone(),
             bytes_in,
@@ -194,9 +255,21 @@ pub async fn submit_job_handler(
 pub async fn upload_job_handler(
     State(state): State<AppState>,
     Extension(req_id): Extension<RequestId>,
+    Extension(tenant): Extension<AuthenticatedTenant>,
     headers: HeaderMap,
     mut multipart: Multipart,
 ) -> Response {
+    if !tenant.has_scope(ApiKeyScope::Write) {
+        let err_env = ApiErrorEnvelope::new(
+            req_id.0,
+            "FF-ERR-AUTH-FORBIDDEN",
+            "Write scope required for job upload",
+            "Authorization",
+            Some("Use an API key with 'write' scope.".to_string()),
+        );
+        return (StatusCode::FORBIDDEN, Json(err_env)).into_response();
+    }
+
     let idempotency_key = headers.get("idempotency-key").and_then(|h| h.to_str().ok());
 
     let mut action = "compress".to_string();
@@ -224,10 +297,59 @@ pub async fn upload_job_handler(
         }
     }
 
+    if !tenant.can_execute_action(&action) {
+        let err_env = ApiErrorEnvelope::new(
+            req_id.0,
+            "FF-ERR-AUTH-FORBIDDEN",
+            format!(
+                "Tenant '{}' is not authorized to execute action '{}'",
+                tenant.tenant_id, action
+            ),
+            "Authorization",
+            Some("Request action whitelist expansion in tenant quota.".to_string()),
+        );
+        return (StatusCode::FORBIDDEN, Json(err_env)).into_response();
+    }
+
+    let (active_jobs, storage_used) = state.job_registry.get_tenant_usage(&tenant.tenant_id).await;
+    if active_jobs >= tenant.quota.max_active_jobs {
+        let err_env = ApiErrorEnvelope::new(
+            req_id.0,
+            "FF-ERR-RES-LIMIT-EXCEEDED",
+            format!(
+                "Tenant concurrent jobs quota exceeded ({}/{})",
+                active_jobs, tenant.quota.max_active_jobs
+            ),
+            "ResourceLimits",
+            Some("Wait for active jobs to complete.".to_string()),
+        );
+        return (StatusCode::TOO_MANY_REQUESTS, Json(err_env)).into_response();
+    }
+
+    if storage_used.saturating_add(staged_bytes.len() as u64) > tenant.quota.max_storage_bytes {
+        let err_env = ApiErrorEnvelope::new(
+            req_id.0,
+            "FF-ERR-RES-LIMIT-EXCEEDED",
+            format!(
+                "Tenant storage quota exceeded (limit {} bytes)",
+                tenant.quota.max_storage_bytes
+            ),
+            "ResourceLimits",
+            Some("Clean up old artifacts or request storage quota expansion.".to_string()),
+        );
+        return (StatusCode::PAYLOAD_TOO_LARGE, Json(err_env)).into_response();
+    }
+
     let bytes_in = staged_bytes.len() as u64;
     let (record, is_hit) = state
         .job_registry
-        .create_or_get_job(action.clone(), filename.clone(), bytes_in, idempotency_key)
+        .create_or_get_job(
+            tenant.tenant_id,
+            action.clone(),
+            filename.clone(),
+            bytes_in,
+            idempotency_key,
+        )
         .await;
 
     if is_hit {
@@ -303,9 +425,13 @@ pub async fn upload_job_handler(
 pub async fn list_jobs_handler(
     State(state): State<AppState>,
     Extension(req_id): Extension<RequestId>,
+    Extension(tenant): Extension<AuthenticatedTenant>,
     Query(query): Query<JobListQuery>,
 ) -> Json<ApiEnvelope<Vec<JobSummary>>> {
-    let jobs = state.job_registry.list_jobs(query.status).await;
+    let jobs = state
+        .job_registry
+        .list_jobs(&tenant.tenant_id, query.status)
+        .await;
     Json(ApiEnvelope::success(req_id.0, jobs))
 }
 
@@ -325,11 +451,14 @@ pub async fn list_jobs_handler(
 pub async fn get_job_handler(
     State(state): State<AppState>,
     Extension(req_id): Extension<RequestId>,
+    Extension(tenant): Extension<AuthenticatedTenant>,
     AxumPath(job_id): AxumPath<String>,
 ) -> Response {
     match state.job_registry.get_job(&job_id).await {
-        Some(job) => Json(ApiEnvelope::success(req_id.0, job.to_detail())).into_response(),
-        None => {
+        Some(job) if job.tenant_id == tenant.tenant_id || tenant.has_scope(ApiKeyScope::Admin) => {
+            Json(ApiEnvelope::success(req_id.0, job.to_detail())).into_response()
+        }
+        _ => {
             let err_body = ApiErrorEnvelope::new(
                 req_id.0,
                 "FF-ERR-IO-NOT-FOUND",
@@ -358,19 +487,32 @@ pub async fn get_job_handler(
 pub async fn cancel_job_handler(
     State(state): State<AppState>,
     Extension(req_id): Extension<RequestId>,
+    Extension(tenant): Extension<AuthenticatedTenant>,
     AxumPath(job_id): AxumPath<String>,
 ) -> Response {
-    match state.job_registry.cancel_job(&job_id).await {
-        Some(job) => {
-            let response_body = JobCancelResponse {
-                job_id: job.id,
-                cancelled: job.status == JobStatus::Cancelled,
-                status: job.status,
-                message: job.detail.unwrap_or_else(|| "Job cancelled".to_string()),
-            };
-            Json(ApiEnvelope::success(req_id.0, response_body)).into_response()
+    let maybe_job = state.job_registry.get_job(&job_id).await;
+    match maybe_job {
+        Some(j) if j.tenant_id == tenant.tenant_id || tenant.has_scope(ApiKeyScope::Admin) => {
+            if let Some(job) = state.job_registry.cancel_job(&job_id).await {
+                let response_body = JobCancelResponse {
+                    job_id: job.id,
+                    cancelled: job.status == JobStatus::Cancelled,
+                    status: job.status,
+                    message: job.detail.unwrap_or_else(|| "Job cancelled".to_string()),
+                };
+                Json(ApiEnvelope::success(req_id.0, response_body)).into_response()
+            } else {
+                let err_body = ApiErrorEnvelope::new(
+                    req_id.0,
+                    "FF-ERR-IO-NOT-FOUND",
+                    format!("Job with ID '{job_id}' not found for cancellation"),
+                    "NotFound",
+                    Some("Verify the job ID from your submission response.".to_string()),
+                );
+                (StatusCode::NOT_FOUND, Json(err_body)).into_response()
+            }
         }
-        None => {
+        _ => {
             let err_body = ApiErrorEnvelope::new(
                 req_id.0,
                 "FF-ERR-IO-NOT-FOUND",
@@ -386,8 +528,18 @@ pub async fn cancel_job_handler(
 /// Server-Sent Events (SSE) progress streaming endpoint (`GET /api/v1/jobs/{id}/events`).
 pub async fn stream_job_events_handler(
     State(state): State<AppState>,
+    Extension(tenant): Extension<AuthenticatedTenant>,
     AxumPath(job_id): AxumPath<String>,
 ) -> Result<Sse<impl Stream<Item = Result<Event, Infallible>>>, StatusCode> {
+    let job = state
+        .job_registry
+        .get_job(&job_id)
+        .await
+        .ok_or(StatusCode::NOT_FOUND)?;
+    if job.tenant_id != tenant.tenant_id && !tenant.has_scope(ApiKeyScope::Admin) {
+        return Err(StatusCode::NOT_FOUND);
+    }
+
     let rx = state
         .job_registry
         .subscribe_events(&job_id)
@@ -435,11 +587,12 @@ pub async fn stream_job_events_handler(
 pub async fn download_result_handler(
     State(state): State<AppState>,
     Extension(req_id): Extension<RequestId>,
+    Extension(tenant): Extension<AuthenticatedTenant>,
     AxumPath(job_id): AxumPath<String>,
 ) -> Response {
     let job = match state.job_registry.get_job(&job_id).await {
-        Some(j) => j,
-        None => {
+        Some(j) if j.tenant_id == tenant.tenant_id || tenant.has_scope(ApiKeyScope::Admin) => j,
+        _ => {
             let err_body = ApiErrorEnvelope::new(
                 req_id.0,
                 "FF-ERR-IO-NOT-FOUND",

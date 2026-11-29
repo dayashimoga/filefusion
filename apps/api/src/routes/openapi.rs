@@ -5,11 +5,13 @@ use axum::response::{IntoResponse, Response};
 use utoipa::OpenApi;
 
 use crate::models::{
-    ApiCapabilityItem, ApiErrorDetail, ApiErrorEnvelope, DoctorResponse, HealthResponse,
-    JobCancelResponse, JobDetailResponse, JobStatus, JobSummary, MetricsResponse, SubmitJobRequest,
-    SubmitJobResponse,
+    ApiCapabilityItem, ApiErrorDetail, ApiErrorEnvelope, ApiKeyScope, ApiKeySummary,
+    CreateApiKeyRequest, CreateApiKeyResponse, DoctorResponse, HealthResponse, JobCancelResponse,
+    JobDetailResponse, JobStatus, JobSummary, MetricsResponse, RevokeApiKeyResponse,
+    SubmitJobRequest, SubmitJobResponse, TenantQuota, TenantUsageResponse,
+    UpdateTenantQuotaRequest,
 };
-use crate::routes::{health, jobs, metrics};
+use crate::routes::{auth, health, jobs, metrics};
 
 /// Top-level OpenAPI specification definition for FileFusion REST API.
 #[derive(OpenApi)]
@@ -23,6 +25,12 @@ use crate::routes::{health, jobs, metrics};
         jobs::get_job_handler,
         jobs::cancel_job_handler,
         jobs::download_result_handler,
+        auth::create_api_key_handler,
+        auth::list_api_keys_handler,
+        auth::get_api_key_handler,
+        auth::revoke_api_key_handler,
+        auth::get_tenant_quota_handler,
+        auth::update_tenant_quota_handler,
     ),
     components(
         schemas(
@@ -38,12 +46,21 @@ use crate::routes::{health, jobs, metrics};
             JobDetailResponse,
             JobCancelResponse,
             JobStatus,
+            ApiKeyScope,
+            CreateApiKeyRequest,
+            CreateApiKeyResponse,
+            ApiKeySummary,
+            RevokeApiKeyResponse,
+            TenantQuota,
+            TenantUsageResponse,
+            UpdateTenantQuotaRequest,
         )
     ),
     tags(
         (name = "Health & Diagnostics", description = "System health, readiness and engine discovery probes"),
         (name = "Observability", description = "Operational telemetry and performance counters"),
-        (name = "Jobs", description = "Asynchronous job submission, status polling, and chunked result streaming")
+        (name = "Jobs", description = "Asynchronous job submission, status polling, and chunked result streaming"),
+        (name = "Authentication & Quotas", description = "Multi-tenant auth, API key lifecycle, and resource quotas")
     ),
     info(
         title = "FileFusion REST API",

@@ -50,6 +50,8 @@ pub fn current_iso_timestamp() -> String {
 pub struct JobRecord {
     /// Unique identifier for the job (`job_<timestamp>_<counter>`).
     pub id: String,
+    /// Owning tenant identifier.
+    pub tenant_id: String,
     /// Action executed by the job.
     pub action: String,
     /// Original filename of the input file.
@@ -174,21 +176,20 @@ impl JobRegistry {
     /// Returns `(record, is_idempotent_hit)`.
     pub async fn create_or_get_job(
         &self,
+        tenant_id: String,
         action: String,
         filename: String,
         bytes_in: u64,
         idempotency_key: Option<&str>,
     ) -> (JobRecord, bool) {
-        // Check idempotency cache first
-        if let Some(key) = idempotency_key {
-            let key_str = key.trim();
-            if !key_str.is_empty() {
-                let id_map = self.idempotency_map.read().await;
-                if let Some(existing_job_id) = id_map.get(key_str) {
-                    let jobs = self.jobs.read().await;
-                    if let Some(job) = jobs.get(existing_job_id) {
-                        return (job.clone(), true);
-                    }
+        // Check idempotency cache first (scoped by tenant)
+        let scoped_idem_key = idempotency_key.map(|k| format!("{}:{}", tenant_id, k.trim()));
+        if let Some(ref key) = scoped_idem_key {
+            let id_map = self.idempotency_map.read().await;
+            if let Some(existing_job_id) = id_map.get(key) {
+                let jobs = self.jobs.read().await;
+                if let Some(job) = jobs.get(existing_job_id) {
+                    return (job.clone(), true);
                 }
             }
         }
@@ -206,6 +207,7 @@ impl JobRegistry {
 
         let record = JobRecord {
             id: job_id.clone(),
+            tenant_id,
             action,
             filename,
             status: JobStatus::Queued,
@@ -230,15 +232,33 @@ impl JobRegistry {
             jobs.insert(job_id.clone(), record.clone());
         }
 
-        if let Some(key) = idempotency_key {
-            let key_str = key.trim();
-            if !key_str.is_empty() {
-                let mut id_map = self.idempotency_map.write().await;
-                id_map.insert(key_str.to_string(), job_id);
-            }
+        if let Some(key) = scoped_idem_key {
+            let mut id_map = self.idempotency_map.write().await;
+            id_map.insert(key, job_id);
         }
 
         (record, false)
+    }
+
+    /// Returns active job count and total storage bytes used by a tenant.
+    pub async fn get_tenant_usage(&self, tenant_id: &str) -> (usize, u64) {
+        let jobs = self.jobs.read().await;
+        let mut active_count = 0;
+        let mut storage_bytes = 0u64;
+
+        for job in jobs.values() {
+            if job.tenant_id == tenant_id {
+                if job.status == JobStatus::Queued || job.status == JobStatus::Running {
+                    active_count += 1;
+                }
+                storage_bytes = storage_bytes.saturating_add(job.bytes_in);
+                if let Some(out) = job.bytes_out {
+                    storage_bytes = storage_bytes.saturating_add(out);
+                }
+            }
+        }
+
+        (active_count, storage_bytes)
     }
 
     /// Retrieves an existing job record by identifier.
@@ -247,12 +267,19 @@ impl JobRegistry {
         jobs.get(job_id).cloned()
     }
 
-    /// Lists tracked jobs, optionally filtered by status.
-    pub async fn list_jobs(&self, status_filter: Option<JobStatus>) -> Vec<JobSummary> {
+    /// Lists tracked jobs for a tenant, optionally filtered by status.
+    pub async fn list_jobs(
+        &self,
+        tenant_id: &str,
+        status_filter: Option<JobStatus>,
+    ) -> Vec<JobSummary> {
         let jobs = self.jobs.read().await;
         let mut list: Vec<JobSummary> = jobs
             .values()
-            .filter(|j| status_filter.is_none_or(|filter| j.status == filter))
+            .filter(|j| {
+                (j.tenant_id == tenant_id || tenant_id == "*")
+                    && status_filter.is_none_or(|filter| j.status == filter)
+            })
             .map(JobRecord::to_summary)
             .collect();
 

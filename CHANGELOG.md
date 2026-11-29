@@ -675,3 +675,24 @@
 - **Added:** OpenAPI 3.1 Specification Update (`apps/api/src/routes/openapi.rs`): registered all 8 handlers and 12 schema components under tags "Health & Diagnostics", "Observability", and "Jobs".
 - **Added:** Comprehensive Integration Test Suite (`apps/api/tests/jobs_api_smoke.rs`): 9 integration tests covering JSON submission, polling, idempotency, cancellation, chunked result download, conflict handling, token bucket burst enforcement, filtered listing, multipart upload, and SSE streaming (100% pass in 0.24s).
 - **Changed:** Verified clean `cargo fmt --all -- --check`, 0 Clippy warnings across workspace (`cargo clippy --workspace --all-targets --locked -- -D warnings`), 181 passing Rust workspace tests across all 18 crates (`cargo test --workspace --locked`), clean `pnpm --dir apps/web check` (0 errors, 0 warnings), clean `pnpm --dir apps/web test` (63 passed across 13 suites, 100% pass), and obtained Agent 12 Independent Review approval (`VERDICT: PASS`).
+
+---
+
+## [0.10.3-stage10.2.1] — 2026-11-29
+
+### Subphase 10.2.1 — Multi-Tenant Auth, API Key Lifecycle Management & Resource Quotas (`FR-CLD-001`, `ADR-010`)
+- **Added:** Multi-Tenant Auth & Quota Models (`apps/api/src/models/auth.rs`): implemented `ApiKeyScope` (`read`, `write`, `admin`, `all`), `CreateApiKeyRequest`, `CreateApiKeyResponse`, `ApiKeySummary`, `RevokeApiKeyResponse`, `TenantQuota`, `TenantUsageResponse`, and `UpdateTenantQuotaRequest` with `utoipa::ToSchema` OpenAPI integration.
+- **Added:** Thread-Safe In-Memory API Key Store (`apps/api/src/auth/store.rs`, `ApiKeyStore`): secure key derivation (`ff_live_<64-hex>`), BLAKE3 cryptographic hash verification, bootstrap master admin token (`ff_live_master_admin_stage10_key`), immediate revocation, and per-tenant resource quota tracking.
+- **Added:** Multi-Tenant Authentication Middleware (`apps/api/src/middleware/auth.rs`, `auth_middleware`): token extraction from `Authorization: Bearer <key>` or `X-Api-Key: <key>`, public observability route bypass, 401 `FF-ERR-AUTH-INVALID` rejection on invalid/expired/revoked keys, 401 `FF-ERR-AUTH-REQUIRED` on protected routes, and `AuthenticatedTenant` context injection.
+- **Added:** Multi-Tenant Job Isolation (`apps/api/src/jobs/registry.rs`, `apps/api/src/routes/jobs.rs`): tenant-scoped job records, tenant-scoped idempotency maps (`{tenant_id}:{key}`), tenant-filtered listings, and strict 404 NOT FOUND concealment when accessing another tenant's jobs or cancellation channels.
+- **Added:** Granular Permissions & Quota Enforcements (`apps/api/src/routes/jobs.rs`): write scope enforcement (403 `FF-ERR-AUTH-FORBIDDEN`), allowed action whitelist validation (403), concurrent active jobs limit enforcement (429 `FF-ERR-RES-LIMIT-EXCEEDED`), and storage byte ceiling enforcement (413 `FF-ERR-RES-LIMIT-EXCEEDED`).
+- **Added:** Axum Auth Route Suite (`apps/api/src/routes/auth.rs`):
+  - `POST /api/v1/auth/keys`: generate API key with custom scopes and expiration (admin required for other tenants).
+  - `GET /api/v1/auth/keys`: list tenant API keys with safe redacted prefixes (`ff_live_4f8a...`).
+  - `GET /api/v1/auth/keys/{id}`: fetch key details.
+  - `DELETE /api/v1/auth/keys/{id}`: immediate key revocation.
+  - `GET /api/v1/auth/tenant/quota`: query quota limits and live usage telemetry.
+  - `PUT /api/v1/auth/tenant/quota`: update quota limits (admin required).
+- **Added:** OpenAPI 3.1 Specification Update (`apps/api/src/routes/openapi.rs`): registered all 6 auth handlers, 8 auth/quota schema components, and tag "Authentication & Quotas".
+- **Added:** Comprehensive Integration Test Suite (`apps/api/tests/auth_quotas_smoke.rs`): 11 integration tests covering unauthenticated rejection (401), invalid key rejection (401), enforce auth header check (401), key generation & listing, strict multi-tenant job isolation, immediate revocation invalidation, active jobs quota rejection (429), action whitelist rejection (403), read-only key rejection on submit (403), tenant quota telemetry query, and OpenAPI schema verification (100% pass in 0.03s).
+- **Changed:** Verified clean `cargo fmt --all -- --check`, 0 Clippy warnings across workspace (`cargo clippy --workspace --all-targets --locked -- -D warnings`), 193 passing Rust workspace tests across all 18 crates (`cargo test --workspace --locked`), clean `pnpm --dir apps/web check` (0 errors, 0 warnings), clean `pnpm --dir apps/web test` (63 passed across 13 suites, 100% pass), and obtained Agent 12 Independent Review approval (`VERDICT: PASS`).

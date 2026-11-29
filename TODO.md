@@ -733,3 +733,24 @@
 - [x] `[10.1.2]` Update OpenAPI 3.1 specification in `apps/api/src/routes/openapi.rs`: registered all 8 handlers and 12 schema components under tags "Health & Diagnostics", "Observability", and "Jobs".
 - [x] `[10.1.2]` Author comprehensive integration test suite in `apps/api/tests/jobs_api_smoke.rs`: 9 integration tests covering JSON submission, polling, idempotency, cancellation, chunked result download, conflict handling, token bucket burst enforcement, filtered listing, multipart upload, and SSE streaming (100% pass in 0.24s).
 - [x] `[10.1.2]` Verify clean `cargo fmt --all -- --check`, 0 Clippy warnings across workspace (`cargo clippy --workspace --all-targets --locked -- -D warnings`), 181 passing Rust workspace tests across all 18 crates (`cargo test --workspace --locked`), clean `pnpm --dir apps/web check` (0 errors, 0 warnings), clean `pnpm --dir apps/web test` (63 passed across 13 suites, 100% pass), and obtain Agent 12 Independent Review approval (`VERDICT: PASS`).
+
+---
+
+## [2026-11-29] Entry 069 — Stage 10 Subphase 10.2.1 Multi-Tenant Auth, API Key Lifecycle & Resource Quotas (`FR-CLD-001`, `ADR-010`)
+
+### Completed in Subphase 10.2.1
+- [x] `[10.2.1]` Implement API key lifecycle and resource quota schemas in `apps/api/src/models/auth.rs`: `ApiKeyScope` (`read`, `write`, `admin`, `all`), `CreateApiKeyRequest`, `CreateApiKeyResponse`, `ApiKeySummary`, `RevokeApiKeyResponse`, `TenantQuota`, `TenantUsageResponse`, and `UpdateTenantQuotaRequest` with `utoipa::ToSchema` OpenAPI integration.
+- [x] `[10.2.1]` Implement thread-safe in-memory `ApiKeyStore` in `apps/api/src/auth/store.rs` (`ApiKeyStore`, `ApiKeyRecord`, `AuthenticatedTenant`): unique key generation (`ff_live_<64-hex>` with safe `ff_live_4f8a...` display prefixes), cryptographic validation via BLAKE3 hashes (`ApiKeyStore::hash_token`), bootstrap master admin key (`ApiKeyStore::DEFAULT_MASTER_KEY`), key revocation, and tenant quota tracking.
+- [x] `[10.2.1]` Implement multi-tenant authentication middleware in `apps/api/src/middleware/auth.rs` (`auth_middleware`, `extract_token`, `default_tenant_identity`): bypasses public endpoints (`/health`, `/metrics`, `/openapi.json`), enforces 401 `FF-ERR-AUTH-INVALID` on invalid/expired/revoked tokens, enforces 401 `FF-ERR-AUTH-REQUIRED` on `/api/v1/auth/*` or `X-Enforce-Auth`, and injects `AuthenticatedTenant` into request extensions.
+- [x] `[10.2.1]` Enforce strict multi-tenant job isolation in `apps/api/src/jobs/registry.rs`: jobs tagged with `tenant_id`, idempotency keys scoped per tenant (`format!("{}:{}", tenant_id, key)`), tenant-filtered job listing (`list_jobs`), and usage tracking (`get_tenant_usage`).
+- [x] `[10.2.1]` Enforce granular permissions and quotas in `apps/api/src/routes/jobs.rs`: `ApiKeyScope::Write` required for job submission/upload (403 `FF-ERR-AUTH-FORBIDDEN`), tenant allowed action whitelisting enforced (403), concurrent active jobs limit enforced (429 `FF-ERR-RES-LIMIT-EXCEEDED`), storage byte ceiling enforced (413 `FF-ERR-RES-LIMIT-EXCEEDED`), and 404 NOT FOUND concealment when accessing another tenant's jobs.
+- [x] `[10.2.1]` Implement complete Axum auth routes in `apps/api/src/routes/auth.rs`:
+  - `POST /api/v1/auth/keys`: generate API key (admin-restricted when generating for other tenants).
+  - `GET /api/v1/auth/keys`: list tenant keys (with redacted prefixes, raw secret never exposed).
+  - `GET /api/v1/auth/keys/{id}`: fetch key details.
+  - `DELETE /api/v1/auth/keys/{id}`: revoke API key immediately.
+  - `GET /api/v1/auth/tenant/quota`: query quota limits and live usage telemetry.
+  - `PUT /api/v1/auth/tenant/quota`: update quota limits (admin-restricted).
+- [x] `[10.2.1]` Update OpenAPI 3.1 specification in `apps/api/src/routes/openapi.rs`: registered all 6 auth handlers, 8 auth/quota schema components, and tag "Authentication & Quotas".
+- [x] `[10.2.1]` Author comprehensive integration test suite in `apps/api/tests/auth_quotas_smoke.rs`: 11 integration tests covering unauthenticated rejection (401), invalid key rejection (401), enforce auth header check (401), key generation & listing, strict multi-tenant job isolation, immediate revocation invalidation, active jobs quota rejection (429), action whitelist rejection (403), read-only key rejection on submit (403), tenant quota telemetry query, and OpenAPI schema verification (100% pass in 0.03s).
+- [x] `[10.2.1]` Verify clean `cargo fmt --all -- --check`, 0 Clippy warnings across workspace (`cargo clippy --workspace --all-targets --locked -- -D warnings`), 193 passing Rust workspace tests across all 18 crates (`cargo test --workspace --locked`), clean `pnpm --dir apps/web check` (0 errors, 0 warnings), clean `pnpm --dir apps/web test` (63 passed across 13 suites, 100% pass), and obtain Agent 12 Independent Review approval (`VERDICT: PASS`).
