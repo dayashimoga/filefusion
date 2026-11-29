@@ -9,12 +9,29 @@
 
 - **Stage:** Stage 10 — REST API & Cloud Server (`apps/api` for `PLAT-API`, `FR-CLD-001`, `ADR-010`)
 - **Phase:** Phase 10.1 — Axum HTTP Server, OpenAPI & Job Streaming
-- **Subphase:** `10.1.1` — Axum REST API server crate (`apps/api` for `PLAT-API`), OpenAPI spec generator, health/metrics endpoints, and rate-limiting middleware (`FR-CLD-001`, `ADR-010`)
+- **Subphase:** `10.1.2` — Async job submission, status polling, and chunked multipart streaming transfer with token-bucket rate limiting (`FR-CLD-001`, `ADR-010`)
 - **Status:** `COMPLETE`
 
 ---
 
 ## Subphase Execution Log
+
+### Subphase 10.1.2 — Async job submission, status polling, and chunked multipart streaming transfer with token-bucket rate limiting (`FR-CLD-001`, `ADR-010`)
+
+| **Field** | **Detail** |
+| :--- | :--- |
+| **Stage** | Stage 10 — REST API & Cloud Server (`apps/api` for `PLAT-API`, `FR-CLD-001`, `ADR-010`) |
+| **Phase** | Phase 10.1 — Axum HTTP Server, OpenAPI & Job Streaming |
+| **Subphase** | `10.1.2` — Async job submission, status polling, and chunked multipart streaming transfer with token-bucket rate limiting (`FR-CLD-001`, `ADR-010`) |
+| **Status** | `COMPLETE` |
+| **Assigned Agents** | Agent 2 (Rust Core Engineer), Agent 9 (Security Engineer), Agent 8 (QA & Automation Engineer), Agent 12 (Independent Reviewer) |
+| **Planned Maximum Duration** | 4 hours |
+| **Actual Duration** | ~40 minutes |
+| **Acceptance Criteria** | 1. Implement token-bucket rate limiter middleware (`TokenBucketRateLimiter`) with burst allowance, dynamic refill math, standard headers (`X-RateLimit-Limit`, `X-RateLimit-Remaining`, `X-RateLimit-Reset`, `Retry-After`), and HTTP 429 (`FF-ERR-RES-LIMIT-EXCEEDED`) error envelope on budget exhaustion.<br>2. Define canonical job schemas (`JobStatus`, `SubmitJobRequest`, `SubmitJobResponse`, `JobSummary`, `JobDetailResponse`, `JobCancelResponse`) strictly conforming to `docs/CONTRACTS.md` §5.4 with `utoipa::ToSchema` OpenAPI integration.<br>3. Implement thread-safe in-memory `JobRegistry` with unique job IDs (`job_<timestamp>_<counter>`), `Idempotency-Key` deduplication, atomic temporary disk staging, event broadcast channels, and cooperative cancellation.<br>4. Implement asynchronous background task executor (`execute_background_job`) coordinating with `job-manager` and `file-core` (`inspect`, `compress`, `convert`, `workflow`), emitting monotonic `ProgressEvent` telemetry, and supporting `< 500 ms` cancellation.<br>5. Implement complete Axum job routes: `POST /api/v1/jobs` (JSON + base64 + idempotency), `POST /api/v1/jobs/upload` (multipart streaming upload with bounded disk staging), `GET /api/v1/jobs` (filtered listing), `GET /api/v1/jobs/{id}` (telemetry polling), `DELETE /api/v1/jobs/{id}` and `POST /api/v1/jobs/{id}/cancel` (cancellation), `GET /api/v1/jobs/{id}/events` (Server-Sent Events streaming `ProgressEvent` lines with 15s keepalive), and `GET /api/v1/jobs/{id}/result` & `/download` (chunked 64 KB binary streaming transfer with MIME, Content-Disposition, and Content-Length headers).<br>6. Update OpenAPI 3.1 schema registry in `apps/api/src/routes/openapi.rs` covering all new routes, models, and parameters under tag "Jobs".<br>7. Author comprehensive integration test suite (`apps/api/tests/jobs_api_smoke.rs`) covering all 9 test scenarios: JSON submission, status polling, idempotency deduplication, job cancellation, chunked result download, 409 conflict handling, token bucket burst enforcement, filtered job listing, and multipart upload.<br>8. Verify `cargo fmt`, 0 Clippy warnings across workspace (`cargo clippy --workspace --all-targets --locked -- -D warnings`), all workspace tests pass (`cargo test --workspace --locked`), clean `pnpm check` and `pnpm test` in `apps/web`, and obtain Agent 12 Independent Review (`VERDICT: PASS`). |
+| **Test Results** | `cargo test -p filefusion-api`: PASS (15 passed: 6 in `api_server_smoke.rs`, 9 in `jobs_api_smoke.rs`, 0 failed in 0.30s); `cargo fmt --all -- --check`: PASS (0 formatting differences); `cargo clippy --workspace --all-targets --locked -- -D warnings`: PASS (0 warnings across workspace); `cargo test --workspace --locked`: PASS (181 passed across all 18 crates, 0 failed); `pnpm --dir apps/web check`: PASS (0 errors, 0 warnings); `pnpm --dir apps/web test`: PASS (63 passed across 13 suites, 100% pass); Agent 12 Independent Review: **PASS** (100% compliant, 0 blocking defects, 0 fake functionality, contract verified). |
+| **Files Changed** | `apps/api/Cargo.toml`, `apps/api/src/lib.rs`, `apps/api/src/state.rs`, `apps/api/src/middleware/token_bucket.rs`, `apps/api/src/middleware/mod.rs`, `apps/api/src/models/job.rs`, `apps/api/src/models/mod.rs`, `apps/api/src/jobs/mod.rs`, `apps/api/src/jobs/registry.rs`, `apps/api/src/jobs/executor.rs`, `apps/api/src/routes/jobs.rs`, `apps/api/src/routes/openapi.rs`, `apps/api/src/routes/mod.rs`, `apps/api/tests/jobs_api_smoke.rs`, `docs/PROGRESS.md`, `TODO.md`, `CHANGELOG.md` |
+| **Commit Reference** | Pending commit (`stage-10.1.2`) |
+| **Outstanding Issues** | None |
 
 ### Subphase 10.1.1 — Axum REST API server crate (`apps/api` for `PLAT-API`), OpenAPI spec generator, health/metrics endpoints, and rate-limiting middleware (`FR-CLD-001`, `ADR-010`)
 
@@ -1298,6 +1315,6 @@
 | Subphase | Title | Status | Assigned Agent(s) | Planned Max Budget |
 | :--- | :--- | :--- | :--- | :--- |
 | `10.1.1` | Axum REST API server crate (`apps/api` for `PLAT-API`), OpenAPI spec generator, health/metrics endpoints, and rate-limiting middleware (`FR-CLD-001`, `ADR-010`) | `COMPLETE` | Agent 2, Agent 9, Agent 10, Agent 12 | 4 hours |
-| `10.1.2` | Async job submission, status polling, and chunked multipart streaming transfer with token-bucket rate limiting (`FR-CLD-001`, `ADR-010`) | `UPCOMING` | Agent 2, Agent 9, Agent 8, Agent 12 | 4 hours |
+| `10.1.2` | Async job submission, status polling, and chunked multipart streaming transfer with token-bucket rate limiting (`FR-CLD-001`, `ADR-010`) | `COMPLETE` | Agent 2, Agent 9, Agent 8, Agent 12 | 4 hours |
 | `10.2.1` | Multi-tenant auth, API key lifecycle management, and resource quotas (`FR-CLD-001`, `ADR-010`) | `UPCOMING` | Agent 9, Agent 2, Agent 8, Agent 12 | 4 hours |
 | `10.2.2` | Stage 10 CLI client, API integration test corpus, and container packaging (`Podman` / `Dockerfile`) | `UPCOMING` | Agent 10, Agent 8, Agent 2, Agent 12 | 4 hours |

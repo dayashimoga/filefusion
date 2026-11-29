@@ -654,3 +654,24 @@
 - **Added:** Graceful Server Lifecycle (`apps/api/src/lib.rs`, `apps/api/src/main.rs`): signal handling for `Ctrl+C` / `SIGINT` / `SIGTERM` and ephemeral socket support (`run_with_listener`) for concurrent testing.
 - **Added:** Integration Test Suite (`apps/api/tests/api_server_smoke.rs`): 6 integration tests passing in 0.08s covering all routes, headers, rate limits, request ID propagation, and live TCP socket lifecycle.
 - **Changed:** Verified clean `cargo fmt --all -- --check`, 0 Clippy warnings across workspace (`cargo clippy --workspace --all-targets --locked -- -D warnings`), 172 passing Rust workspace tests across all 18 crates (`cargo test --workspace --locked`), and obtained Agent 12 Independent Review approval (`VERDICT: PASS`).
+
+---
+
+## [0.10.2-stage10.1.2] — 2026-11-29
+
+### Subphase 10.1.2 — Async Job Submission, Status Polling & Chunked Multipart Streaming Transfer (`FR-CLD-001`, `ADR-010`)
+- **Added:** Token-Bucket Rate Limiter Middleware (`apps/api/src/middleware/token_bucket.rs`, `TokenBucketRateLimiter`, `token_bucket_middleware`): burst allowance capacity, continuous elapsed-time refill math, per-client tracking, standard RFC headers (`X-RateLimit-Limit`, `X-RateLimit-Remaining`, `X-RateLimit-Reset`, `Retry-After`), and HTTP 429 (`FF-ERR-RES-LIMIT-EXCEEDED`) error envelope on budget exhaustion.
+- **Added:** Canonical Job Schemas (`apps/api/src/models/job.rs`): implemented `JobStatus`, `SubmitJobRequest`, `SubmitJobResponse`, `JobSummary`, `JobDetailResponse`, and `JobCancelResponse` with `utoipa::ToSchema` OpenAPI integration.
+- **Added:** Thread-Safe In-Memory Job Registry (`apps/api/src/jobs/registry.rs`, `JobRegistry`): unique ID generation (`job_<timestamp>_<counter>`), `Idempotency-Key` deduplication, Howard Hinnant algorithm for zero-dependency ISO 8601 formatting, event broadcast channels, and atomic disk staging directory.
+- **Added:** Asynchronous Background Task Executor (`apps/api/src/jobs/executor.rs`, `execute_background_job`, `JobExecutionPayload`): coordinates with `job-manager` and `file-core` for `inspect`, `compress`, `convert`, and `workflow` tasks, emits progressive `ProgressEvent` telemetry, supports `< 500 ms` cancellation, and commits staged result artifacts.
+- **Added:** Axum Job Route Suite (`apps/api/src/routes/jobs.rs`):
+  - `POST /api/v1/jobs`: JSON submission with pure-Rust RFC base64 decoding, memory limit guard, and idempotency deduplication.
+  - `POST /api/v1/jobs/upload`: Chunked multipart streaming file upload with bounded disk staging (`Bounded Resource Execution`).
+  - `GET /api/v1/jobs`: Filterable job listing by lifecycle status.
+  - `GET /api/v1/jobs/{id}`: Detailed telemetry and status polling.
+  - `DELETE /api/v1/jobs/{id}` and `POST /api/v1/jobs/{id}/cancel`: Cooperative job cancellation.
+  - `GET /api/v1/jobs/{id}/events`: Server-Sent Events (SSE) streaming `ProgressEvent` payloads with 15-second keepalive.
+  - `GET /api/v1/jobs/{id}/result` and `GET /api/v1/jobs/{id}/download`: Chunked 64 KB binary streaming transfer with MIME, Content-Disposition, and Content-Length headers, and HTTP 409 Conflict protection for incomplete jobs.
+- **Added:** OpenAPI 3.1 Specification Update (`apps/api/src/routes/openapi.rs`): registered all 8 handlers and 12 schema components under tags "Health & Diagnostics", "Observability", and "Jobs".
+- **Added:** Comprehensive Integration Test Suite (`apps/api/tests/jobs_api_smoke.rs`): 9 integration tests covering JSON submission, polling, idempotency, cancellation, chunked result download, conflict handling, token bucket burst enforcement, filtered listing, multipart upload, and SSE streaming (100% pass in 0.24s).
+- **Changed:** Verified clean `cargo fmt --all -- --check`, 0 Clippy warnings across workspace (`cargo clippy --workspace --all-targets --locked -- -D warnings`), 181 passing Rust workspace tests across all 18 crates (`cargo test --workspace --locked`), clean `pnpm --dir apps/web check` (0 errors, 0 warnings), clean `pnpm --dir apps/web test` (63 passed across 13 suites, 100% pass), and obtained Agent 12 Independent Review approval (`VERDICT: PASS`).

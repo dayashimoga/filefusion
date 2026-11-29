@@ -7,7 +7,8 @@ use std::time::Instant;
 use job_manager::JobManager;
 
 use crate::config::ApiConfig;
-use crate::middleware::RateLimiter;
+use crate::jobs::JobRegistry;
+use crate::middleware::{RateLimiter, TokenBucketRateLimiter};
 use crate::models::MetricsResponse;
 
 /// Atomic telemetry counters tracked by the API server.
@@ -56,8 +57,12 @@ pub struct AppState {
     pub config: Arc<ApiConfig>,
     /// Tier 5 JobManager orchestrator.
     pub job_manager: Arc<JobManager>,
-    /// Thread-safe rate limiter.
+    /// Thread-safe sliding window rate limiter.
     pub rate_limiter: Arc<RateLimiter>,
+    /// Thread-safe token bucket rate limiter.
+    pub token_bucket: Arc<TokenBucketRateLimiter>,
+    /// Thread-safe asynchronous job registry.
+    pub job_registry: Arc<JobRegistry>,
     /// In-memory telemetry metrics.
     pub metrics: Arc<ServerMetrics>,
     /// Service startup timestamp for uptime calculations.
@@ -68,10 +73,13 @@ impl AppState {
     /// Creates a new AppState from configuration and JobManager.
     pub fn new(config: ApiConfig, job_manager: JobManager) -> Self {
         let rate_limit_rpm = config.rate_limit_rpm;
+        let staging_dir = std::env::temp_dir().join("filefusion_api_staging");
         Self {
             config: Arc::new(config),
             job_manager: Arc::new(job_manager),
             rate_limiter: Arc::new(RateLimiter::new(rate_limit_rpm)),
+            token_bucket: Arc::new(TokenBucketRateLimiter::from_rpm(rate_limit_rpm)),
+            job_registry: Arc::new(JobRegistry::new(staging_dir)),
             metrics: Arc::new(ServerMetrics::default()),
             start_time: Instant::now(),
         }

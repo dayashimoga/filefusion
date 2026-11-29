@@ -6,9 +6,10 @@ use utoipa::OpenApi;
 
 use crate::models::{
     ApiCapabilityItem, ApiErrorDetail, ApiErrorEnvelope, DoctorResponse, HealthResponse,
-    MetricsResponse,
+    JobCancelResponse, JobDetailResponse, JobStatus, JobSummary, MetricsResponse, SubmitJobRequest,
+    SubmitJobResponse,
 };
-use crate::routes::{health, metrics};
+use crate::routes::{health, jobs, metrics};
 
 /// Top-level OpenAPI specification definition for FileFusion REST API.
 #[derive(OpenApi)]
@@ -17,6 +18,11 @@ use crate::routes::{health, metrics};
         health::health_handler,
         health::doctor_handler,
         metrics::metrics_handler,
+        jobs::submit_job_handler,
+        jobs::list_jobs_handler,
+        jobs::get_job_handler,
+        jobs::cancel_job_handler,
+        jobs::download_result_handler,
     ),
     components(
         schemas(
@@ -26,11 +32,18 @@ use crate::routes::{health, metrics};
             MetricsResponse,
             ApiErrorEnvelope,
             ApiErrorDetail,
+            SubmitJobRequest,
+            SubmitJobResponse,
+            JobSummary,
+            JobDetailResponse,
+            JobCancelResponse,
+            JobStatus,
         )
     ),
     tags(
         (name = "Health & Diagnostics", description = "System health, readiness and engine discovery probes"),
-        (name = "Observability", description = "Operational telemetry and performance counters")
+        (name = "Observability", description = "Operational telemetry and performance counters"),
+        (name = "Jobs", description = "Asynchronous job submission, status polling, and chunked result streaming")
     ),
     info(
         title = "FileFusion REST API",

@@ -3,6 +3,7 @@
 #![forbid(unsafe_code)]
 
 pub mod config;
+pub mod jobs;
 pub mod middleware;
 pub mod models;
 pub mod routes;
@@ -18,6 +19,8 @@ use tower_http::cors::CorsLayer;
 use tower_http::trace::TraceLayer;
 
 pub use config::ApiConfig;
+pub use jobs::{JobRecord, JobRegistry};
+pub use middleware::{RateLimiter, TokenBucketRateLimiter, TokenBucketVerdict};
 pub use models::*;
 pub use routes::openapi::ApiDoc;
 pub use state::AppState;

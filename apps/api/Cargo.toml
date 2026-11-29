@@ -11,17 +11,19 @@ authors.workspace = true
 file-core = { workspace = true }
 job-manager = { workspace = true }
 blake3 = { workspace = true }
+zstd = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
-tokio = { version = "1", features = ["net", "io-util", "sync", "rt-multi-thread", "macros", "time", "signal"] }
+tokio = { version = "1", features = ["net", "io-util", "sync", "rt-multi-thread", "macros", "time", "signal", "fs"] }
 tracing = { workspace = true }
 tracing-subscriber = { workspace = true }
 clap = { version = "4.5", features = ["derive", "env"] }
-axum = "0.8"
+axum = { version = "0.8", features = ["multipart"] }
 tower = { version = "0.5", features = ["util"] }
 tower-http = { version = "0.6", features = ["cors", "trace", "timeout", "set-header"] }
 utoipa = { version = "5", features = ["axum_extras"] }
+futures-util = "0.3"
 
 [dev-dependencies]
 http-body-util = "0.1"
-tokio = { version = "1", features = ["net", "io-util", "sync", "rt-multi-thread", "macros", "time", "signal"] }
+tokio = { version = "1", features = ["net", "io-util", "sync", "rt-multi-thread", "macros", "time", "signal", "fs"] }
