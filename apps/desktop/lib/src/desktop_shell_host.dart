@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 import 'package:file_picker/file_picker.dart';
 import 'package:filefusion_ui/filefusion_ui.dart';
 import 'package:flutter/material.dart';
@@ -26,6 +27,8 @@ class _FileFusionDesktopHomeState extends State<FileFusionDesktopHome> {
   double _progressFraction = 0.0;
   String _currentStage = '';
   String? _currentItem;
+  String? _lastOutputPath;
+  bool _isJobComplete = false;
 
   @override
   void dispose() {
@@ -97,6 +100,8 @@ class _FileFusionDesktopHomeState extends State<FileFusionDesktopHome> {
       _progressFraction = 0.0;
       _currentStage = 'Initializing';
       _currentItem = sources.first;
+      _lastOutputPath = null;
+      _isJobComplete = false;
     });
 
     final stream = widget.coreController.submitBatch(request);
@@ -106,19 +111,27 @@ class _FileFusionDesktopHomeState extends State<FileFusionDesktopHome> {
           _progressFraction = event.fractionComplete;
           _currentStage = event.stage;
           _currentItem = event.currentPath;
+          if (event.outputPath != null && event.outputPath!.isNotEmpty) {
+            _lastOutputPath = event.outputPath;
+          }
+          if (event.isComplete) {
+            _isJobComplete = true;
+          }
         });
       },
       onDone: () {
         setState(() {
-          _activeJobId = null;
+          _isJobComplete = true;
           _progressFraction = 1.0;
-          _currentStage = 'Completed';
+          if (_currentStage == 'Initializing' || !_currentStage.contains('Completed')) {
+            _currentStage = 'Completed Successfully';
+          }
         });
       },
       onError: (err) {
         setState(() {
-          _activeJobId = null;
           _currentStage = 'Failed: $err';
+          _isJobComplete = true;
         });
       },
       cancelOnError: true,
@@ -131,9 +144,45 @@ class _FileFusionDesktopHomeState extends State<FileFusionDesktopHome> {
       await _batchSub?.cancel();
       setState(() {
         _activeJobId = null;
-        _currentStage = 'Cancelled';
+        _isJobComplete = false;
+        _lastOutputPath = null;
       });
     }
+  }
+
+  void _handleDismissBanner() {
+    setState(() {
+      _activeJobId = null;
+      _isJobComplete = false;
+      _lastOutputPath = null;
+    });
+  }
+
+  void _handleOpenFile(String? path) {
+    if (path == null || path.isEmpty) return;
+    try {
+      if (Platform.isWindows) {
+        Process.run('cmd', ['/c', 'start', '', path]);
+      } else if (Platform.isMacOS) {
+        Process.run('open', [path]);
+      } else {
+        Process.run('xdg-open', [path]);
+      }
+    } catch (_) {}
+  }
+
+  void _handleShowInFolder(String? path) {
+    if (path == null || path.isEmpty) return;
+    try {
+      if (Platform.isWindows) {
+        Process.run('explorer.exe', ['/select,', path.replaceAll('/', r'\')]);
+      } else if (Platform.isMacOS) {
+        Process.run('open', ['-R', path]);
+      } else {
+        final dir = File(path).parent.path;
+        Process.run('xdg-open', [dir]);
+      }
+    } catch (_) {}
   }
 
   @override
@@ -165,7 +214,7 @@ class _FileFusionDesktopHomeState extends State<FileFusionDesktopHome> {
               widget.coreController.clearInspections();
             },
           ),
-          if (_activeJobId != null)
+          if (_activeJobId != null && !_isJobComplete)
             CommandItem(
               id: 'desktop_cancel_job',
               title: 'Cancel Active Batch Job',
@@ -190,7 +239,7 @@ class _FileFusionDesktopHomeState extends State<FileFusionDesktopHome> {
               onToggleTheme: widget.themeController.toggleTheme,
               customCommandItems: desktopCommands,
             ),
-            // Floating Real-Time Batch Progress Overlay
+            // Floating Real-Time Batch Progress Overlay & Completion Banner
             if (_activeJobId != null)
               Positioned(
                 top: 60,
@@ -201,7 +250,16 @@ class _FileFusionDesktopHomeState extends State<FileFusionDesktopHome> {
                   progressFraction: _progressFraction,
                   stage: _currentStage,
                   currentItem: _currentItem,
+                  outputPath: _lastOutputPath,
+                  isComplete: _isJobComplete,
                   onCancel: _handleCancelJob,
+                  onDismiss: _handleDismissBanner,
+                  onOpenFile: _lastOutputPath != null
+                      ? () => _handleOpenFile(_lastOutputPath)
+                      : null,
+                  onShowInFolder: _lastOutputPath != null
+                      ? () => _handleShowInFolder(_lastOutputPath)
+                      : null,
                 ),
               ),
           ],

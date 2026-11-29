@@ -891,3 +891,16 @@
 - **Changed:** Verified clean pnpm v10 execution with frozen lockfile, 0 errors/warnings on `svelte-check`, 63/63 passing web tests, 16/16 passing WASM tests, and full production static build generation.
 - **Changed:** Verified 100% test pass rate across Rust (245/245), Flutter UI (42/42), Desktop (5/5), and Mobile (6/6).
 
+---
+
+## [1.0.1-ci.8] — 2026-11-29
+
+### Native CLI Process Bridge, Real File Inspection & Persistent Batch Completion Feedback
+- **Added:** Implemented `CliProcessFileFusionBridge` (`apps/desktop/lib/src/cli_bridge.dart`), implementing `FileFusionBridge` by locating and executing the native `filefusion` Rust binary with fallback path search across debug, release, executable siblings, and system PATH.
+- **Fixed:** Replaced `InMemoryFileFusionBridge` in `apps/desktop/lib/main.dart` with `CliProcessFileFusionBridge`, eliminating mock 0 ms execution and hardcoded 1.0 KB intake file sizes.
+- **Added:** Wired real-time streaming batch execution for compression (`compress <source> --profile <preset>`), conversion (`convert <source> --to <target>`), PDF processing (`pdf compress`, `pdf merge`, `pdf scrub`), archive creation (`archive pack`), and system health probing (`doctor`).
+- **Added:** Enhanced `DesktopProgressBanner` with persistent completion status (`isComplete = true`), output artifact path reveal, "Open File" system integration, and "Show in Folder" Explorer/Finder reveal actions.
+- **Fixed:** Aligned `_buildCliArgs` with native clap schemas for `pdf merge`, `archive create`, and `repair`, removed simulated delays, and added `apps/desktop/test/cli_bridge_test.dart` unit tests verifying CLI argument generation parity.
+- **Changed:** Verified 100% test pass rate across all workspace test suites: Rust (245/245), Flutter UI (42/42), Desktop (11/11 across 2 suites), Mobile (6/6), Web (63/63), and WASM (16/16).
+
+

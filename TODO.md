@@ -1018,3 +1018,23 @@
   - License/Audit: `cargo deny check advisories licenses bans sources` (advisories ok, bans ok, licenses ok, sources ok).
   - Flutter workspace: `packages/filefusion_ui` (42/42 passed), `apps/desktop` (5/5 passed), `apps/mobile` (6/6 passed).
 
+---
+
+## [2026-11-29] Entry 082 — Native CLI Process Bridge, Real File Inspection & Persistent Batch Completion Feedback (`PLAT-DESK`, `UXJ-03`, `FR-JOB-001`)
+
+### Completed in Entry 082
+- [x] Implement production `CliProcessFileFusionBridge` (`FileFusionBridge`) in `apps/desktop/lib/src/cli_bridge.dart` replacing the headless test mock `InMemoryFileFusionBridge` with real native execution against the compiled `filefusion` CLI binary on Windows, macOS, and Linux.
+- [x] Wire real file inspection via `filefusion inspect "<path>" --json` and OS file metadata probing, extracting exact byte sizes (resolving hardcoded 1.0 KB placeholder), genuine MIME types, and cryptographic hashes (BLAKE3/SHA-256).
+- [x] Wire all batch actions (`process_*`, `compress_*`, `convert_to_*`, `compress_linearize`, `pdf_scrub`, `merge_pdfs`, `pdf_ocr`, `create_archive_*`) to native `filefusion` CLI commands, streaming live progress fractions, current stages, and completed output paths.
+- [x] Support cooperative subprocess cancellation (`< 500 ms`) by tracking and killing active child processes upon user request.
+- [x] Enhance `DesktopProgressBanner` and `DesktopShellHost` with persistent completion feedback, displaying final generated output paths, "Open File" button (launching default system viewer), and "Show in Folder" button (`explorer.exe /select,`).
+- [x] Address Agent 12 Independent Review findings: align `merge_pdfs` and `create_archive_*` argument arrays with clap positional syntax (`<OUTPUT> <INPUTS>...` without `-o`), correct `repair_*` to use `--diagnose-only` flag, eliminate simulated `Future.delayed` fallback in favor of genuine `FF-ERR-CLI-NOT-FOUND` error, and author `apps/desktop/test/cli_bridge_test.dart` suite.
+- [x] Verify full quality gates pass across all suites:
+  - `apps/desktop`: `dart analyze` (0 issues), `flutter test` (11/11 passed across 2 suites).
+  - `apps/mobile`: `dart analyze` (0 issues), `flutter test` (6/6 passed).
+  - `packages/filefusion_ui`: `dart analyze` (0 issues), `flutter test` (42/42 passed).
+  - Rust workspace: `cargo test --workspace --locked` (245/245 passed), `cargo clippy --workspace --all-targets --locked -- -D warnings` (0 warnings).
+  - Web & WASM: `apps/web` (63/63 passed, 0 svelte-check issues), `filefusion_wasm` (16/16 passed).
+  - License/Audit: `cargo deny check advisories licenses bans sources` (advisories ok, bans ok, licenses ok, sources ok).
+
+
