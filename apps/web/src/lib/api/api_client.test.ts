@@ -42,7 +42,7 @@ describe('Stage 10 REST API Offload Client', () => {
 
   it('handles offline / unreachable endpoints gracefully during health check', async () => {
     // Mock network failure (offline)
-    global.fetch = vi.fn().mockRejectedValue(new Error('Failed to fetch'));
+    (globalThis as any).fetch = vi.fn().mockRejectedValue(new Error('Failed to fetch'));
 
     client.updateConfig({ endpointUrl: 'http://unreachable-server.test/api/v1' });
     const health = await client.checkHealth();
@@ -54,7 +54,7 @@ describe('Stage 10 REST API Offload Client', () => {
   });
 
   it('successfully parses health check response when server is reachable', async () => {
-    global.fetch = vi.fn().mockResolvedValue({
+    (globalThis as any).fetch = vi.fn().mockResolvedValue({
       ok: true,
       json: async () => ({
         status: 'ok',
@@ -75,7 +75,7 @@ describe('Stage 10 REST API Offload Client', () => {
     let capturedHeaders: any;
     let capturedBody: any;
 
-    global.fetch = vi.fn().mockImplementation((url, init) => {
+    (globalThis as any).fetch = vi.fn().mockImplementation((url, init) => {
       capturedHeaders = init.headers;
       capturedBody = JSON.parse(init.body);
       return Promise.resolve({
