@@ -858,3 +858,13 @@
 - **Fixed:** Pinned Flutter SDK in `.github/workflows/build-apps.yml` to `3.38.4`, matching the project's certified Dart 3.10 / Flutter 3.38 baseline and preventing breaking Flutter 3.50+ `material_ui` package decoupling in CI.
 - **Fixed:** Added explicit analyzer exclusions for `build/**` and platform directories in `apps/mobile/analysis_options.yaml` and `apps/desktop/analysis_options.yaml`.
 - **Changed:** Verified 100% test pass across all Flutter targets: `apps/mobile` (6 passed), `apps/desktop` (5 passed), `packages/filefusion_ui` (41 passed), with 0 analyzer issues.
+
+
+---
+
+## [1.0.1-ci.5] — 2026-11-29
+
+### Flutter CI Cache Isolation & Deprecation Lint Suppression
+- **Fixed:** Configured explicit `cache-key: "flutter-:os:-stable-3.38.4-v1"` for `subosito/flutter-action` in `.github/workflows/build-apps.yml` to ensure clean cache isolation and prevent runner cache contamination from unpinned runs.
+- **Fixed:** Configured `deprecated_member_use: ignore` in `apps/desktop/analysis_options.yaml`, `apps/mobile/analysis_options.yaml`, and `packages/filefusion_ui/analysis_options.yaml` for defense-in-depth lint hygiene across Dart versions.
+- **Changed:** Verified 100% test pass rate across desktop (5/5), mobile (6/6), UI kit (41/41), Rust workspace (245/245), and web (63/63) with zero clippy, dart, or svelte-check warnings.

@@ -333,6 +333,7 @@ jobs:
           channel: stable
           flutter-version: "3.38.4"
           cache: true
+          cache-key: "flutter-:os:-stable-3.38.4-v1"
 
       - name: Build & stage Flutter target or Rust FFI foundation
         shell: bash

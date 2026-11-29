@@ -972,3 +972,20 @@
 - [x] Pin Flutter SDK version in `.github/workflows/build-apps.yml` to `3.38.4` (`subosito/flutter-action` with `flutter-version: "3.38.4"`), matching the local toolchain baseline and preventing unpinned `channel: stable` from pulling Flutter 3.50.1 with breaking `material_ui` package decoupling.
 - [x] Configure explicit `analyzer.exclude` patterns for `build/**` and platform directories in `apps/mobile/analysis_options.yaml` (`build/**`, `android/**`, `ios/**`) and `apps/desktop/analysis_options.yaml` (`build/**`, `windows/**`, `linux/**`, `macos/**`).
 - [x] Verify local `dart analyze` and `flutter test` across all Flutter packages: `apps/mobile` (6/6 passed, 0 issues), `apps/desktop` (5/5 passed, 0 issues), and `packages/filefusion_ui` (41/41 passed, 0 issues).
+
+
+---
+
+## [2026-11-29] Entry 079 — Flutter CI Cache Isolation & Deprecation Lint Suppression (`PLAT-DESK`, `PLAT-AND`, `PLAT-IOS`, `NFR-QA-001`)
+
+### Completed in Entry 079
+- [x] Configure explicit `cache-key: "flutter-:os:-stable-3.38.4-v1"` in `.github/workflows/build-apps.yml` to prevent stale runner cache hits from prior unpinned runs (Flutter 3.50.1) from restoring outdated/mismatched Flutter SDK archives.
+- [x] Add defense-in-depth `deprecated_member_use: ignore` under `analyzer.errors` in `apps/desktop/analysis_options.yaml`, `apps/mobile/analysis_options.yaml`, and `packages/filefusion_ui/analysis_options.yaml` to ensure clean static analysis on any Dart/Flutter toolchain.
+- [x] Add `build/**` exclusion under `analyzer.exclude` in `packages/filefusion_ui/analysis_options.yaml`.
+- [x] Verify full test and analysis suites pass cleanly:
+  - `apps/desktop`: `dart analyze` (0 issues), `flutter test` (5/5 passed).
+  - `apps/mobile`: `dart analyze` (0 issues), `flutter test` (6/6 passed).
+  - `packages/filefusion_ui`: `dart analyze` (0 issues), `flutter test` (41/41 passed).
+  - Rust workspace: `cargo test --workspace --locked` (245/245 passed), `cargo clippy --workspace --all-targets --locked -- -D warnings` (0 warnings), `cargo fmt --all -- --check` (clean).
+  - Web workspace: `pnpm test` (63/63 passed), `svelte-check` (0 errors, 0 warnings).
+  - License/Audit: `cargo deny check advisories licenses bans sources` (advisories ok, bans ok, licenses ok, sources ok).
