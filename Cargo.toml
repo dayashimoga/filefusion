@@ -72,22 +72,22 @@ xxhash-rust = { version = "0.8", features = ["xxh64"] }
 zip = { version = "9.9", default-features = false, features = ["deflate-flate2", "aes-crypto", "time"] }
 zstd = "0.14"
 
-file-core = { path = "crates/file-core" }
-codec-registry = { path = "crates/codec-registry" }
-hardware-acceleration = { path = "crates/hardware-acceleration" }
-quality-engine = { path = "crates/quality-engine" }
-validation-engine = { path = "crates/validation-engine" }
-compression-core = { path = "crates/compression-core" }
-compression-image = { path = "crates/compression-image" }
-compression-archive = { path = "crates/compression-archive" }
-compression-audio = { path = "crates/compression-audio" }
-compression-video = { path = "crates/compression-video" }
-compression-pdf = { path = "crates/compression-pdf" }
-compression-office = { path = "crates/compression-office" }
-optimization-engine = { path = "crates/optimization-engine" }
-conversion-core = { path = "crates/conversion-core" }
-ai-engine = { path = "crates/ai-engine" }
-job-manager = { path = "crates/job-manager" }
+file-core = { path = "crates/file-core", default-features = false }
+codec-registry = { path = "crates/codec-registry", default-features = false }
+hardware-acceleration = { path = "crates/hardware-acceleration", default-features = false }
+quality-engine = { path = "crates/quality-engine", default-features = false }
+validation-engine = { path = "crates/validation-engine", default-features = false }
+compression-core = { path = "crates/compression-core", default-features = false }
+compression-image = { path = "crates/compression-image", default-features = false }
+compression-archive = { path = "crates/compression-archive", default-features = false }
+compression-audio = { path = "crates/compression-audio", default-features = false }
+compression-video = { path = "crates/compression-video", default-features = false }
+compression-pdf = { path = "crates/compression-pdf", default-features = false }
+compression-office = { path = "crates/compression-office", default-features = false }
+optimization-engine = { path = "crates/optimization-engine", default-features = false }
+conversion-core = { path = "crates/conversion-core", default-features = false }
+ai-engine = { path = "crates/ai-engine", default-features = false }
+job-manager = { path = "crates/job-manager", default-features = false }
 
 [workspace.lints.rust]
 unsafe_code = "forbid"
