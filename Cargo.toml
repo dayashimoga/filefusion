@@ -86,8 +86,8 @@ compression-pdf = { path = "crates/compression-pdf", default-features = false }
 compression-office = { path = "crates/compression-office", default-features = false }
 optimization-engine = { path = "crates/optimization-engine", default-features = false }
 conversion-core = { path = "crates/conversion-core", default-features = false }
-ai-engine = { path = "crates/ai-engine", default-features = false }
-job-manager = { path = "crates/job-manager", default-features = false }
+ai-engine = { path = "crates/ai-engine" }
+job-manager = { path = "crates/job-manager" }
 
 [workspace.lints.rust]
 unsafe_code = "forbid"

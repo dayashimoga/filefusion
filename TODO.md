@@ -936,3 +936,18 @@
   - Remove unused `compression-core` from `packages/filefusion_wasm/Cargo.toml`.
   - Document all `ApiKeyRecord` struct fields in `apps/api/src/auth/store.rs` satisfying doc checks.
 - [x] Verify clean formatting (`cargo fmt --all -- --check`), 0 Clippy warnings (`cargo clippy --workspace --all-targets --locked -- -D warnings`), and 100% test pass (`cargo test --workspace --locked`, 245 passed).
+
+
+---
+
+## [2026-11-29] Entry 076 — Linux CI sbom_smoke Test Fix, Manifest Dependency Cleanup & job-manager Default Feature Integrity (`PLAT-LIN`, `PLAT-WIN`, `NFR-QA-001`)
+
+### Completed in Entry 076
+- [x] Fix cross-platform binary path resolution in `apps/cli/tests/sbom_smoke.rs` using canonical compile-time `env!("CARGO_BIN_EXE_filefusion")` to resolve `failed to execute sbom audit: Os { code: 2, kind: NotFound }` on Linux CI runners.
+- [x] Clean up remaining modern Cargo manifest unused-dependency warnings:
+  - Remove unused `codec-registry` dependency and propagate empty `native-process = []` in `crates/compression-office/Cargo.toml`.
+  - Remove unused `codec-registry` dependency and propagate empty `native-process = []` in `crates/compression-pdf/Cargo.toml`.
+  - Remove unused `quality-engine` and `validation-engine` dependencies and feature references from `packages/filefusion_wasm/Cargo.toml`.
+- [x] Restore default feature inheritance for `job-manager` and `ai-engine` in root `Cargo.toml` (removing inadvertent `default-features = false` from crates not requiring it), and explicitly declare `features = ["native-logging", "native-process", "native-scheduler", "rayon-parallel"]` in `apps/cli/Cargo.toml` to guarantee `pdf_ocr` and related capability methods remain available.
+- [x] Clear 66.4 GiB accumulated build cache on drive H via `cargo clean` to eliminate LLVM linker disk space exhaustion.
+- [x] Verify clean formatting (`cargo fmt --all -- --check`), 0 Clippy warnings (`cargo clippy --workspace --all-targets --locked -- -D warnings`), `cargo metadata --all-features` 0 errors, and 100% workspace test pass (`cargo test --workspace --locked`).

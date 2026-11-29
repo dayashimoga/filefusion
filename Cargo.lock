@@ -710,7 +710,6 @@ dependencies = [
 name = "compression-office"
 version = "0.1.0-alpha.1"
 dependencies = [
- "codec-registry",
  "compression-core",
  "compression-image",
  "file-core",
@@ -726,7 +725,6 @@ dependencies = [
 name = "compression-pdf"
 version = "0.1.0-alpha.1"
 dependencies = [
- "codec-registry",
  "compression-core",
  "compression-image",
  "file-core",
@@ -1135,10 +1133,8 @@ version = "0.1.0-alpha.1"
 dependencies = [
  "codec-registry",
  "file-core",
- "quality-engine",
  "serde",
  "serde_json",
- "validation-engine",
 ]
 
 [[package]]

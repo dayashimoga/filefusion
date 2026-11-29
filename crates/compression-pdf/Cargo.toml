@@ -11,11 +11,10 @@ authors.workspace = true
 [features]
 default = ["native-logging", "native-process"]
 native-logging = ["compression-core/native-logging", "compression-image/native-logging", "file-core/native-logging", "quality-engine/native-logging"]
-native-process = ["codec-registry/native-probe"]
+native-process = []
 wasm = ["compression-core/wasm", "compression-image/wasm", "file-core/wasm", "lopdf/wasm_js", "quality-engine/wasm", "validation-engine/wasm"]
 
 [dependencies]
-codec-registry = { workspace = true, default-features = false }
 compression-core = { workspace = true, default-features = false }
 compression-image = { workspace = true, default-features = false }
 file-core = { workspace = true, default-features = false }

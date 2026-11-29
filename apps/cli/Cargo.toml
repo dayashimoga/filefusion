@@ -17,7 +17,7 @@ ai-engine.workspace = true
 clap.workspace = true
 file-core.workspace = true
 filefusion-api = { path = "../api" }
-job-manager.workspace = true
+job-manager = { workspace = true, features = ["native-logging", "native-process", "native-scheduler", "rayon-parallel"] }
 serde.workspace = true
 serde_json.workspace = true
 tokio = { workspace = true, features = ["macros", "rt-multi-thread"] }

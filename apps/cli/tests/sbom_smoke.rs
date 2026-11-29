@@ -6,16 +6,7 @@ use std::fs;
 use std::process::Command;
 
 fn cli_binary_path() -> std::path::PathBuf {
-    let mut path = std::env::current_exe().expect("current test binary path");
-    path.pop();
-    if path.ends_with("deps") {
-        path.pop();
-    }
-    path.push("filefusion.exe");
-    if !path.exists() {
-        path.set_extension("");
-    }
-    path
+    std::path::PathBuf::from(env!("CARGO_BIN_EXE_filefusion"))
 }
 
 #[test]

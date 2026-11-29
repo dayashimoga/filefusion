@@ -16,17 +16,13 @@ default = []
 wasm = [
     "codec-registry/wasm",
     "file-core/wasm",
-    "quality-engine/wasm",
-    "validation-engine/wasm",
 ]
 
 [dependencies]
 codec-registry = { workspace = true, default-features = false }
 file-core = { workspace = true, default-features = false }
-quality-engine = { workspace = true, default-features = false }
 serde = { workspace = true }
 serde_json = { workspace = true }
-validation-engine = { workspace = true, default-features = false }
 
 [lints]
 workspace = true

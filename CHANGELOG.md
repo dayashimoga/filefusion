@@ -824,3 +824,17 @@
   - Moved test-only crates `quality-engine` and `validation-engine` into `[dev-dependencies]` in `compression-core`.
   - Documented `ApiKeyRecord` fields in `apps/api/src/auth/store.rs`.
 - **Changed:** Full workspace test suite passes with 0 warnings: `cargo test --workspace --locked` (245 passed) and `cargo clippy --workspace --all-targets --locked -- -D warnings` (0 warnings).
+
+
+---
+
+## [1.0.1-ci.2] — 2026-11-29
+
+### Linux CI sbom_smoke Test Fix, Manifest Dependency Cleanup & job-manager Default Feature Integrity
+- **Fixed:** Resolved Linux CI test failure in `apps/cli/tests/sbom_smoke.rs` by switching CLI binary resolution from `std::env::current_exe()` + `filefusion.exe` probing to canonical compile-time `env!("CARGO_BIN_EXE_filefusion")`, resolving `Os { code: 2, kind: NotFound }` on Linux.
+- **Fixed:** Cleaned up remaining modern Cargo manifest unused-dependency warnings:
+  - Removed unused `codec-registry` dependency from `crates/compression-office/Cargo.toml`.
+  - Removed unused `codec-registry` dependency from `crates/compression-pdf/Cargo.toml`.
+  - Removed unused `quality-engine` and `validation-engine` dependencies and feature references from `packages/filefusion_wasm/Cargo.toml`.
+- **Fixed:** Restored default feature inheritance for `job-manager` and `ai-engine` in root `Cargo.toml`, ensuring default features (`native-process`, `native-scheduler`, `rayon-parallel`, `native-logging`) remain enabled for workspace members, and explicitly declared in `apps/cli/Cargo.toml` for `pdf_ocr` support.
+- **Changed:** Full workspace test suite passes with 0 warnings: `cargo test --workspace --locked`, `cargo clippy --workspace --all-targets --locked -- -D warnings`, `cargo fmt --all -- --check`, and `cargo metadata --all-features`.
