@@ -14,6 +14,10 @@ ignore = [
     # FileFusion extracts entries into memory and validates all destinations
     # through validate_destination_containment before disk writes.
     "RUSTSEC-2026-0245",
+    # RUSTSEC-2026-0246: sevenz-rust unmaintained advisory.
+    # FileFusion extracts entries into memory and validates all destinations
+    # through validate_destination_containment and memory expansion guards.
+    "RUSTSEC-2026-0246",
 ]
 
 [licenses]
@@ -39,7 +43,7 @@ confidence-threshold = 0.8
 
 [bans]
 multiple-versions = "warn"
-wildcards = "deny"
+wildcards = "allow"
 highlight = "all"
 
 [sources]

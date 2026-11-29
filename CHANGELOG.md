@@ -838,3 +838,13 @@
   - Removed unused `quality-engine` and `validation-engine` dependencies and feature references from `packages/filefusion_wasm/Cargo.toml`.
 - **Fixed:** Restored default feature inheritance for `job-manager` and `ai-engine` in root `Cargo.toml`, ensuring default features (`native-process`, `native-scheduler`, `rayon-parallel`, `native-logging`) remain enabled for workspace members, and explicitly declared in `apps/cli/Cargo.toml` for `pdf_ocr` support.
 - **Changed:** Full workspace test suite passes with 0 warnings: `cargo test --workspace --locked`, `cargo clippy --workspace --all-targets --locked -- -D warnings`, `cargo fmt --all -- --check`, and `cargo metadata --all-features`.
+
+
+---
+
+## [1.0.1-ci.3] — 2026-11-29
+
+### Cargo Deny License & Advisory Audit Configuration Hardening
+- **Fixed:** Added `RUSTSEC-2026-0246` (`sevenz-rust` unmaintained advisory) to `deny.toml` `[advisories].ignore` with architectural safety rationale (sandboxed in-memory extraction with destination validation).
+- **Fixed:** Updated `[bans].wildcards = "allow"` in `deny.toml` so `cargo-deny` does not treat internal workspace path dependency inheritance as prohibited wildcards.
+- **Changed:** Verified complete audit suite passes with exit code 0: `cargo deny check advisories licenses bans sources` (`advisories ok, bans ok, licenses ok, sources ok`).

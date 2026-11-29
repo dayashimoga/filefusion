@@ -951,3 +951,14 @@
 - [x] Restore default feature inheritance for `job-manager` and `ai-engine` in root `Cargo.toml` (removing inadvertent `default-features = false` from crates not requiring it), and explicitly declare `features = ["native-logging", "native-process", "native-scheduler", "rayon-parallel"]` in `apps/cli/Cargo.toml` to guarantee `pdf_ocr` and related capability methods remain available.
 - [x] Clear 66.4 GiB accumulated build cache on drive H via `cargo clean` to eliminate LLVM linker disk space exhaustion.
 - [x] Verify clean formatting (`cargo fmt --all -- --check`), 0 Clippy warnings (`cargo clippy --workspace --all-targets --locked -- -D warnings`), `cargo metadata --all-features` 0 errors, and 100% workspace test pass (`cargo test --workspace --locked`).
+
+
+---
+
+## [2026-11-29] Entry 077 — Cargo Deny Audit Configuration Hardening (`ADR-002`, `NFR-SEC-001`, `MOD-RULE-05`)
+
+### Completed in Entry 077
+- [x] Configure `RUSTSEC-2026-0246` (`sevenz-rust` unmaintained advisory) in `deny.toml` `[advisories].ignore` with architectural justification (isolated purely within `compression-archive` under path traversal containment and strict memory/expansion limits).
+- [x] Configure `wildcards = "allow"` under `[bans]` in `deny.toml` to prevent `cargo-deny` from falsely rejecting local intra-workspace path dependency inheritance as wildcards.
+- [x] Verify local `cargo-deny 0.22.2` execution (`cargo deny --manifest-path ./Cargo.toml --all-features check advisories licenses bans sources`) passes 100% cleanly (`advisories ok, bans ok, licenses ok, sources ok`, exit code 0).
+- [x] Verify `tests/security/license_and_sbom_tests.rs` (7/7 passed) and `apps/cli/tests/sbom_smoke.rs` (2/2 passed) continue to pass cleanly.
