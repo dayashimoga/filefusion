@@ -219,6 +219,40 @@ class DesktopProgressBanner extends StatelessWidget {
                 ],
               ),
             ),
+          ] else if (isComplete && (outputPath == null || outputPath!.isEmpty)) ...[
+            const SizedBox(height: FileFusionSpacing.xs),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+              decoration: BoxDecoration(
+                color: (isDark ? Colors.black : Colors.white).withValues(alpha: 0.3),
+                borderRadius: BorderRadius.circular(4),
+              ),
+              child: Row(
+                children: [
+                  Icon(
+                    Icons.info_outline_rounded,
+                    size: 14,
+                    color: isDark
+                        ? FileFusionColors.darkSecondary
+                        : FileFusionColors.lightSecondary,
+                  ),
+                  const SizedBox(width: FileFusionSpacing.xs),
+                  Expanded(
+                    child: Text(
+                      'Original retained untouched (already optimal, 0% savings)',
+                      style: FileFusionTypography.monoStyle(
+                        fontSize: 11,
+                        color: isDark
+                            ? FileFusionColors.darkTextSecondary
+                            : FileFusionColors.lightTextSecondary,
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                ],
+              ),
+            ),
           ],
           if (!isComplete) ...[
             const SizedBox(height: FileFusionSpacing.xs),

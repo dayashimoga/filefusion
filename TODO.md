@@ -1038,3 +1038,18 @@
   - License/Audit: `cargo deny check advisories licenses bans sources` (advisories ok, bans ok, licenses ok, sources ok).
 
 
+
+---
+
+## [2026-11-29] Entry 083 — Lossy Prescreening Fix, No-Op Optimal UI Feedback & Desktop CI Binary Bundling (`FR-CMP-001`, `FR-CMP-002`, `PLAT-DESK`, `CI-PACK`)
+
+### Completed in Entry 083
+- [x] Fix false no-op prescreening in `crates/compression-core/src/lib.rs` (`prescreen_incompressible_noop`): ensure lossy profiles (`Balanced`, `Web`, `Extreme`) on raster images, audio, video, and rich documents are not falsely classified as incompressible no-ops. Verified `download.jpg` (4.07 MB) now compresses to 1.14 MB (72% size reduction, SSIM 0.9936).
+- [x] Add `is_lossless()` helper to `CompressionProfile` in `crates/file-core/src/pipeline.rs`.
+- [x] Eliminate fake output path invention in `apps/desktop/lib/src/cli_bridge.dart` on no-op: check `status == 'no_op_retained_original'`, set `itemOutputPath = null`, and emit explicit stage text (`Original retained: File is already optimally compressed`).
+- [x] Enhance `DesktopProgressBanner` and `DesktopShellHost` to handle `outputPath == null` upon completion with a clean info banner ("Original retained untouched (already optimal, 0% savings)"), hiding "Open File" and "Show in Folder" buttons when no file was written.
+- [x] Bundle native `filefusion` CLI binary in `.github/workflows/build-apps.yml` for Windows, Linux, and macOS desktop distributions alongside `filefusion_desktop.exe`.
+- [x] Verify full quality gates pass across all workspace test suites:
+  - `apps/desktop`: `dart analyze` (0 issues), `flutter test` (11/11 passed across 2 suites).
+  - Rust workspace: `cargo test --workspace --locked` (245/245 passed), `cargo clippy --workspace --all-targets --locked -- -D warnings` (0 warnings).
+  - License/Audit: `cargo deny check advisories licenses bans sources` (advisories ok, bans ok, licenses ok, sources ok).

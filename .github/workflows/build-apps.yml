@@ -366,15 +366,27 @@ jobs:
             case "${{ matrix.target }}" in
               windows)
                 flutter build windows $FLUTTER_MODE
+                pushd ../..
+                cargo build -p filefusion-cli $PROFILE_FLAG --locked
+                popd
                 cp -R build/windows/x64/runner/*/ "../../${STAGE_DIR}/"
+                cp "../../target/${TARGET_SUBDIR}/filefusion.exe" "../../${STAGE_DIR}/" || cp "../../target/release/filefusion.exe" "../../${STAGE_DIR}/" || cp "../../target/debug/filefusion.exe" "../../${STAGE_DIR}/" || true
                 ;;
               linux)
                 flutter build linux $FLUTTER_MODE
+                pushd ../..
+                cargo build -p filefusion-cli $PROFILE_FLAG --locked
+                popd
                 cp -R build/linux/*/release/bundle/* "../../${STAGE_DIR}/" 2>/dev/null || cp -R build/linux/*/debug/bundle/* "../../${STAGE_DIR}/"
+                cp "../../target/${TARGET_SUBDIR}/filefusion" "../../${STAGE_DIR}/" || cp "../../target/release/filefusion" "../../${STAGE_DIR}/" || cp "../../target/debug/filefusion" "../../${STAGE_DIR}/" || true
                 ;;
               macos)
                 flutter build macos $FLUTTER_MODE
+                pushd ../..
+                cargo build -p filefusion-cli $PROFILE_FLAG --locked
+                popd
                 cp -R build/macos/Build/Products/*/*.app "../../${STAGE_DIR}/"
+                cp "../../target/${TARGET_SUBDIR}/filefusion" "../../${STAGE_DIR}/" || cp "../../target/release/filefusion" "../../${STAGE_DIR}/" || cp "../../target/debug/filefusion" "../../${STAGE_DIR}/" || true
                 ;;
               android)
                 flutter build apk $FLUTTER_MODE

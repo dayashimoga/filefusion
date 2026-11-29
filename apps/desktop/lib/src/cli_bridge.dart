@@ -235,6 +235,7 @@ class CliProcessFileFusionBridge implements FileFusionBridge {
 
       String? itemOutputPath;
       FrbError? itemError;
+      bool isNoOp = false;
 
       if (cli != null) {
         try {
@@ -256,10 +257,18 @@ class CliProcessFileFusionBridge implements FileFusionBridge {
             if (outStr.startsWith('{') && outStr.endsWith('}')) {
               try {
                 final json = jsonDecode(outStr) as Map<String, dynamic>;
-                itemOutputPath = json['output_path'] as String?;
+                final status = json['status'] as String?;
+                if (status == 'no_op_retained_original') {
+                  isNoOp = true;
+                  itemOutputPath = null;
+                } else {
+                  itemOutputPath = json['output_path'] as String?;
+                }
               } catch (_) {}
             }
-            itemOutputPath ??= _inferOutputPath(inputPath, request.action);
+            if (!isNoOp) {
+              itemOutputPath ??= _inferOutputPath(inputPath, request.action);
+            }
           } else {
             final errStr = stderrBuf.toString().trim();
             final outStr = stdoutBuf.toString().trim();
@@ -303,17 +312,26 @@ class CliProcessFileFusionBridge implements FileFusionBridge {
       final isLast = i + 1 == total;
       final fraction = (i + 1) / total;
 
+      String stageText;
+      if (itemError != null) {
+        stageText = isLast ? 'Completed with errors' : 'Error on item ${i + 1} of $total';
+      } else if (isNoOp) {
+        stageText = isLast
+            ? (total > 1 ? 'Batch complete: Optimal original retained' : 'Original retained: File is already optimally compressed')
+            : 'Retained original for item ${i + 1}';
+      } else {
+        stageText = isLast ? 'Completed Successfully' : 'Processed item ${i + 1} of $total';
+      }
+
       yield FrbProgressEvent(
         jobId: request.jobId,
-        stage: isLast
-            ? (itemError != null ? 'Completed with errors' : 'Completed Successfully')
-            : 'Processed item ${i + 1} of $total',
+        stage: stageText,
         itemIndex: i,
         totalItems: total,
         currentPath: inputPath,
         fractionComplete: fraction,
         isComplete: isLast,
-        outputPath: itemOutputPath ?? lastOutputPath,
+        outputPath: itemOutputPath ?? (isNoOp ? null : lastOutputPath),
         error: itemError,
       );
     }

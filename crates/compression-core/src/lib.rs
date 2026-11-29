@@ -105,6 +105,21 @@ pub fn prescreen_incompressible_noop(
     if !req.no_op_if_larger || !is_same_format(input, req) {
         return None;
     }
+    // Lossy profiles on raster images, audio, video, or rich documents re-encode with lower quality/higher quantization.
+    // They MUST NOT be prescreened as incompressible!
+    if !req.profile.is_lossless() {
+        if let Some(classification) = input.inspection.classification.as_ref() {
+            if matches!(
+                classification.domain,
+                file_core::ProcessingDomain::RasterImage
+                    | file_core::ProcessingDomain::VideoMedia
+                    | file_core::ProcessingDomain::AudioMedia
+                    | file_core::ProcessingDomain::DocumentOrEbook
+            ) {
+                return None;
+            }
+        }
+    }
     let classification = input.inspection.classification.as_ref()?;
     if matches!(
         classification.compressibility,

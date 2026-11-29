@@ -634,6 +634,12 @@ impl CompressionProfile {
             Self::ArchivalColdStorage => "archival",
         }
     }
+
+    /// Returns `true` if this profile demands bit-exact or visually lossless retention.
+    #[must_use]
+    pub const fn is_lossless(self) -> bool {
+        matches!(self, Self::LosslessMaximum)
+    }
 }
 
 /// Compression execution result status (`FF-CTR-001` §3.1).

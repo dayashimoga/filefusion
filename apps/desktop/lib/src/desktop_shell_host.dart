@@ -123,7 +123,9 @@ class _FileFusionDesktopHomeState extends State<FileFusionDesktopHome> {
         setState(() {
           _isJobComplete = true;
           _progressFraction = 1.0;
-          if (_currentStage == 'Initializing' || !_currentStage.contains('Completed')) {
+          if (_currentStage == 'Initializing' ||
+              (!_currentStage.contains('Completed') &&
+                  !_currentStage.toLowerCase().contains('retained'))) {
             _currentStage = 'Completed Successfully';
           }
         });

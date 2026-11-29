@@ -904,3 +904,14 @@
 - **Changed:** Verified 100% test pass rate across all workspace test suites: Rust (245/245), Flutter UI (42/42), Desktop (11/11 across 2 suites), Mobile (6/6), Web (63/63), and WASM (16/16).
 
 
+---
+
+## [1.0.1-ci.9] — 2026-11-29
+
+### Lossy Prescreening Fix, No-Op Optimal UI Feedback & Desktop CI Binary Bundling
+- **Fixed:** Corrected false no-op prescreening in `crates/compression-core/src/lib.rs` (`prescreen_incompressible_noop`), preventing lossy compression requests (`Balanced`, `Web`, `Extreme`) on raster images, audio, video, and documents from prematurely aborting as incompressible no-ops. Verified `download.jpg` shrinks by 72% (from 4.07 MB to 1.14 MB, SSIM 0.9936).
+- **Added:** Implemented `is_lossless()` predicate on `CompressionProfile` in `crates/file-core/src/pipeline.rs`.
+- **Fixed:** Eliminated fake output path invention in `apps/desktop/lib/src/cli_bridge.dart` on genuine no-ops (`status == 'no_op_retained_original'`). Now accurately leaves `outputPath = null` and emits informative stage status.
+- **Added:** Enhanced `DesktopProgressBanner` and `DesktopShellHost` to display an informational "Original retained untouched (already optimal, 0% savings)" badge with info icon when an input cannot be reduced without quality degradation, hiding "Open File" and "Show in Folder" actions.
+- **Added:** Bundled compiled native `filefusion` CLI binary into packaged desktop artifacts (`filefusion-windows-x64.zip`, Linux, macOS) in `.github/workflows/build-apps.yml`.
+- **Changed:** Verified 100% test pass rate across Rust workspace (245/245) and Flutter Desktop (11/11).
