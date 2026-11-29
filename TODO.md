@@ -1003,3 +1003,18 @@
 - [x] Add integration tests in `packages/filefusion_ui/test/filefusion_shell_test.dart` verifying that selecting every studio destination in the navigation rail correctly switches the canvas view.
 - [x] Author comprehensive technical analysis artifact reviewing compression algorithms, codecs, and container formats across all file types (`compression-architecture-and-codec-review.md`).
 - [x] Verify all quality gates pass: `cargo check`, `cargo clippy -D warnings`, `cargo deny` (0 advisories/bans), and 100% test pass across Flutter (`packages/filefusion_ui`: 42/42, `apps/desktop`: 5/5, `apps/mobile`: 6/6).
+
+---
+
+## [2026-11-29] Entry 081 — PNPM 10 Workspace Schema Conformance for Web & WASM Distribution (`PLAT-WEB`, `NFR-QA-001`)
+
+### Completed in Entry 081
+- [x] Configure explicit `packages: ['- .']` field in `apps/web/pnpm-workspace.yaml` and `packages/filefusion_wasm/pnpm-workspace.yaml` alongside `allowBuilds: esbuild: true`, conforming to pnpm v10 workspace schema requirements and eliminating `ERROR packages field missing or empty` during `pnpm --dir apps/web install --frozen-lockfile`.
+- [x] Verify local pnpm v10 installation and dependency resolution succeeds with exit code 0 under `CI=true`.
+- [x] Verify full quality gates pass across web and rust packages:
+  - `apps/web`: `svelte-check` (0 errors, 0 warnings), `pnpm test` (63/63 passed), `pnpm build` (production static build clean).
+  - `packages/filefusion_wasm`: `pnpm test` (16/16 passed).
+  - Rust workspace: `cargo test --workspace --locked` (245/245 passed), `cargo clippy --workspace --all-targets --locked -- -D warnings` (0 warnings).
+  - License/Audit: `cargo deny check advisories licenses bans sources` (advisories ok, bans ok, licenses ok, sources ok).
+  - Flutter workspace: `packages/filefusion_ui` (42/42 passed), `apps/desktop` (5/5 passed), `apps/mobile` (6/6 passed).
+

@@ -881,3 +881,13 @@
 - **Fixed:** Wired 14-studio destination dispatcher in `FileFusionShell` so selecting any studio in the left navigation rail renders that studio's unique interface rather than remaining static on the home dropzone.
 - **Added:** Added comprehensive integration tests in `filefusion_shell_test.dart` verifying all 14 studio links switch the view.
 - **Changed:** Verified 100% test pass rate across Flutter UI (42/42), Desktop (5/5), Mobile (6/6), Rust workspace (245/245), and Web (63/63).
+
+---
+
+## [1.0.1-ci.7] — 2026-11-29
+
+### PNPM 10 Workspace Schema Conformance for Web & WASM Distribution
+- **Fixed:** Added required `packages: ['- .']` array to `apps/web/pnpm-workspace.yaml` and `packages/filefusion_wasm/pnpm-workspace.yaml`, resolving pnpm v10 `ERROR packages field missing or empty` failure in GitHub Actions `build-web` job.
+- **Changed:** Verified clean pnpm v10 execution with frozen lockfile, 0 errors/warnings on `svelte-check`, 63/63 passing web tests, 16/16 passing WASM tests, and full production static build generation.
+- **Changed:** Verified 100% test pass rate across Rust (245/245), Flutter UI (42/42), Desktop (5/5), and Mobile (6/6).
+
