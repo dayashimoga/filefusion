@@ -1,0 +1,31 @@
+[package]
+name = "ai-engine"
+description = "FileFusion L4 AI intelligence crate: offline heuristics, local ONNX runtime adapter, and mandatory Privacy & Cost Consent Gate."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+
+[features]
+default = ["native-logging"]
+native-logging = [
+    "file-core/native-logging",
+]
+wasm = [
+    "file-core/wasm",
+    "validation-engine/wasm",
+]
+
+[dependencies]
+file-core = { workspace = true, default-features = false }
+validation-engine = { workspace = true, default-features = false }
+blake3.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+tracing.workspace = true
+
+[lints]
+workspace = true

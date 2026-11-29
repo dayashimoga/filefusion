@@ -15,6 +15,7 @@ members = [
     "crates/compression-office",
     "crates/optimization-engine",
     "crates/conversion-core",
+    "crates/ai-engine",
     "crates/job-manager",
     "crates/flutter-bridge",
     "apps/cli",
@@ -83,6 +84,7 @@ compression-pdf = { path = "crates/compression-pdf" }
 compression-office = { path = "crates/compression-office" }
 optimization-engine = { path = "crates/optimization-engine" }
 conversion-core = { path = "crates/conversion-core" }
+ai-engine = { path = "crates/ai-engine" }
 job-manager = { path = "crates/job-manager" }
 flutter-bridge = { path = "crates/flutter-bridge" }
 filefusion-wasm = { path = "packages/filefusion_wasm" }

@@ -59,6 +59,18 @@ pub enum ErrorCode {
     /// `FF-ERR-JOB-CANCELLED`: Active job aborted via `CancellationToken`.
     #[serde(rename = "FF-ERR-JOB-CANCELLED")]
     JobCancelled,
+    /// `FF-ERR-AI-DISABLED`: AI features are disabled by policy (`FR-AI-001`, `ADR-009`).
+    #[serde(rename = "FF-ERR-AI-DISABLED")]
+    AiDisabled,
+    /// `FF-ERR-AI-CONSENT-REQUIRED`: External provider request requires explicit user consent (`FR-AI-002`).
+    #[serde(rename = "FF-ERR-AI-CONSENT-REQUIRED")]
+    AiConsentRequired,
+    /// `FF-ERR-AI-LIMIT-EXCEEDED`: Configured token or spend cap exceeded for AI provider.
+    #[serde(rename = "FF-ERR-AI-LIMIT-EXCEEDED")]
+    AiLimitExceeded,
+    /// `FF-ERR-AI-MODEL-MISSING`: Required local model file missing or memory allocation failed.
+    #[serde(rename = "FF-ERR-AI-MODEL-MISSING")]
+    AiModelMissing,
     /// `FF-ERR-INT-INVARIANT`: Unexpected internal invariant failure.
     #[serde(rename = "FF-ERR-INT-INVARIANT")]
     IntInvariant,
@@ -79,6 +91,10 @@ impl ErrorCode {
             Self::EngMissing => "FF-ERR-ENG-MISSING",
             Self::ResMemory => "FF-ERR-RES-MEMORY",
             Self::JobCancelled => "FF-ERR-JOB-CANCELLED",
+            Self::AiDisabled => "FF-ERR-AI-DISABLED",
+            Self::AiConsentRequired => "FF-ERR-AI-CONSENT-REQUIRED",
+            Self::AiLimitExceeded => "FF-ERR-AI-LIMIT-EXCEEDED",
+            Self::AiModelMissing => "FF-ERR-AI-MODEL-MISSING",
             Self::IntInvariant => "FF-ERR-INT-INVARIANT",
         }
     }
@@ -89,9 +105,13 @@ impl ErrorCode {
         match self {
             Self::IoNotFound => ErrorCategory::Io,
             Self::FmtUnsupported | Self::FmtCorrupt | Self::FmtDrm => ErrorCategory::Input,
-            Self::SecTraversal | Self::SecBomb | Self::SecSpoofed => ErrorCategory::Security,
-            Self::EngMissing => ErrorCategory::MissingEngine,
-            Self::ResMemory => ErrorCategory::ResourceLimit,
+            Self::SecTraversal
+            | Self::SecBomb
+            | Self::SecSpoofed
+            | Self::AiDisabled
+            | Self::AiConsentRequired => ErrorCategory::Security,
+            Self::EngMissing | Self::AiModelMissing => ErrorCategory::MissingEngine,
+            Self::ResMemory | Self::AiLimitExceeded => ErrorCategory::ResourceLimit,
             Self::JobCancelled => ErrorCategory::Cancelled,
             Self::IntInvariant => ErrorCategory::Internal,
         }
@@ -101,14 +121,19 @@ impl ErrorCode {
     #[must_use]
     pub const fn exit_code(self) -> CliExitCode {
         match self {
-            Self::SecTraversal | Self::SecBomb | Self::SecSpoofed => CliExitCode::SecurityRejection,
+            Self::SecTraversal
+            | Self::SecBomb
+            | Self::SecSpoofed
+            | Self::AiDisabled
+            | Self::AiConsentRequired => CliExitCode::SecurityRejection,
             Self::JobCancelled => CliExitCode::Cancelled,
-            Self::EngMissing => CliExitCode::MissingEngine,
+            Self::EngMissing | Self::AiModelMissing => CliExitCode::MissingEngine,
             Self::IoNotFound
             | Self::FmtUnsupported
             | Self::FmtCorrupt
             | Self::FmtDrm
             | Self::ResMemory
+            | Self::AiLimitExceeded
             | Self::IntInvariant => CliExitCode::OperationalFailure,
         }
     }

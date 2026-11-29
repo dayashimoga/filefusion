@@ -64,6 +64,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "ai-engine"
+version = "0.1.0-alpha.1"
+dependencies = [
+ "blake3",
+ "file-core",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.21",
+ "tracing",
+ "validation-engine",
+]
+
+[[package]]
 name = "aligned-vec"
 version = "0.6.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
