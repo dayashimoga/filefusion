@@ -15,12 +15,10 @@ native-logging = [
 ]
 wasm = [
     "file-core/wasm",
-    "validation-engine/wasm",
 ]
 
 [dependencies]
 file-core = { workspace = true, default-features = false }
-validation-engine = { workspace = true, default-features = false }
 blake3.workspace = true
 serde.workspace = true
 serde_json.workspace = true

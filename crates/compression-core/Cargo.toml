@@ -10,14 +10,16 @@ authors.workspace = true
 
 [features]
 default = ["native-logging"]
-native-logging = ["file-core/native-logging", "quality-engine/native-logging"]
-wasm = ["file-core/wasm", "quality-engine/wasm", "validation-engine/wasm"]
+native-logging = ["file-core/native-logging"]
+wasm = ["file-core/wasm"]
 
 [dependencies]
 file-core = { workspace = true, default-features = false }
-quality-engine = { workspace = true, default-features = false }
 serde.workspace = true
-validation-engine.workspace = true
+
+[dev-dependencies]
+quality-engine = { workspace = true, default-features = false }
+validation-engine = { workspace = true, default-features = false }
 
 [lints]
 workspace = true

@@ -74,7 +74,6 @@ dependencies = [
  "serde_json",
  "thiserror 2.0.21",
  "tracing",
- "validation-engine",
 ]
 
 [[package]]
@@ -648,7 +647,6 @@ dependencies = [
  "argon2",
  "brotli",
  "chacha20poly1305",
- "codec-registry",
  "compression-core",
  "crc32fast",
  "file-core",
@@ -671,7 +669,6 @@ name = "compression-audio"
 version = "0.1.0-alpha.1"
 dependencies = [
  "claxon",
- "codec-registry",
  "compression-core",
  "file-core",
  "flacenc",
@@ -697,7 +694,6 @@ dependencies = [
 name = "compression-image"
 version = "0.1.0-alpha.1"
 dependencies = [
- "codec-registry",
  "compression-core",
  "fast_image_resize",
  "file-core",
@@ -747,7 +743,6 @@ dependencies = [
 name = "compression-video"
 version = "0.1.0-alpha.1"
 dependencies = [
- "codec-registry",
  "compression-core",
  "file-core",
  "hardware-acceleration",
@@ -782,7 +777,6 @@ dependencies = [
  "compression-core",
  "compression-image",
  "compression-office",
- "compression-pdf",
  "compression-video",
  "file-core",
  "quality-engine",
@@ -1140,7 +1134,6 @@ name = "filefusion-wasm"
 version = "0.1.0-alpha.1"
 dependencies = [
  "codec-registry",
- "compression-core",
  "file-core",
  "quality-engine",
  "serde",

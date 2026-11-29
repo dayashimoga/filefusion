@@ -49,16 +49,27 @@ impl AuthenticatedTenant {
 /// In-memory stored record for an API key.
 #[derive(Debug, Clone)]
 pub struct ApiKeyRecord {
+    /// Unique identifier of the key record.
     pub key_id: String,
+    /// Human-readable label for the key.
     pub name: String,
+    /// Tenant identity owning this key.
     pub tenant_id: String,
+    /// Display prefix for the key (e.g. `ff_live_4f8a...`).
     pub prefix: String,
+    /// BLAKE3 hash digest of the full secret token.
     pub key_hash: String,
+    /// Permission scopes granted to this key.
     pub scopes: Vec<ApiKeyScope>,
+    /// ISO 8601 creation timestamp.
     pub created_at: String,
+    /// Optional ISO 8601 expiration timestamp.
     pub expires_at: Option<String>,
+    /// Optional expiration UNIX timestamp in seconds.
     pub expires_at_secs: Option<u64>,
+    /// Optional ISO 8601 revocation timestamp.
     pub revoked_at: Option<String>,
+    /// Optional ISO 8601 timestamp of last usage.
     pub last_used_at: Option<String>,
 }
 

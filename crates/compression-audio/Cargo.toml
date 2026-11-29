@@ -16,7 +16,6 @@ wasm = ["compression-core/wasm", "file-core/wasm", "quality-engine/wasm", "valid
 
 [dependencies]
 claxon.workspace = true
-codec-registry = { workspace = true, default-features = false }
 compression-core = { workspace = true, default-features = false }
 file-core = { workspace = true, default-features = false }
 flacenc.workspace = true

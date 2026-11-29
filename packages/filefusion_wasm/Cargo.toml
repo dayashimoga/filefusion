@@ -15,7 +15,6 @@ crate-type = ["cdylib", "rlib"]
 default = []
 wasm = [
     "codec-registry/wasm",
-    "compression-core/wasm",
     "file-core/wasm",
     "quality-engine/wasm",
     "validation-engine/wasm",
@@ -23,7 +22,6 @@ wasm = [
 
 [dependencies]
 codec-registry = { workspace = true, default-features = false }
-compression-core = { workspace = true, default-features = false }
 file-core = { workspace = true, default-features = false }
 quality-engine = { workspace = true, default-features = false }
 serde = { workspace = true }

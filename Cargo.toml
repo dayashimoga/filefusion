@@ -88,8 +88,6 @@ optimization-engine = { path = "crates/optimization-engine" }
 conversion-core = { path = "crates/conversion-core" }
 ai-engine = { path = "crates/ai-engine" }
 job-manager = { path = "crates/job-manager" }
-flutter-bridge = { path = "crates/flutter-bridge" }
-filefusion-wasm = { path = "packages/filefusion_wasm" }
 
 [workspace.lints.rust]
 unsafe_code = "forbid"

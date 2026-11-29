@@ -19,7 +19,6 @@ aes-gcm.workspace = true
 argon2.workspace = true
 brotli.workspace = true
 chacha20poly1305.workspace = true
-codec-registry = { workspace = true, default-features = false }
 compression-core = { workspace = true, default-features = false }
 crc32fast.workspace = true
 file-core = { workspace = true, default-features = false }

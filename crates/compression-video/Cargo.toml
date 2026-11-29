@@ -27,7 +27,6 @@ wasm = [
 ]
 
 [dependencies]
-codec-registry = { workspace = true, default-features = false }
 compression-core = { workspace = true, default-features = false }
 file-core = { workspace = true, default-features = false }
 hardware-acceleration = { workspace = true, default-features = false }

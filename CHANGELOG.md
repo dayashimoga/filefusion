@@ -809,3 +809,18 @@
   - Security audit: `cargo audit --ignore RUSTSEC-2026-0245` (0 vulnerabilities found).
   - Formatting & lints: `cargo fmt --all -- --check` clean, 0 Clippy warnings across workspace.
 - **Changed:** Obtained Agent 12 Independent Review approval (`VERDICT: PASS`), certifying Stage 12 and full FileFusion platform production readiness.
+
+
+---
+
+## [1.0.1-ci.1] — 2026-11-29
+
+### Cross-Platform CI Linux Test Fix & Manifest Warning Hygiene
+- **Fixed:** Resolved Linux CI test failure in `apps/cli/tests/release_certification_smoke.rs` by switching CLI binary resolution to compile-time `env!("CARGO_BIN_EXE_filefusion")` and gracefully skipping post-build release bundle verification during pre-packaging test runs.
+- **Fixed:** Eliminated all modern Cargo manifest warnings across workspace:
+  - Removed unused workspace dependencies `filefusion-wasm` and `flutter-bridge` from root `Cargo.toml`.
+  - Added explicit `[lints]` table in `apps/api/Cargo.toml`.
+  - Removed unused dependencies across `ai-engine`, `compression-archive`, `compression-audio`, `compression-image`, `compression-video`, `conversion-core`, and `filefusion-wasm`.
+  - Moved test-only crates `quality-engine` and `validation-engine` into `[dev-dependencies]` in `compression-core`.
+  - Documented `ApiKeyRecord` fields in `apps/api/src/auth/store.rs`.
+- **Changed:** Full workspace test suite passes with 0 warnings: `cargo test --workspace --locked` (245 passed) and `cargo clippy --workspace --all-targets --locked -- -D warnings` (0 warnings).
