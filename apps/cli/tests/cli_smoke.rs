@@ -1730,3 +1730,137 @@ fn cli_batch_mirror_root_and_date_template_corpus_e2e() -> Result<(), Box<dyn Er
     let _ = fs::remove_dir_all(&dir);
     Ok(())
 }
+
+#[test]
+#[allow(clippy::too_many_lines)]
+fn ai_subcommands_pipeline_and_consent_smoke() -> Result<(), Box<dyn Error>> {
+    let exe = env!("CARGO_BIN_EXE_filefusion");
+    let dir = temp_test_dir("ai_smoke")?;
+
+    // 1. Consent command: offline guarantee and zero cloud leakage by default.
+    let consent_out = Command::new(exe)
+        .args(["ai", "consent", "--json"])
+        .output()?;
+    assert!(consent_out.status.success());
+    let consent_val: serde_json::Value = serde_json::from_slice(&consent_out.stdout)?;
+    assert_eq!(consent_val["offline_guarantee"], true);
+    assert_eq!(consent_val["wan_egress_blocked_by_default"], true);
+
+    // 2. Summarize command: extractive summarization.
+    let doc_path = dir.join("report.txt");
+    fs::write(
+        &doc_path,
+        "FileFusion is a high-performance cross-platform document processing utility.\n\
+         It processes files locally with zero external network dependencies.\n\
+         All operations are governed by strict safety rules and memory limits.\n\
+         Users can compress images, convert PDFs, and extract tables with ease.\n\
+         Privacy is paramount and cloud AI access is gated behind explicit user consent.\n",
+    )?;
+
+    let sum_out = Command::new(exe)
+        .args([
+            "ai",
+            "summarize",
+            &doc_path.to_string_lossy(),
+            "--sentences",
+            "2",
+            "--json",
+        ])
+        .output()?;
+    assert!(sum_out.status.success());
+    let sum_val: serde_json::Value = serde_json::from_slice(&sum_out.stdout)?;
+    assert_eq!(sum_val["sentences_requested"], 2);
+    assert_ne!(sum_val["summary"].as_str().unwrap_or(""), "");
+
+    // 3. Filename suggestion command.
+    let fn_out = Command::new(exe)
+        .args([
+            "ai",
+            "filename",
+            &doc_path.to_string_lossy(),
+            "--extension",
+            "pdf",
+            "--json",
+        ])
+        .output()?;
+    assert!(fn_out.status.success());
+    let fn_val: serde_json::Value = serde_json::from_slice(&fn_out.stdout)?;
+    let suggested = fn_val["suggested_filename"].as_str().unwrap_or("");
+    assert!(
+        std::path::Path::new(suggested)
+            .extension()
+            .is_some_and(|ext| ext.eq_ignore_ascii_case("pdf"))
+    );
+    assert!(suggested.to_lowercase().contains("filefusion"));
+
+    // 4. Table extraction command.
+    let table_path = dir.join("data.txt");
+    fs::write(
+        &table_path,
+        "| Product | Q1 Units | Q2 Units | Total |\n\
+         | --- | --- | --- | --- |\n\
+         | FileFusion Core | 120 | 180 | 300 |\n\
+         | Codec Registry | 85 | 95 | 180 |\n",
+    )?;
+
+    let table_out = Command::new(exe)
+        .args([
+            "ai",
+            "table",
+            &table_path.to_string_lossy(),
+            "--format",
+            "csv",
+        ])
+        .output()?;
+    assert!(table_out.status.success());
+    let table_csv = String::from_utf8_lossy(&table_out.stdout);
+    assert!(table_csv.contains("Product,Q1 Units,Q2 Units,Total"));
+    assert!(table_csv.contains("FileFusion Core,120,180,300"));
+
+    // 5. OCR text cleaning command.
+    let ocr_path = dir.join("scanned_raw.txt");
+    let ocr_out_path = dir.join("scanned_cleaned.txt");
+    fs::write(
+        &ocr_path,
+        "Here is a docu-\nment with f|le artifacts and un-\nexpected line breaks.",
+    )?;
+
+    let clean_out = Command::new(exe)
+        .args([
+            "ai",
+            "ocr-clean",
+            &ocr_path.to_string_lossy(),
+            "-o",
+            &ocr_out_path.to_string_lossy(),
+            "--json",
+        ])
+        .output()?;
+    assert!(clean_out.status.success());
+    let clean_val: serde_json::Value = serde_json::from_slice(&clean_out.stdout)?;
+    let cleaned_text = clean_val["cleaned_text"].as_str().unwrap_or("");
+    assert!(cleaned_text.contains("document"));
+    assert!(cleaned_text.contains("file"));
+    assert!(ocr_out_path.exists());
+    let saved_clean = fs::read_to_string(&ocr_out_path)?;
+    assert_eq!(saved_clean, cleaned_text);
+
+    // 6. Workflow synthesis command.
+    let wf_out_path = dir.join("synthesized_wf.json");
+    let wf_out = Command::new(exe)
+        .args([
+            "ai",
+            "workflow",
+            "Optimize all PNG images and convert to WebP",
+            "-o",
+            &wf_out_path.to_string_lossy(),
+            "--json",
+        ])
+        .output()?;
+    assert!(wf_out.status.success());
+    let wf_val: serde_json::Value = serde_json::from_slice(&wf_out.stdout)?;
+    assert!(wf_val["steps"].as_array().is_some_and(|s| !s.is_empty()));
+    assert!(wf_out_path.exists());
+
+    let _ = fs::remove_dir_all(&dir);
+    Ok(())
+}

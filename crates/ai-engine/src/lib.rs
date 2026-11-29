@@ -25,7 +25,10 @@ pub use consent::{
     AiRequest, AiTaskKind,
 };
 use file_core::{ErrorCode, FileFusionError, FileFusionResult};
-pub use heuristic::{LocalHeuristicEngine, SynthesizedWorkflowPipeline, SynthesizedWorkflowStep};
+pub use heuristic::{
+    LocalHeuristicEngine, SynthesizedWorkflowPipeline, SynthesizedWorkflowStep,
+    format_table_as_csv, format_table_as_json,
+};
 pub use onnx::{OnnxModelMetadata, OnnxRuntimeAdapter, OnnxStatus};
 pub use provider::{ExternalAiClient, ProviderConfig, ProviderResponse};
 pub use transport::{
@@ -237,5 +240,14 @@ impl AiEngine {
         self.consent_gate.evaluate_request(request)?;
         self.heuristic_engine
             .prompt_to_workflow(&request.input_text)
+    }
+
+    /// Enhances raw OCR text by repairing linebreaks, cleaning artifacts, and standardizing typography.
+    ///
+    /// # Errors
+    /// Returns [`FileFusionError`] if AI processing is rejected by consent policy.
+    pub fn clean_ocr_text(&self, request: &AiRequest) -> FileFusionResult<String> {
+        self.consent_gate.evaluate_request(request)?;
+        Ok(self.heuristic_engine.clean_ocr_text(&request.input_text))
     }
 }

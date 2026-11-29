@@ -107,6 +107,8 @@ pub enum AiTaskKind {
     ExtractTableStructure,
     /// Synthesis of declarative `FileFusion` DAG workflow from plain English.
     PromptToWorkflow,
+    /// OCR text enhancement, artifact cleanup, and ligature repair.
+    CleanOcrText,
     /// User custom intent.
     Custom(String),
 }
@@ -117,7 +119,7 @@ impl AiTaskKind {
     pub const fn expected_output_tokens(&self) -> u64 {
         match self {
             Self::SuggestFilename => 30,
-            Self::ExtractTableStructure => 1000,
+            Self::ExtractTableStructure | Self::CleanOcrText => 1000,
             Self::PromptToWorkflow => 400,
             Self::SummarizeDocument | Self::Custom(_) => 500,
         }

@@ -672,3 +672,25 @@
 - [x] `[9.1.2]` Integrate `ExternalAiClient` with `AiEngine` in `crates/ai-engine/src/lib.rs`: attach client via `with_external_client()`; route `execute_completion()`, `summarize_document()`, and `suggest_filename()` through `consent_gate.evaluate_request()` prior to any network transport dispatch; enforce zero WAN leakage when AI is disabled or unconsented.
 - [x] `[9.1.2]` Author comprehensive test suite in `crates/ai-engine/tests/external_providers_test.rs`: 7 tests passing covering all 5 provider adapters, token estimation, cost calculations, simulated HTTP failures, secret redaction in debug logs, and consent gate blocking with 0 recorded requests under Disabled and LocalOnly policies.
 - [x] `[9.1.2]` Verify clean `cargo fmt --all -- --check`, 0 Clippy warnings across workspace (`cargo clippy --workspace --all-targets --locked -- -D warnings`), 165 passing Rust workspace tests across all 17 crates (`cargo test --workspace --locked`), clean `pnpm --dir apps/web check` (0 errors, 0 warnings), clean `pnpm --dir apps/web test` (58 passed, 100% pass), clean `pnpm --dir packages/filefusion_wasm test` (16 passed), clean desktop Flutter tests (5 passed), and obtain Agent 12 Independent Review approval (`VERDICT: PASS`).
+
+---
+
+## [2026-11-29] Entry 066 — Stage 9 Subphase 9.2.1 Document Intelligence Pipeline, CLI Subcommands & Web Intelligence Studio (`FR-AI-001`, `FR-AI-002`, `FR-OCR-001`, `ADR-009`)
+
+### Completed in Subphase 9.2.1
+- [x] `[9.2.1]` Implement OCR text cleaning and normalization in `crates/ai-engine/src/heuristic.rs` (`clean_ocr_text`): multi-line de-hyphenation merging split words across linebreaks, inline OCR pipe artifact repair (`f|le` -> `file`, `b|ll` -> `bill`), quote and ligature standardization, and scanner speckle noise stripping.
+- [x] `[9.2.1]` Implement table export formatters in `crates/ai-engine/src/heuristic.rs`: `format_table_as_csv` supporting RFC-4180 double-quote escaping and `format_table_as_json` emitting structured JSON arrays.
+- [x] `[9.2.1]` Update `AiTaskKind` in `crates/ai-engine/src/consent.rs` to register `CleanOcrText` with 1,000 expected output token budget and cost estimation.
+- [x] `[9.2.1]` Re-export `clean_ocr_text`, `format_table_as_csv`, and `format_table_as_json` from `crates/ai-engine/src/lib.rs`.
+- [x] `[9.2.1]` Implement CLI subcommands under `filefusion ai` (`apps/cli/src/stage9_cmds.rs`, `apps/cli/src/main.rs`):
+  - `filefusion ai summarize <file> [--sentences N] [--policy P] [--provider PR] [--json]`: extractive summarization with position bias.
+  - `filefusion ai filename <file> [--extension EXT] [--json]`: semantic filename generation with ISO dates and header extraction.
+  - `filefusion ai table <file> [--format table|csv|json] [--json]`: structured tabular data extraction and formatted output.
+  - `filefusion ai ocr-clean <file> [-o OUT] [--json]`: noisy OCR text repair and artifact cleanup.
+  - `filefusion ai workflow <prompt> [-o OUT] [--json]`: plain-English prompt to acyclic DAG workflow synthesis.
+  - `filefusion ai consent [--audit] [--json]`: privacy and spend consent gate audit reporting.
+- [x] `[9.2.1]` Add CLI end-to-end integration test `ai_subcommands_pipeline_and_consent_smoke` in `apps/cli/tests/cli_smoke.rs` verifying all 6 CLI AI subcommands against real file inputs.
+- [x] `[9.2.1]` Implement dedicated Web UI studio `IntelligenceStudio.svelte` in `apps/web/src/lib/components/studios/IntelligenceStudio.svelte`: tabbed navigation for Summarize, Smart Filename, Table Extractor, OCR Text Cleaner, and Prompt to Workflow synthesis; real client-side reactive execution; privacy consent status banner; copy and export actions; and seamless navigation linking to Workflows Canvas.
+- [x] `[9.2.1]` Wire `intelligence` studio into `apps/web/src/routes/+page.svelte` dynamic studio routing and quick launcher grid.
+- [x] `[9.2.1]` Add Web unit test suite in `apps/web/src/lib/components/studios/intelligence.test.ts` (5 tests passing).
+- [x] `[9.2.1]` Verify clean `cargo fmt --all -- --check`, 0 Clippy warnings across workspace (`cargo clippy --workspace --all-targets --locked -- -D warnings`), 166+ passing Rust workspace tests across all 17 crates (`cargo test --workspace --locked`), clean `pnpm --dir apps/web check` (0 errors, 0 warnings), clean `pnpm --dir apps/web test` (63 passed across 13 suites, 100% pass), clean `pnpm --dir apps/web build`, clean Flutter tests (41 passed in `filefusion_ui`, 5 in `desktop`, 6 in `mobile`), obtain Agent 12 Independent Review approval (`VERDICT: PASS`), and certify Stage 9 completion.

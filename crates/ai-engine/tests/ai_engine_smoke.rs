@@ -333,3 +333,37 @@ fn test_onnx_runtime_adapter_fallback_and_header_probing() -> Result<(), Box<dyn
     let _ = fs::remove_dir_all(temp_dir);
     Ok(())
 }
+
+#[test]
+fn test_clean_ocr_text_and_table_formatting() -> Result<(), Box<dyn Error>> {
+    let engine = AiEngine::new(AiConsentPolicy::LocalOnly);
+    let noisy_ocr = "This is a docu-\nment with broken line-\nbreaks and f|le scanner artifacts.\n• First key takeaway\n• Second key takeaway";
+
+    let req = AiRequest {
+        task: AiTaskKind::CleanOcrText,
+        provider: AiProvider::LocalHeuristic,
+        model_name: "heuristic".to_string(),
+        input_text: noisy_ocr.to_string(),
+        consent_token: None,
+    };
+
+    let cleaned = engine.clean_ocr_text(&req)?;
+    assert!(cleaned.contains("document with broken linebreaks and file"));
+
+    // Test table formatting helpers
+    let table = vec![
+        vec!["Format".to_string(), "Ratio".to_string()],
+        vec!["PNG".to_string(), "4.2x".to_string()],
+        vec!["Zstd, Fast".to_string(), "3.5x".to_string()],
+    ];
+
+    let csv_output = ai_engine::format_table_as_csv(&table);
+    assert!(csv_output.contains("Format,Ratio"));
+    assert!(csv_output.contains("\"Zstd, Fast\",3.5x"));
+
+    let json_output = ai_engine::format_table_as_json(&table);
+    assert!(json_output.contains("\"Format\""));
+    assert!(json_output.contains("\"PNG\""));
+
+    Ok(())
+}

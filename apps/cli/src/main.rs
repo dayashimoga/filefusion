@@ -9,6 +9,7 @@
 mod stage4_cmds;
 mod stage5_cmds;
 mod stage6_cmds;
+mod stage9_cmds;
 
 use std::fmt::Write as _;
 use std::io::{self, Write};
@@ -367,6 +368,11 @@ enum Commands {
         #[command(subcommand)]
         action: ConfigAction,
     },
+    /// AI-powered document intelligence, summarization, table extraction, and workflow synthesis (`FR-AI-001`, `FR-AI-002`).
+    Ai {
+        #[command(subcommand)]
+        action: stage9_cmds::AiAction,
+    },
 }
 
 #[derive(Debug, Subcommand)]
@@ -640,6 +646,14 @@ const fn command_requests_json(command: &Commands) -> bool {
         Commands::Storage(args) => args.json,
         Commands::Workflow { action } => stage6_cmds::workflow_action_wants_json(action),
         Commands::Batch(args) => args.json,
+        Commands::Ai { action } => match action {
+            stage9_cmds::AiAction::Summarize { json, .. }
+            | stage9_cmds::AiAction::Filename { json, .. }
+            | stage9_cmds::AiAction::Table { json, .. }
+            | stage9_cmds::AiAction::OcrClean { json, .. }
+            | stage9_cmds::AiAction::Workflow { json, .. }
+            | stage9_cmds::AiAction::Consent { json, .. } => *json,
+        },
     }
 }
 
@@ -894,6 +908,7 @@ fn dispatch_command(
             }
         }
         Commands::Config { .. } => CliExitCode::Success,
+        Commands::Ai { action } => stage9_cmds::handle_ai_command(action.clone()),
     }
 }
 

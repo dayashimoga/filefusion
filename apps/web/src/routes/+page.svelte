@@ -10,6 +10,7 @@
   import PdfStudio from '$lib/components/studios/PdfStudio.svelte';
   import WorkflowsStudio from '$lib/components/studios/WorkflowsStudio.svelte';
   import SettingsStudio from '$lib/components/studios/SettingsStudio.svelte';
+  import IntelligenceStudio from '$lib/components/studios/IntelligenceStudio.svelte';
   import StudioIcon from '$lib/components/icons/StudioIcon.svelte';
   import UiIcon from '$lib/components/icons/UiIcon.svelte';
 
@@ -59,7 +60,7 @@
     diffModalData = null;
   }
 
-  const quickStudios: StudioId[] = ['convert', 'compress', 'pdf', 'image', 'archive', 'workflows'];
+  const quickStudios: StudioId[] = ['convert', 'compress', 'pdf', 'image', 'intelligence', 'archive', 'workflows'];
 </script>
 
 <div class="page-container">
@@ -233,6 +234,11 @@
     <!-- Dedicated Settings & Storage Studio View -->
     <div class="studio-workspace-view">
       <SettingsStudio />
+    </div>
+  {:else if navigation.activeStudioId === 'intelligence' || navigation.activeStudioId === 'ocr'}
+    <!-- Dedicated Document Intelligence Studio View -->
+    <div class="studio-workspace-view">
+      <IntelligenceStudio />
     </div>
   {:else}
     <!-- Other Studio Dedicated View Shell -->

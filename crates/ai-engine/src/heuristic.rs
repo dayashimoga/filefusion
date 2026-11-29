@@ -705,6 +705,115 @@ impl LocalHeuristicEngine {
             steps,
         })
     }
+
+    /// Enhances raw or noisy OCR text by de-hyphenating linebreaks, eliminating scanner speckles,
+    /// and standardizing paragraph punctuation.
+    #[must_use]
+    pub fn clean_ocr_text(&self, text: &str) -> String {
+        let mut cleaned_lines = Vec::new();
+        let mut prev_hyphenated: Option<String> = None;
+
+        for line in text.lines() {
+            // Remove unprintable control characters and stray scanner artifacts
+            let filtered: String = line.chars().filter(|&c| c >= ' ' || c == '\t').collect();
+
+            let trimmed = filtered.trim();
+            if trimmed.is_empty() {
+                if let Some(prev) = prev_hyphenated.take() {
+                    cleaned_lines.push(prev);
+                }
+                cleaned_lines.push(String::new());
+                continue;
+            }
+
+            // Replace pipe symbols used as letters within words (e.g. "f|le" -> "file")
+            let mut de_piped = String::with_capacity(trimmed.len());
+            let chars: Vec<char> = trimmed.chars().collect();
+            for i in 0..chars.len() {
+                let c = chars[i];
+                if c == '|' {
+                    let prev_alpha = i > 0 && chars[i - 1].is_alphabetic();
+                    let next_alpha = i + 1 < chars.len() && chars[i + 1].is_alphabetic();
+                    if prev_alpha || next_alpha {
+                        if i + 1 < chars.len() && (chars[i + 1] == 'l' || chars[i + 1] == 'L') {
+                            de_piped.push('i');
+                        } else {
+                            de_piped.push('l');
+                        }
+                    } else {
+                        de_piped.push('|');
+                    }
+                } else if c == '“' || c == '”' {
+                    de_piped.push('"');
+                } else if c == '‘' || c == '’' {
+                    de_piped.push('\'');
+                } else {
+                    de_piped.push(c);
+                }
+            }
+
+            // Collapse multiple internal spaces
+            let normalized: String = de_piped.split_whitespace().collect::<Vec<&str>>().join(" ");
+
+            // Check if previous line ended with hyphenation
+            if let Some(prev) = prev_hyphenated.take() {
+                if let Some((first_word, rest)) = normalized.split_once(' ') {
+                    let merged = format!("{prev}{first_word} {rest}");
+                    if let Some(strip) = merged.strip_suffix('-') {
+                        prev_hyphenated = Some(strip.to_string());
+                    } else {
+                        cleaned_lines.push(merged);
+                    }
+                    continue;
+                }
+                let merged = format!("{prev}{normalized}");
+                cleaned_lines.push(merged);
+                continue;
+            }
+
+            if let Some(strip) = normalized.strip_suffix('-') {
+                prev_hyphenated = Some(strip.to_string());
+            } else {
+                cleaned_lines.push(normalized);
+            }
+        }
+
+        if let Some(prev) = prev_hyphenated {
+            cleaned_lines.push(prev);
+        }
+
+        cleaned_lines.join("\n")
+    }
+}
+
+/// Formats a 2D matrix of extracted table cells into standard CSV format.
+#[must_use]
+pub fn format_table_as_csv(rows: &[Vec<String>]) -> String {
+    let mut out = String::new();
+    for row in rows {
+        let escaped: Vec<String> = row
+            .iter()
+            .map(|cell| {
+                if cell.contains(',') || cell.contains('"') || cell.contains('\n') {
+                    format!("\"{}\"", cell.replace('"', "\"\""))
+                } else {
+                    cell.clone()
+                }
+            })
+            .collect();
+        out.push_str(&escaped.join(","));
+        out.push('\n');
+    }
+    out
+}
+
+/// Formats a 2D matrix of extracted table cells into JSON format.
+#[must_use]
+pub fn format_table_as_json(rows: &[Vec<String>]) -> String {
+    if rows.is_empty() {
+        return "[]".to_string();
+    }
+    serde_json::to_string_pretty(rows).unwrap_or_else(|_| "[]".to_string())
 }
 
 /// Helper to extract ISO date strings (`YYYY-MM-DD` or `YYYYMMDD`) from a line.

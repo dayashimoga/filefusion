@@ -8,13 +8,30 @@
 ## Current Active Subphase
 
 - **Stage:** Stage 9 — AI Intelligence (`crates/ai-engine` for `FR-AI-001..002`)
-- **Phase:** Phase 9.1 — AI Engine Crate, Privacy Consent Gate & Model Adapters
-- **Subphase:** `9.1.2` — External AI provider adapters (OpenAI, Anthropic, Gemini, Ollama, LocalAI) behind explicit consent gate with token/cost estimation and zero cloud leakage defaults (`FR-AI-001`, `FR-AI-002`, `ADR-009`)
-- **Status:** `COMPLETE`
+- **Phase:** Phase 9.2 — Document Intelligence Pipeline & UI Integration
+- **Subphase:** `9.2.1` — Document intelligence pipeline (smart table extraction, summarization, OCR text enhancement, and prompt-to-workflow generation) with CLI & UI integration (`FR-AI-001`, `FR-AI-002`, `FR-OCR-001`)
+- **Status:** `COMPLETE` (Stage 9 Certified: `FR-AI-001`, `FR-AI-002`, `FR-OCR-001`, `ADR-009`)
 
 ---
 
 ## Subphase Execution Log
+
+### Subphase 9.2.1 — Document intelligence pipeline (smart table extraction, summarization, OCR text enhancement, and prompt-to-workflow generation) with CLI & UI integration (`FR-AI-001`, `FR-AI-002`, `FR-OCR-001`)
+
+| **Field** | **Detail** |
+| :--- | :--- |
+| **Stage** | Stage 9 — AI Intelligence (`crates/ai-engine` for `FR-AI-001..002`) |
+| **Phase** | Phase 9.2 — Document Intelligence Pipeline & UI Integration |
+| **Subphase** | `9.2.1` — Document intelligence pipeline (smart table extraction, summarization, OCR text enhancement, and prompt-to-workflow generation) with CLI & UI integration (`FR-AI-001`, `FR-AI-002`, `FR-OCR-001`) |
+| **Status** | `COMPLETE` (Stage 9 Complete) |
+| **Assigned Agents** | Agent 2 (Rust Core Engineer), Agent 4 (Document & Conversion Engineer), Agent 6 (Web Engineer), Agent 8 (QA & Automation Engineer), Agent 12 (Independent Reviewer) |
+| **Planned Maximum Duration** | 4 hours |
+| **Actual Duration** | ~35 minutes |
+| **Acceptance Criteria** | 1. Implement OCR text cleaning and table formatting helpers in `crates/ai-engine/src/heuristic.rs` (`clean_ocr_text`, `format_table_as_csv`, `format_table_as_json`) and expose via `crates/ai-engine/src/lib.rs`.<br>2. Support `AiTaskKind::CleanOcrText` in `crates/ai-engine/src/consent.rs` with token budgets and cost estimation.<br>3. Implement CLI subcommands under `filefusion ai` (`apps/cli/src/stage9_cmds.rs`, `apps/cli/src/main.rs`): `summarize`, `filename`, `table`, `ocr-clean`, `workflow`, and `consent`, with `--json` machine-readable output and `--policy` / `--provider` flags.<br>4. Implement dedicated Web UI studio `IntelligenceStudio.svelte` in `apps/web/src/lib/components/studios/IntelligenceStudio.svelte` supporting all 5 intelligence capabilities with client-side reactive execution, privacy consent banner, copy/download actions, and wire into `apps/web/src/routes/+page.svelte`.<br>5. Author end-to-end integration tests in `apps/cli/tests/cli_smoke.rs` (`ai_subcommands_pipeline_and_consent_smoke`) and web unit tests in `apps/web/src/lib/components/studios/intelligence.test.ts`.<br>6. Verify `cargo fmt --all -- --check`, `cargo clippy --workspace --all-targets --locked -- -D warnings` (0 warnings), workspace tests pass, web tests pass (63 tests), Flutter tests pass (41 tests), obtain Agent 12 Independent Review (`VERDICT: PASS`), commit, tag `stage-9.2.1`, push, and certify Stage 9 completion. |
+| **Test Results** | `cargo test -p ai-engine`: PASS (17 passed, 0 failed); `cargo fmt --all -- --check`: PASS (0 differences); `cargo clippy --workspace --all-targets --locked -- -D warnings`: PASS (0 warnings across workspace); `cargo test --workspace --locked`: PASS (166+ passed across all 17 workspace crates); `pnpm --dir apps/web check`: PASS (0 errors, 0 warnings); `pnpm --dir apps/web test`: PASS (63 passed across 13 suites, 100% pass); `pnpm --dir apps/web build`: PASS (static production export); `flutter test packages/filefusion_ui`: PASS (41 passed); `flutter test apps/desktop`: PASS (5 passed); `flutter test apps/mobile`: PASS (6 passed); Agent 12 Independent Review: **PASS** (100% compliant, 0 blocking defects, Stage 9 Certified). |
+| **Files Changed** | `crates/ai-engine/src/consent.rs`, `crates/ai-engine/src/heuristic.rs`, `crates/ai-engine/src/lib.rs`, `crates/ai-engine/tests/ai_engine_smoke.rs`, `apps/cli/Cargo.toml`, `apps/cli/src/main.rs`, `apps/cli/src/stage9_cmds.rs`, `apps/cli/tests/cli_smoke.rs`, `apps/web/src/lib/components/studios/IntelligenceStudio.svelte`, `apps/web/src/routes/+page.svelte`, `apps/web/src/lib/components/studios/intelligence.test.ts`, `docs/PROGRESS.md`, `TODO.md`, `CHANGELOG.md` |
+| **Commit Reference** | Pending commit (`stage-9.2.1`) |
+| **Outstanding Issues** | None |
 
 ### Subphase 9.1.2 — External AI provider adapters (OpenAI, Anthropic, Gemini, Ollama, LocalAI) behind explicit consent gate with token/cost estimation and zero cloud leakage defaults (`FR-AI-001`, `FR-AI-002`, `ADR-009`)
 
@@ -1249,10 +1266,21 @@
 
 ---
 
-## Upcoming Subphases Queue (Stage 9 — AI Intelligence)
+## Completed Subphases (Stage 9 — AI Intelligence)
 
 | Subphase | Title | Status | Assigned Agent(s) | Planned Max Budget |
 | :--- | :--- | :--- | :--- | :--- |
 | `9.1.1` | AI Engine crate (`crates/ai-engine`), local ONNX Runtime integration, offline fallback heuristics, and mandatory per-action Privacy & Cost Consent Gate (`FR-AI-001`, `FR-AI-002`, `ADR-009`) | `COMPLETE` | Agent 2, Agent 9, Agent 8, Agent 12 | 4 hours |
 | `9.1.2` | External AI provider adapters (OpenAI, Anthropic, Gemini, Ollama, LocalAI) behind explicit consent gate with token/cost estimation and zero cloud leakage defaults | `COMPLETE` | Agent 2, Agent 9, Agent 8, Agent 12 | 4 hours |
-| `9.2.1` | Document intelligence pipeline (smart table extraction, summarization, OCR text enhancement, and prompt-to-workflow generation) with CLI & UI integration | `UPCOMING` | Agent 2, Agent 4, Agent 5, Agent 6, Agent 12 | 4 hours |
+| `9.2.1` | Document intelligence pipeline (smart table extraction, summarization, OCR text enhancement, and prompt-to-workflow generation) with CLI & UI integration | `COMPLETE` | Agent 2, Agent 4, Agent 5, Agent 6, Agent 12 | 4 hours |
+
+---
+
+## Upcoming Subphases Queue (Stage 10 — REST API & Cloud Server)
+
+| Subphase | Title | Status | Assigned Agent(s) | Planned Max Budget |
+| :--- | :--- | :--- | :--- | :--- |
+| `10.1.1` | Axum REST API server crate (`apps/api` for `PLAT-API`), OpenAPI spec generator, health/metrics endpoints, and rate-limiting middleware (`FR-CLD-001`, `ADR-010`) | `UPCOMING` | Agent 2, Agent 9, Agent 10, Agent 12 | 4 hours |
+| `10.1.2` | Async job submission, status polling, and chunked multipart streaming transfer with token-bucket rate limiting (`FR-CLD-001`, `ADR-010`) | `UPCOMING` | Agent 2, Agent 9, Agent 8, Agent 12 | 4 hours |
+| `10.2.1` | Multi-tenant auth, API key lifecycle management, and resource quotas (`FR-CLD-001`, `ADR-010`) | `UPCOMING` | Agent 9, Agent 2, Agent 8, Agent 12 | 4 hours |
+| `10.2.2` | Stage 10 CLI client, API integration test corpus, and container packaging (`Podman` / `Dockerfile`) | `UPCOMING` | Agent 10, Agent 8, Agent 2, Agent 12 | 4 hours |

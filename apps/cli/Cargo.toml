@@ -13,6 +13,7 @@ name = "filefusion"
 path = "src/main.rs"
 
 [dependencies]
+ai-engine.workspace = true
 clap.workspace = true
 file-core.workspace = true
 job-manager.workspace = true
