@@ -1,0 +1,30 @@
+# Git and CI directories
+.git/
+.github/
+.agents/
+
+# Build and binary targets
+target/
+dist/
+build/
+
+# Node and web assets
+node_modules/
+apps/web/node_modules/
+apps/web/.svelte-kit/
+apps/web/build/
+packages/filefusion_wasm/pkg/
+
+# Desktop and mobile build output
+apps/desktop/build/
+apps/mobile/build/
+packages/filefusion_ui/build/
+
+# Temporary and editor files
+*.tmp
+*.bak
+*.log
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/

@@ -1124,9 +1124,11 @@ dependencies = [
  "ai-engine",
  "clap",
  "file-core",
+ "filefusion-api",
  "job-manager",
  "serde",
  "serde_json",
+ "tokio",
  "tracing",
 ]
 

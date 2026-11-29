@@ -9,12 +9,29 @@
 
 - **Stage:** Stage 10 — REST API & Cloud Server (`apps/api` for `PLAT-API`, `FR-CLD-001`, `ADR-010`)
 - **Phase:** Phase 10.2 — Multi-Tenant Auth, Quotas, CLI & Container Packaging
-- **Subphase:** `10.2.1` — Multi-tenant auth, API key lifecycle management, and resource quotas (`FR-CLD-001`, `ADR-010`)
-- **Status:** `COMPLETE`
+- **Subphase:** `10.2.2` — Stage 10 CLI client, API integration test corpus, and container packaging (`Podman` / `Dockerfile`) (`FR-CLD-001`, `ADR-010`, `PLAT-CLI`, `PLAT-API`)
+- **Status:** `COMPLETE` (Stage 10 Complete)
 
 ---
 
 ## Subphase Execution Log
+
+### Subphase 10.2.2 — Stage 10 CLI client, API integration test corpus, and container packaging (`Podman` / `Dockerfile`) (`FR-CLD-001`, `ADR-010`, `PLAT-CLI`, `PLAT-API`)
+
+| **Field** | **Detail** |
+| :--- | :--- |
+| **Stage** | Stage 10 — REST API & Cloud Server (`apps/api` for `PLAT-API`, `FR-CLD-001`, `ADR-010`) |
+| **Phase** | Phase 10.2 — Multi-Tenant Auth, Quotas, CLI & Container Packaging |
+| **Subphase** | `10.2.2` — Stage 10 CLI client, API integration test corpus, and container packaging (`Podman` / `Dockerfile`) (`FR-CLD-001`, `ADR-010`, `PLAT-CLI`, `PLAT-API`) |
+| **Status** | `COMPLETE` (Stage 10 Complete) |
+| **Assigned Agents** | Agent 10 (DevOps Engineer), Agent 8 (QA & Automation Engineer), Agent 2 (Rust Core Engineer), Agent 12 (Independent Reviewer) |
+| **Planned Maximum Duration** | 4 hours |
+| **Actual Duration** | ~40 minutes |
+| **Acceptance Criteria** | 1. Implement complete Stage 10 CLI subcommands in `apps/cli` (`apps/cli/src/stage10_cmds.rs`): `filefusion server start` (spawns Tokio runtime, runs `ApiServer` in-process with custom host, port, workers, memory, rate-limit), `filefusion server status` (probes `/health` and `/api/v1/doctor`), and `filefusion cloud` (`submit`, `status`, `list`, `cancel`, `download`, `key`, `quota`).<br>2. Build lightweight, zero-dependency synchronous HTTP/1.1 client (`HttpClient`, `ParsedUrl`, `HttpResponse`) over `std::net::TcpStream` in `apps/cli/src/stage10_cmds.rs` supporting status line parsing, chunked/content-length body streaming, bearer auth, and error translation.<br>3. Implement safe artifact download with atomic temporary staging (`.tmp_download.<uuid>`) before final rename.<br>4. Provide multi-stage production container build (`Dockerfile`): Stage 1 builder on `rust:1.85-slim-bookworm` compiling `filefusion-api` and `filefusion-cli`; Stage 2 runtime on `debian:bookworm-slim` with non-root user `filefusion` (UID 10001), port 8080 exposure, and built-in `HEALTHCHECK`.<br>5. Add `.dockerignore` excluding build artifacts and node modules to keep build context minimal.<br>6. Provide `containers/podman-compose.yml` and `containers/README.md` strictly enforcing `<30 GB` storage footprint (`NFR-OPS-001`), 1024 MB RAM limit, and 2.0 CPUs.<br>7. Author end-to-end integration test suite (`apps/cli/tests/stage10_cli_smoke.rs`) testing server lifecycle, key generation, key listing, quota queries, synchronous file submission with `--wait` and `-o`, job status, job listing, artifact download, and key revocation.<br>8. Verify `cargo fmt`, 0 Clippy warnings across workspace (`cargo clippy --workspace --all-targets --locked -- -D warnings`), 194 workspace tests pass (`cargo test --workspace --locked`), clean `pnpm check` and `pnpm test` in `apps/web` (63 passed), and obtain Agent 12 Independent Review (`VERDICT: PASS`). |
+| **Test Results** | `cargo test -p filefusion-cli`: PASS (24 passed: 1 unit, 22 in `cli_smoke.rs`, 1 in `stage10_cli_smoke.rs`, 0 failed in 0.62s); `cargo fmt --all -- --check`: PASS (0 differences); `cargo clippy --workspace --all-targets --locked -- -D warnings`: PASS (0 warnings across workspace); `cargo test --workspace --locked`: PASS (194 passed across all 18 crates, 0 failed); `pnpm --dir apps/web check`: PASS (0 errors, 0 warnings); `pnpm --dir apps/web test`: PASS (63 passed across 13 suites, 100% pass); Agent 12 Independent Review: **PASS** (100% compliant, 0 blocking defects, 0 fake functionality, contract verified, Stage 10 Certified). |
+| **Files Changed** | `apps/cli/Cargo.toml`, `apps/cli/src/main.rs`, `apps/cli/src/stage10_cmds.rs`, `apps/cli/tests/stage10_cli_smoke.rs`, `Dockerfile`, `.dockerignore`, `containers/podman-compose.yml`, `containers/README.md`, `Cargo.lock`, `docs/PROGRESS.md`, `TODO.md`, `CHANGELOG.md` |
+| **Commit Reference** | `PENDING_COMMIT` |
+| **Outstanding Issues** | None |
 
 ### Subphase 10.2.1 — Multi-tenant auth, API key lifecycle management, and resource quotas (`FR-CLD-001`, `ADR-010`)
 
@@ -1327,11 +1344,21 @@
 
 ---
 
-## Upcoming Subphases Queue (Stage 10 — REST API & Cloud Server)
+## Completed Subphases (Stage 10 — REST API & Cloud Server)
 
 | Subphase | Title | Status | Assigned Agent(s) | Planned Max Budget |
 | :--- | :--- | :--- | :--- | :--- |
 | `10.1.1` | Axum REST API server crate (`apps/api` for `PLAT-API`), OpenAPI spec generator, health/metrics endpoints, and rate-limiting middleware (`FR-CLD-001`, `ADR-010`) | `COMPLETE` | Agent 2, Agent 9, Agent 10, Agent 12 | 4 hours |
 | `10.1.2` | Async job submission, status polling, and chunked multipart streaming transfer with token-bucket rate limiting (`FR-CLD-001`, `ADR-010`) | `COMPLETE` | Agent 2, Agent 9, Agent 8, Agent 12 | 4 hours |
 | `10.2.1` | Multi-tenant auth, API key lifecycle management, and resource quotas (`FR-CLD-001`, `ADR-010`) | `COMPLETE` | Agent 9, Agent 2, Agent 8, Agent 12 | 4 hours |
-| `10.2.2` | Stage 10 CLI client, API integration test corpus, and container packaging (`Podman` / `Dockerfile`) | `UPCOMING` | Agent 10, Agent 8, Agent 2, Agent 12 | 4 hours |
+| `10.2.2` | Stage 10 CLI client, API integration test corpus, and container packaging (`Podman` / `Dockerfile`) | `COMPLETE` | Agent 10, Agent 8, Agent 2, Agent 12 | 4 hours |
+
+---
+
+## Upcoming Subphases Queue (Stage 11 — Advanced Security & Quality)
+
+| Subphase | Title | Status | Assigned Agent(s) | Planned Max Budget |
+| :--- | :--- | :--- | :--- | :--- |
+| `11.1.1` | Fuzzing harnesses (`cargo-fuzz` / `proptest`), malformed fixture corpus, and archive bomb/path traversal security hardening (`FR-SEC-002`, `NFR-SEC-001`) | `UPCOMING` | Agent 8, Agent 9, Agent 2, Agent 12 | 4 hours |
+| `11.1.2` | Full workspace license compliance audit (`LICENSES.md`), dependency vulnerability scanning (`cargo-audit` / `cargo-deny`), and SBOM generation (`NFR-QA-001`) | `UPCOMING` | Agent 9, Agent 10, Agent 11, Agent 12 | 4 hours |
+| `11.2.1` | End-to-end regression & fidelity verification across Rust, Flutter, Web, CLI, and API targets (`NFR-QA-001`) | `UPCOMING` | Agent 8, Agent 5, Agent 6, Agent 12 | 4 hours |

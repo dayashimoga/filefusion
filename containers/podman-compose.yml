@@ -1,0 +1,30 @@
+version: "3.8"
+
+services:
+  filefusion-api:
+    build:
+      context: ..
+      dockerfile: Dockerfile
+    image: localhost/filefusion-api:latest
+    container_name: filefusion-api
+    ports:
+      - "8080:8080"
+    environment:
+      - FILEFUSION_HOST=0.0.0.0
+      - FILEFUSION_PORT=8080
+      - FILEFUSION_WORKERS=4
+      - FILEFUSION_MAX_MEMORY_MB=1024
+      - FILEFUSION_RATE_LIMIT_RPM=600
+      - RUST_LOG=info,filefusion_api=debug
+    deploy:
+      resources:
+        limits:
+          cpus: "2.0"
+          memory: 1024M
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8080/health"]
+      interval: 15s
+      timeout: 3s
+      retries: 3
+      start_period: 5s

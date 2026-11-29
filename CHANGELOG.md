@@ -696,3 +696,30 @@
 - **Added:** OpenAPI 3.1 Specification Update (`apps/api/src/routes/openapi.rs`): registered all 6 auth handlers, 8 auth/quota schema components, and tag "Authentication & Quotas".
 - **Added:** Comprehensive Integration Test Suite (`apps/api/tests/auth_quotas_smoke.rs`): 11 integration tests covering unauthenticated rejection (401), invalid key rejection (401), enforce auth header check (401), key generation & listing, strict multi-tenant job isolation, immediate revocation invalidation, active jobs quota rejection (429), action whitelist rejection (403), read-only key rejection on submit (403), tenant quota telemetry query, and OpenAPI schema verification (100% pass in 0.03s).
 - **Changed:** Verified clean `cargo fmt --all -- --check`, 0 Clippy warnings across workspace (`cargo clippy --workspace --all-targets --locked -- -D warnings`), 193 passing Rust workspace tests across all 18 crates (`cargo test --workspace --locked`), clean `pnpm --dir apps/web check` (0 errors, 0 warnings), clean `pnpm --dir apps/web test` (63 passed across 13 suites, 100% pass), and obtained Agent 12 Independent Review approval (`VERDICT: PASS`).
+
+
+---
+
+## [0.10.4-stage10.2.2] — 2026-11-29
+
+### Subphase 10.2.2 — Stage 10 CLI Client, API Integration Test Corpus & Container Packaging (`FR-CLD-001`, `ADR-010`, `PLAT-CLI`, `PLAT-API`)
+- **Added:** Stage 10 CLI Command Suite (`apps/cli/src/stage10_cmds.rs`, `apps/cli/src/main.rs`):
+  - `filefusion server start`: launches API server in-process via dedicated Tokio runtime with configurable host, port, worker threads, memory bounds, and rate limiting.
+  - `filefusion server status`: probes server `/health` and diagnostic `/api/v1/doctor` endpoints with latency and readiness telemetry.
+  - `filefusion cloud submit`: asynchronous file submission for server processing with optional `--wait` polling and `-o` destination download.
+  - `filefusion cloud status`: queries job lifecycle status, phase, and percentage telemetry.
+  - `filefusion cloud list`: queries filterable job list by status (`pending`, `running`, `completed`, `failed`, `cancelled`).
+  - `filefusion cloud cancel`: issues cooperative cancellation for active cloud jobs.
+  - `filefusion cloud download`: downloads completed job result artifact with atomic `.tmp_download.<uuid>` file staging before final commit.
+  - `filefusion cloud key`: manages API tenant keys (`create`, `list`, `revoke`) with safe redacted prefixes.
+  - `filefusion cloud quota`: queries tenant rate limits, concurrent job quotas, and byte usage.
+- **Added:** Synchronous Pure-Rust HTTP/1.1 Client (`apps/cli/src/stage10_cmds.rs`, `HttpClient`, `ParsedUrl`, `HttpResponse`): zero external networking dependencies over `std::net::TcpStream`, status line parsing, header parsing, Content-Length and Chunked Transfer-Encoding streaming body reader, bearer token authentication, base64 payload encoding, and error envelope translation.
+- **Added:** Multi-Stage Production Container Packaging (`Dockerfile`):
+  - Stage 1 builder on `rust:1.85-slim-bookworm`: builds optimized `filefusion-api` and `filefusion-cli` binaries with locked cargo workspace dependencies.
+  - Stage 2 runtime on `debian:bookworm-slim`: minimal image footprint, creates non-root user `filefusion` (UID 10001), exposes port 8080, copies ca-certificates, and defines native `HEALTHCHECK` probing `/health`.
+- **Added:** Container Configuration & Documentation:
+  - `.dockerignore`: excludes `.git`, `target/`, `node_modules/`, and build artifacts from build context.
+  - `containers/podman-compose.yml`: production container orchestration with 1024 MB memory cap, 2.0 CPUs, healthcheck, and storage constraint strictly under 30 GB (`NFR-OPS-001`, `ADR-010`).
+  - `containers/README.md`: complete documentation of container architecture, Podman CLI commands, memory/resource boundaries, and health verification.
+- **Added:** Comprehensive End-to-End CLI Smoke Test Suite (`apps/cli/tests/stage10_cli_smoke.rs`): multi-step test (`stage10_cli_server_and_cloud_subcommands_end_to_end`) running live `ApiServer` in dedicated background thread, executing CLI subcommands for health check, API key creation, key listing, quota queries, synchronous file submission with wait and download, job status queries, job listing, artifact download, and key revocation (100% pass in 0.62s).
+- **Changed:** Verified clean `cargo fmt --all -- --check`, 0 Clippy warnings across workspace (`cargo clippy --workspace --all-targets --locked -- -D warnings`), 194 passing Rust workspace tests across all 18 crates (`cargo test --workspace --locked`), clean `pnpm --dir apps/web check` (0 errors, 0 warnings), clean `pnpm --dir apps/web test` (63 passed across 13 suites, 100% pass), and obtained Agent 12 Independent Review approval (`VERDICT: PASS`), formally certifying completion of Stage 10.

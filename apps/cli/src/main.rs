@@ -6,6 +6,7 @@
 
 #![forbid(unsafe_code)]
 
+mod stage10_cmds;
 mod stage4_cmds;
 mod stage5_cmds;
 mod stage6_cmds;
@@ -373,6 +374,16 @@ enum Commands {
         #[command(subcommand)]
         action: stage9_cmds::AiAction,
     },
+    /// Manage local `FileFusion` REST API server daemon (`PLAT-API`, `FR-CLD-001`, `ADR-010`).
+    Server {
+        #[command(subcommand)]
+        action: stage10_cmds::ServerAction,
+    },
+    /// Submit jobs, poll status, download artifacts, and manage keys on remote servers (`FR-CLD-001`).
+    Cloud {
+        #[command(subcommand)]
+        action: stage10_cmds::CloudAction,
+    },
 }
 
 #[derive(Debug, Subcommand)]
@@ -654,6 +665,8 @@ const fn command_requests_json(command: &Commands) -> bool {
             | stage9_cmds::AiAction::Workflow { json, .. }
             | stage9_cmds::AiAction::Consent { json, .. } => *json,
         },
+        Commands::Server { action } => stage10_cmds::server_action_wants_json(action),
+        Commands::Cloud { action } => stage10_cmds::cloud_action_wants_json(action),
     }
 }
 
@@ -909,6 +922,10 @@ fn dispatch_command(
         }
         Commands::Config { .. } => CliExitCode::Success,
         Commands::Ai { action } => stage9_cmds::handle_ai_command(action.clone()),
+        Commands::Server { action } => {
+            stage10_cmds::handle_server_command(&action, config, log_json)
+        }
+        Commands::Cloud { action } => stage10_cmds::handle_cloud_command(&action, config, log_json),
     }
 }
 
