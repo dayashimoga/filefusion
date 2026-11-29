@@ -4,17 +4,28 @@ on:
   push:
     tags:
       - "v*.*.*"
+      - "stage-*"
+  workflow_dispatch:
+    inputs:
+      draft:
+        description: "Draft release (do not publish immediately)"
+        required: true
+        default: true
+        type: boolean
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: release-${{ github.ref }}
   cancel-in-progress: false
 
+env:
+  CARGO_TERM_COLOR: always
+
 jobs:
   verify-release-baseline:
-    name: Verify Release Workspace & License Gate
+    name: Verify Release Baseline & Quality Gate
     runs-on: ubuntu-24.04
     steps:
       - name: Checkout tagged release
@@ -32,38 +43,285 @@ jobs:
       - name: Run format, clippy, and workspace tests
         run: |
           cargo fmt --all -- --check
-          cargo clippy --workspace --all-targets -- -D warnings
+          cargo clippy --workspace --all-targets --locked -- -D warnings
           cargo test --workspace --locked
 
-      - name: Verify advisories, licenses, and bans
+      - name: Verify dependency licenses and advisories
         uses: EmbarkStudios/cargo-deny-action@81891abc19297b21343b15ef67dc61e4aea74fda # v2.1.4
         with:
           command: check
           arguments: --all-features
           command-arguments: advisories licenses bans sources
 
-  publish-release:
-    name: Draft Tagged GitHub Release
+  build-release-cli:
+    name: Build CLI (${{ matrix.target }})
     needs: verify-release-baseline
-    runs-on: ubuntu-24.04
-    permissions:
-      contents: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-24.04
+            target: linux-x64
+            bin: filefusion
+            archive: tar.gz
+          - os: windows-2022
+            target: windows-x64
+            bin: filefusion.exe
+            archive: zip
+          - os: macos-14
+            target: macos-arm64
+            bin: filefusion
+            archive: tar.gz
+    runs-on: ${{ matrix.os }}
     steps:
       - name: Checkout tagged release
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - name: Generate baseline source checksum manifest
+      - name: Install Rust stable toolchain
+        uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # v1
+        with:
+          toolchain: stable
+
+      - name: Cache Cargo target
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          key: release-cli-${{ matrix.target }}
+
+      - name: Build production CLI binary
+        run: cargo build -p filefusion-cli --release --locked
+
+      - name: Package CLI distribution bundle (Unix)
+        if: matrix.archive == 'tar.gz'
         shell: bash
         run: |
-          mkdir -p release-meta
-          sha256sum Cargo.toml Cargo.lock LICENSE LICENSES.md SECURITY.md > release-meta/SHA256SUMS-governance.txt
+          ART="filefusion-cli-${{ matrix.target }}"
+          STAGE="dist-pkg/${ART}"
+          mkdir -p "$STAGE"
+          cp "target/release/${{ matrix.bin }}" "$STAGE/"
+          cp LICENSE LICENSES.md README.md "$STAGE/"
+          cat > "$STAGE/build-metadata.json" <<EOF
+          {
+            "component": "filefusion-cli",
+            "target": "${{ matrix.target }}",
+            "build_mode": "release",
+            "git_sha": "${{ github.sha }}",
+            "packaged_utc": "$(date -u +'%Y-%m-%dT%H:%M:%SZ')"
+          }
+          EOF
+          tar -czf "dist-pkg/${ART}.tar.gz" -C "$STAGE" .
+
+      - name: Package CLI distribution bundle (Windows)
+        if: matrix.archive == 'zip'
+        shell: pwsh
+        run: |
+          $art = "filefusion-cli-${{ matrix.target }}"
+          $stage = "dist-pkg\$art"
+          New-Item -ItemType Directory -Force -Path $stage | Out-Null
+          Copy-Item "target\release\${{ matrix.bin }}" $stage -Force
+          Copy-Item "LICENSE" $stage -Force
+          Copy-Item "LICENSES.md" $stage -Force
+          Copy-Item "README.md" $stage -Force
+          $meta = [ordered]@{
+            component    = "filefusion-cli"
+            target       = "${{ matrix.target }}"
+            build_mode   = "release"
+            git_sha      = "${{ github.sha }}"
+            packaged_utc = (Get-Date).ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ssZ")
+          }
+          $meta | ConvertTo-Json -Depth 4 | Set-Content (Join-Path $stage "build-metadata.json") -Encoding UTF8
+          Compress-Archive -Path "$stage\*" -DestinationPath "dist-pkg\$art.zip" -Force
+
+      - name: Upload CLI release artifact
+        uses: actions/upload-artifact@4cec3d8aa04e39d1a68397de0c4cd6fb9dce8ec1 # v4.6.1
+        with:
+          name: filefusion-cli-${{ matrix.target }}-${{ matrix.archive }}
+          path: dist-pkg/filefusion-cli-${{ matrix.target }}.${{ matrix.archive }}
+          if-no-files-found: error
+
+  build-release-api:
+    name: Build API Server (${{ matrix.target }})
+    needs: verify-release-baseline
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-24.04
+            target: linux-x64
+            bin: filefusion-api
+            archive: tar.gz
+          - os: windows-2022
+            target: windows-x64
+            bin: filefusion-api.exe
+            archive: zip
+          - os: macos-14
+            target: macos-arm64
+            bin: filefusion-api
+            archive: tar.gz
+    runs-on: ${{ matrix.os }}
+    steps:
+      - name: Checkout tagged release
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Install Rust stable toolchain
+        uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # v1
+        with:
+          toolchain: stable
+
+      - name: Cache Cargo target
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          key: release-api-${{ matrix.target }}
+
+      - name: Build production API binary
+        run: cargo build -p filefusion-api --release --locked
+
+      - name: Package API distribution bundle (Unix)
+        if: matrix.archive == 'tar.gz'
+        shell: bash
+        run: |
+          ART="filefusion-api-${{ matrix.target }}"
+          STAGE="dist-pkg/${ART}"
+          mkdir -p "$STAGE/containers"
+          cp "target/release/${{ matrix.bin }}" "$STAGE/"
+          cp Dockerfile LICENSE LICENSES.md README.md "$STAGE/"
+          cp -r containers/* "$STAGE/containers/"
+          cat > "$STAGE/build-metadata.json" <<EOF
+          {
+            "component": "filefusion-api",
+            "target": "${{ matrix.target }}",
+            "build_mode": "release",
+            "git_sha": "${{ github.sha }}",
+            "packaged_utc": "$(date -u +'%Y-%m-%dT%H:%M:%SZ')"
+          }
+          EOF
+          tar -czf "dist-pkg/${ART}.tar.gz" -C "$STAGE" .
+
+      - name: Package API distribution bundle (Windows)
+        if: matrix.archive == 'zip'
+        shell: pwsh
+        run: |
+          $art = "filefusion-api-${{ matrix.target }}"
+          $stage = "dist-pkg\$art"
+          New-Item -ItemType Directory -Force -Path (Join-Path $stage "containers") | Out-Null
+          Copy-Item "target\release\${{ matrix.bin }}" $stage -Force
+          Copy-Item "Dockerfile" $stage -Force
+          Copy-Item "containers\*" (Join-Path $stage "containers") -Recurse -Force
+          Copy-Item "LICENSE" $stage -Force
+          Copy-Item "LICENSES.md" $stage -Force
+          Copy-Item "README.md" $stage -Force
+          $meta = [ordered]@{
+            component    = "filefusion-api"
+            target       = "${{ matrix.target }}"
+            build_mode   = "release"
+            git_sha      = "${{ github.sha }}"
+            packaged_utc = (Get-Date).ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ssZ")
+          }
+          $meta | ConvertTo-Json -Depth 4 | Set-Content (Join-Path $stage "build-metadata.json") -Encoding UTF8
+          Compress-Archive -Path "$stage\*" -DestinationPath "dist-pkg\$art.zip" -Force
+
+      - name: Upload API release artifact
+        uses: actions/upload-artifact@4cec3d8aa04e39d1a68397de0c4cd6fb9dce8ec1 # v4.6.1
+        with:
+          name: filefusion-api-${{ matrix.target }}-${{ matrix.archive }}
+          path: dist-pkg/filefusion-api-${{ matrix.target }}.${{ matrix.archive }}
+          if-no-files-found: error
+
+  build-release-web:
+    name: Build Web & WASM Distribution
+    needs: verify-release-baseline
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout tagged release
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Install Node.js
+        uses: actions/setup-node@1d0ff469b7ec7b3cb9d8673fde0c81c44821de2a # v4.2.0
+        with:
+          node-version: 22
+
+      - name: Install pnpm
+        uses: pnpm/action-setup@a3252b78c470c02df07e9d59298aecedc3ccdd6d # v3.0.0
+        with:
+          version: 9
+
+      - name: Install dependencies & run typecheck
+        run: |
+          pnpm --dir apps/web install --frozen-lockfile
+          pnpm --dir packages/filefusion_wasm install --frozen-lockfile
+          pnpm --dir packages/filefusion_wasm test
+          pnpm --dir apps/web check
+          pnpm --dir apps/web test
+
+      - name: Build SvelteKit production bundle
+        run: pnpm --dir apps/web build
+
+      - name: Package Web distribution
+        shell: bash
+        run: |
+          STAGE="dist-pkg/filefusion-web"
+          mkdir -p "$STAGE/wasm"
+          cp -r apps/web/build/* "$STAGE/"
+          if [ -d "packages/filefusion_wasm/dist" ]; then
+            cp -r packages/filefusion_wasm/dist/* "$STAGE/wasm/"
+          fi
+          cp LICENSE LICENSES.md "$STAGE/"
+          cat > "$STAGE/build-metadata.json" <<EOF
+          {
+            "component": "filefusion-web",
+            "target": "web-spa",
+            "build_mode": "release",
+            "git_sha": "${{ github.sha }}",
+            "packaged_utc": "$(date -u +'%Y-%m-%dT%H:%M:%SZ')"
+          }
+          EOF
+          tar -czf "dist-pkg/filefusion-web.tar.gz" -C "$STAGE" .
+
+      - name: Upload Web release artifact
+        uses: actions/upload-artifact@4cec3d8aa04e39d1a68397de0c4cd6fb9dce8ec1 # v4.6.1
+        with:
+          name: filefusion-web-tar-gz
+          path: dist-pkg/filefusion-web.tar.gz
+          if-no-files-found: error
+
+  publish-release:
+    name: Publish Production GitHub Release
+    needs:
+      - verify-release-baseline
+      - build-release-cli
+      - build-release-api
+      - build-release-web
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout tagged release
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Download all release artifacts
+        uses: actions/download-artifact@cc203385981b70ca67e1cc392babf9cc229d5806 # v4.1.9
+        with:
+          path: downloaded-artifacts/
+          merge-multiple: true
+
+      - name: Prepare release assets & compute master SHA256SUMS
+        shell: bash
+        run: |
+          mkdir -p release-assets/
+          mv downloaded-artifacts/* release-assets/ 2>/dev/null || true
+          cp sbom/filefusion.cyclonedx.json release-assets/
+          cp sbom/filefusion.spdx.json release-assets/
+          cp LICENSE release-assets/
+          cp LICENSES.md release-assets/
+
+          cd release-assets/
+          rm -f SHA256SUMS.txt
+          sha256sum * > SHA256SUMS.txt
+          echo "Generated master SHA256SUMS.txt:"
+          cat SHA256SUMS.txt
 
       - name: Create GitHub Release
         uses: softprops/action-gh-release@8a0cd651e5b2365bd640854a3fa5dfc70e4875f3 # v3.0.4
         with:
-          draft: true
+          draft: ${{ inputs.draft == true || startsWith(github.ref, 'refs/tags/stage-') }}
+          prerelease: ${{ startsWith(github.ref, 'refs/tags/stage-') || contains(github.ref, 'alpha') || contains(github.ref, 'beta') || contains(github.ref, 'rc') }}
           generate_release_notes: true
           files: |
-            release-meta/SHA256SUMS-governance.txt
-            LICENSE
-            LICENSES.md
+            release-assets/*

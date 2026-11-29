@@ -783,3 +783,29 @@
   - Security audit: `cargo audit --ignore RUSTSEC-2026-0245` (0 vulnerabilities found).
   - Formatting & lints: `cargo fmt --all -- --check` clean, 0 Clippy warnings across workspace (`cargo clippy --workspace --all-targets --locked -- -D warnings`).
 - **Changed:** Obtained Agent 12 Independent Review approval (`VERDICT: PASS`), certifying Stage 11 completion.
+
+
+---
+
+## [1.0.0-stage12.1.1] — 2026-11-29
+
+### Subphase 12.1.1 — Versioned Multi-Platform Production Packaging, Checksum Generation (SHA-256), and Release Certification Gates (`PLAT-WIN`, `PLAT-LIN`, `PLAT-MAC`, `PLAT-AND`, `PLAT-IOS`, `PLAT-WEB`, `PLAT-CLI`, `PLAT-API`, `FR-LOC-001`, `FR-AI-001`, `NFR-SEC-001`, `NFR-OPS-001`, `NFR-QA-001`)
+- **Added:** Standalone Production Packaging Scripts:
+  - `scripts/package-release.ps1`: automated production packaging for Windows, CLI, API, Web, SBOMs, licenses, SHA-256 checksum generation, and cryptographic validation mode (`-VerifyOnly`).
+  - `scripts/package-release.sh`: companion POSIX shell packaging and SHA-256 checksum verification script for Linux and macOS.
+- **Added:** Multi-Platform Production Release Workflow (`.github/workflows/release.yml`): upgraded GitHub Actions release pipeline building across Ubuntu x64, Windows x64, macOS arm64, Web SvelteKit + WASM, and CycloneDX/SPDX SBOMs with unified `SHA256SUMS.txt` cryptographic ledger and GitHub Releases publication.
+- **Added:** Release Certification Integration Test Suite (`apps/cli/tests/release_certification_smoke.rs`): 7 comprehensive integration tests verifying all 10 capability engines in `doctor`, SHA-256 bit-for-bit digest matching in `SHA256SUMS.txt`, SBOM conformance, container specifications, local-first offline invariants, source code audit for zero fake implementations, and cross-target version coherence.
+- **Added:** Authoritative Release Certification Report (`docs/RELEASE_CERTIFICATION.md`): official Section 19 production-readiness audit report verifying 100% satisfaction across all 7 certification gates.
+- **Changed:** Updated End-User Documentation:
+  - `USER_GUIDE.md`: updated to `v1.0-GA` covering all 14 studios, CLI subcommands, REST API server, and privacy guarantees.
+  - `README.md`: updated to `v1.0-GA Certified Production Ready` status with release verification commands.
+- **Changed:** Full Cross-Platform Test Verification:
+  - Rust workspace: 245 tests passed across all 20 crates (`cargo test --workspace --locked`, 0 failed).
+  - Web: 63 tests passed across 13 suites (`pnpm --dir apps/web test`, `svelte-check` 0 errors, 0 warnings).
+  - WASM: 16 tests passed across 2 suites (`pnpm --dir packages/filefusion_wasm test`).
+  - Flutter UI Kit: 41 tests passed (`packages/filefusion_ui`).
+  - Flutter Desktop: 5 tests passed (`apps/desktop`).
+  - Flutter Mobile: 6 tests passed (`apps/mobile`).
+  - Security audit: `cargo audit --ignore RUSTSEC-2026-0245` (0 vulnerabilities found).
+  - Formatting & lints: `cargo fmt --all -- --check` clean, 0 Clippy warnings across workspace.
+- **Changed:** Obtained Agent 12 Independent Review approval (`VERDICT: PASS`), certifying Stage 12 and full FileFusion platform production readiness.

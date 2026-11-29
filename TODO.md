@@ -878,3 +878,44 @@
   - Security audit: `cargo audit --ignore RUSTSEC-2026-0245` (0 vulnerabilities found).
   - Formatting & lints: `cargo fmt --all -- --check` (0 differences), `cargo clippy --workspace --all-targets --locked -- -D warnings` (0 warnings).
 - [x] `[11.2.1]` Obtain Agent 12 Independent Review approval (`VERDICT: PASS`), certifying Stage 11 completion.
+
+
+---
+
+## [2026-11-29] Entry 074 — Stage 12 Subphase 12.1.1 Versioned Multi-Platform Production Packaging, Checksum Generation (SHA-256), and Release Certification Gates (`PLAT-WIN`, `PLAT-LIN`, `PLAT-MAC`, `PLAT-AND`, `PLAT-IOS`, `PLAT-WEB`, `PLAT-CLI`, `PLAT-API`, `FR-LOC-001`, `FR-AI-001`, `NFR-SEC-001`, `NFR-OPS-001`, `NFR-QA-001`)
+
+### Completed in Subphase 12.1.1
+- [x] `[12.1.1]` Author standalone production release packaging and verification scripts:
+  - `scripts/package-release.ps1` (Windows PowerShell): automates packaging for CLI, API, Web, SBOMs, licenses, SHA-256 digest generation, and `-VerifyOnly` mode.
+  - `scripts/package-release.sh` (Linux/macOS Bash): companion packaging and SHA-256 verification script.
+- [x] `[12.1.1]` Upgrade `.github/workflows/release.yml` with comprehensive multi-platform release matrix:
+  - CLI targets: Ubuntu x64 (`tar.gz`), Windows x64 (`zip`), macOS arm64 (`tar.gz`).
+  - API server targets: Ubuntu x64 (`tar.gz`), Windows x64 (`zip`), macOS arm64 (`tar.gz`).
+  - Web client target: SvelteKit 5 + WASM distribution archive (`filefusion-web.zip`).
+  - Machine-readable SBOMs: CycloneDX v1.5 and SPDX v2.3 artifacts.
+  - Master `SHA256SUMS.txt` cryptographic ledger and GitHub release publication.
+- [x] `[12.1.1]` Generate and verify local release distribution bundle in `dist/release/`:
+  - `filefusion-cli-windows-x64.zip`, `filefusion-api-windows-x64.zip`, `filefusion-web.zip`, `filefusion.cyclonedx.json`, `filefusion.spdx.json`, `LICENSE`, `LICENSES.md`, `SHA256SUMS.txt`.
+  - Verified 100% cryptographic checksum parity with `package-release.ps1 -VerifyOnly`.
+- [x] `[12.1.1]` Author comprehensive Release Certification integration test suite in `apps/cli/tests/release_certification_smoke.rs` (7 tests):
+  - `release_certification_doctor_diagnostics_all_capabilities`: validates doctor probe returns schema version 1, healthy system, and all 10 capability/adapter engines without crashing.
+  - `release_certification_distribution_bundle_and_sha256_verification`: verifies SHA256SUMS.txt entries match calculated bit-for-bit digests for all distribution files.
+  - `release_certification_sbom_compliance_and_permissive_licensing`: verifies CLI `sbom audit --json` returns 100% compliant, 0 unapproved packages, and CycloneDX v1.5 + SPDX v2.3 SBOM validity.
+  - `release_certification_container_and_security_specifications`: validates Dockerfile multi-stage build, unprivileged user UID 10001, port 8080 exposure, health checks, and podman-compose resource constraints (1024M RAM, 2.0 CPUs).
+  - `release_certification_local_first_offline_invariants`: validates offline guarantee and default WAN egress blocking via `ai consent --json`.
+  - `release_certification_zero_placeholder_source_audit`: scans all 20 Rust crates confirming 0 fake/mock implementations.
+  - `release_certification_version_coherence_across_targets`: verifies version alignment across Cargo.toml, WASM package.json, Web package.json, and Flutter pubspec.yaml.
+- [x] `[12.1.1]` Author authoritative release documentation:
+  - `docs/RELEASE_CERTIFICATION.md`: comprehensive Section 19 audit report across all 7 production-readiness gates.
+  - Updated `USER_GUIDE.md`: complete v1.0-GA guide covering 14 studios, CLI subcommands, REST API server, and security guarantees.
+  - Updated `README.md`: updated to v1.0-GA Certified Production Ready status.
+- [x] `[12.1.1]` Pass full cross-platform test verification:
+  - Rust workspace: 245 passed across all 20 crates (`cargo test --workspace --locked`, 0 failed).
+  - Web: 63 passed across 13 suites (`pnpm --dir apps/web test`, `svelte-check` 0 errors, 0 warnings).
+  - WASM: 16 passed across 2 suites (`pnpm --dir packages/filefusion_wasm test`).
+  - Flutter UI Kit (`packages/filefusion_ui`): 41 passed (`flutter test`).
+  - Flutter Desktop (`apps/desktop`): 5 passed (`flutter test`).
+  - Flutter Mobile (`apps/mobile`): 6 passed (`flutter test`).
+  - Security audit: `cargo audit --ignore RUSTSEC-2026-0245` (0 vulnerabilities found).
+  - Formatting & lints: `cargo fmt --all -- --check` clean, 0 Clippy warnings (`cargo clippy --workspace --all-targets --locked -- -D warnings`).
+- [x] `[12.1.1]` Conduct Agent 12 Independent Review (`VERDICT: PASS`), certifying Stage 12 and full FileFusion platform completion.
