@@ -107,8 +107,7 @@ void main() {
   });
 
   group('VisualWorkflowBuilder Widget Tests', () {
-    testWidgets('renders linear template nodes and validation banner',
-        (tester) async {
+    testWidgets('renders linear template nodes and validation banner', (tester) async {
       tester.view.physicalSize = const Size(1280, 1200);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(tester.view.resetPhysicalSize);
@@ -140,8 +139,7 @@ void main() {
       expect(find.text('Pack into .tar.zst'), findsOneWidget);
     });
 
-    testWidgets('allows adding an action step via modal palette',
-        (tester) async {
+    testWidgets('allows adding an action step via modal palette', (tester) async {
       tester.view.physicalSize = const Size(1280, 1200);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(tester.view.resetPhysicalSize);
@@ -199,8 +197,7 @@ void main() {
       expect(find.text('3 Steps'), findsOneWidget);
     });
 
-    testWidgets('triggers onRunWorkflow when Run Pipeline is pressed',
-        (tester) async {
+    testWidgets('triggers onRunWorkflow when Run Pipeline is pressed', (tester) async {
       WorkflowPipelineModel? executedPipeline;
       await tester.pumpWidget(
         MaterialApp(

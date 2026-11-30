@@ -4,9 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   group('FileFusionShell Integration Tests', () {
-    testWidgets(
-        'Renders rail, app bar, drop zone, progressive card, and switches studio',
-        (tester) async {
+    testWidgets('Renders rail, app bar, drop zone, progressive card, and switches studio', (tester) async {
       bool themeToggled = false;
       String? triggeredAction;
 
@@ -77,8 +75,7 @@ void main() {
       expect(themeToggled, isTrue);
     });
 
-    testWidgets('Clicking every link in left panel switches to that specific studio view',
-        (tester) async {
+    testWidgets('Clicking every link in left panel switches to that specific studio view', (tester) async {
       tester.view.physicalSize = const Size(1280, 900);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(tester.view.resetPhysicalSize);

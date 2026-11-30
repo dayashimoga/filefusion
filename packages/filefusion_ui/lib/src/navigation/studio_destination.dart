@@ -6,56 +6,56 @@ enum StudioDestination {
     id: 'workspace',
     title: 'Home / Workspace',
     shortName: 'Home',
-    description:
-        'Universal drop-zone, magic-byte auto-inspection, smart recommendations',
+    description: 'Universal drop-zone, magic-byte auto-inspection, smart recommendations',
     icon: Icons.space_dashboard_rounded,
+  ),
+  preview(
+    id: 'preview',
+    title: 'File Preview & Reader',
+    shortName: 'Preview',
+    description: 'Interactive viewer and reader for EPUB, PDF, images, code, and documents',
+    icon: Icons.preview_rounded,
   ),
   convert(
     id: 'convert',
     title: 'Convert',
     shortName: 'Convert',
-    description:
-        'Document, Office, Ebook, Markup & Media conversion with Fidelity Pre-Flight',
+    description: 'Document, Office, Ebook, Markup & Media conversion with Fidelity Pre-Flight',
     icon: Icons.transform_rounded,
   ),
   compress(
     id: 'compress',
     title: 'Compress & Optimize',
     shortName: 'Compress',
-    description:
-        'Adaptive codec selection, quality-constrained optimization, no-op guard',
+    description: 'Adaptive codec selection, quality-constrained optimization, no-op guard',
     icon: Icons.compress_rounded,
   ),
   pdf(
     id: 'pdf',
     title: 'PDF Studio',
     shortName: 'PDF',
-    description:
-        'Merge, split, reorder, rotate, compress, watermark, protect, sign PDFs',
+    description: 'Merge, split, reorder, rotate, compress, watermark, protect, sign PDFs',
     icon: Icons.picture_as_pdf_rounded,
   ),
   image(
     id: 'image',
     title: 'Image Studio',
     shortName: 'Image',
-    description:
-        'Raster transcoding (AVIF/WebP/PNG/JPEG), SIMD resize, pixel diff',
+    description: 'Raster transcoding (AVIF/WebP/PNG/JPEG), SIMD resize, pixel diff',
     icon: Icons.image_rounded,
   ),
   video(
     id: 'video',
     title: 'Video Studio',
     shortName: 'Video',
-    description:
-        'H.264/HEVC/VP9/AV1 transcoding, remux, bitrate/VMAF targeting',
+    description: 'H.264/HEVC/VP9/AV1 transcoding, remux, bitrate/VMAF targeting',
     icon: Icons.videocam_rounded,
   ),
   audio(
     id: 'audio',
     title: 'Audio Studio',
     shortName: 'Audio',
-    description:
-        'FLAC/Opus/AAC/MP3 transcoding, stream extraction, EBU R128 loudness',
+    description: 'FLAC/Opus/AAC/MP3 transcoding, stream extraction, EBU R128 loudness',
     icon: Icons.audiotrack_rounded,
   ),
   archive(
@@ -69,48 +69,42 @@ enum StudioDestination {
     id: 'ocr',
     title: 'OCR & Extraction',
     shortName: 'OCR',
-    description:
-        'Local Tesseract OCR to searchable PDF, text, and structured tables',
+    description: 'Local Tesseract OCR to searchable PDF, text, and structured tables',
     icon: Icons.document_scanner_rounded,
   ),
   intelligence(
     id: 'intelligence',
     title: 'File Intelligence',
     shortName: 'Intelligence',
-    description:
-        'Deep hex inspection, spoofing detection, metadata scrub, duplicates',
+    description: 'Deep hex inspection, spoofing detection, metadata scrub, duplicates',
     icon: Icons.analytics_rounded,
   ),
   repair(
     id: 'repair',
     title: 'File Repair',
     shortName: 'Repair',
-    description:
-        'Structural repair & recoverability assessment for ZIP, PDF, media containers',
+    description: 'Structural repair & recoverability assessment for ZIP, PDF, media containers',
     icon: Icons.build_rounded,
   ),
   workflows(
     id: 'workflows',
     title: 'Automation Workflows',
     shortName: 'Workflows',
-    description:
-        'Visual DAG builder, reusable presets, conditional batch rules, JSON/YAML',
+    description: 'Visual DAG builder, reusable presets, conditional batch rules, JSON/YAML',
     icon: Icons.account_tree_rounded,
   ),
   history(
     id: 'history',
     title: 'History & Jobs',
     shortName: 'History',
-    description:
-        'Bounded batch queue, live progress streaming, cancellation, SQLite history',
+    description: 'Bounded batch queue, live progress streaming, cancellation, SQLite history',
     icon: Icons.history_rounded,
   ),
   settings(
     id: 'settings',
     title: 'Settings',
     shortName: 'Settings',
-    description:
-        'Themes, resource limits, Tier 2 engine diagnostics, privacy consent',
+    description: 'Themes, resource limits, Tier 2 engine diagnostics, privacy consent',
     icon: Icons.settings_rounded,
   );
 

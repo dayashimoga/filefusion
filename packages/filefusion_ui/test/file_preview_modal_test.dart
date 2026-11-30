@@ -18,8 +18,7 @@ void main() {
       } catch (_) {}
     });
 
-    testWidgets('Renders missing file error view when path does not exist',
-        (tester) async {
+    testWidgets('Renders missing file error view when path does not exist', (tester) async {
       await tester.pumpWidget(
         MaterialApp(
           theme: FileFusionTheme.dark(),
@@ -36,8 +35,7 @@ void main() {
       expect(find.textContaining('File not found'), findsOneWidget);
     });
 
-    testWidgets('Renders text file with line numbers and copy controls',
-        (tester) async {
+    testWidgets('Renders text file with line numbers and copy controls', (tester) async {
       final sampleFile = File('${tempDir.path}/test_report.md');
       sampleFile.writeAsStringSync('# FileFusion Fidelity Report\nLine 2 content\nLine 3');
 
@@ -59,8 +57,7 @@ void main() {
       expect(find.byIcon(Icons.copy_rounded), findsOneWidget);
     });
 
-    testWidgets('Renders PDF inspector with document attributes',
-        (tester) async {
+    testWidgets('Renders PDF inspector with document attributes', (tester) async {
       final samplePdf = File('${tempDir.path}/sample.pdf');
       samplePdf.writeAsStringSync('%PDF-1.4\n1 0 obj\n<< /Type /Catalog >>\nendobj\ntrailer\n<< /Root 1 0 R >>\n%%EOF');
 
@@ -82,12 +79,13 @@ void main() {
       expect(find.text('Security & Encryption'), findsOneWidget);
     });
 
-    testWidgets('Renders EPUB reader with chapter content and controls',
-        (tester) async {
+    testWidgets('Renders EPUB reader with chapter content and controls', (tester) async {
       final sampleEpub = File('${tempDir.path}/book.epub');
       final nameBytes = 'chapter1.xhtml'.codeUnits;
-      final contentBytes = '<!DOCTYPE html><html><head><title>Chapter 1: Genesis</title></head><body><h1>Welcome</h1><p>This is the first chapter text of the test book.</p></body></html>'.codeUnits;
-      
+      final contentBytes =
+          '<!DOCTYPE html><html><head><title>Chapter 1: Genesis</title></head><body><h1>Welcome</h1><p>This is the first chapter text of the test book.</p></body></html>'
+              .codeUnits;
+
       final header = <int>[
         0x50, 0x4b, 0x03, 0x04, // PK..
         20, 0, // version

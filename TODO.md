@@ -1107,3 +1107,41 @@
   - Added Linux standard application discovery paths (`/snap/bin`, `/var/lib/flatpak/exports/bin`) for Chromium/Chrome detection.
 - [x] Verified clean formatting (`cargo fmt --all -- --check`) and 0 Clippy warnings (`cargo clippy --workspace --all-targets -- -D warnings`).
 - [x] Verified cross-target check with `wasm32-unknown-unknown` and native Linux CI compliance.
+
+
+---
+
+## [2026-11-30] Entry 087 — High-Fidelity Multi-Chapter EPUB/PDF Conversion, Bidirectional PDF->EPUB Extraction, Adaptive Target Size Budget & DPI Resizing, Dedicated Preview Studio (`FR-DOC-003`, `FR-CMP-002`, `FR-UI-001`, `FR-LOC-001`)
+
+### Completed in Entry 087
+- [x] Fix Chromium multi-chapter pagination skipping and relative asset resolution in `crates/conversion-core/src/office_epub.rs`:
+  - `resolve_relative_url_to_opf`: Resolves chapter subfolder paths (e.g. `../image/ch01_fig02.png` -> `image/ch01_fig02.png`) to OPF package root.
+  - `rewrite_relative_urls_in_html`: Replaces relative URLs in `src`, `xlink:href`, and `<image href` without external dependencies.
+  - `sanitize_chapter_style`: Strips body layout and flex locks (`overflow`, `height: 100%`, `display: flex`, fixed positioning) and scopes `html, body` selectors to `.epub-chapter`.
+  - Injected master print CSS enforcing unconstrained body layout and `.epub-chapter { page-break-before: always !important; }`. Verified: generated 100 pages and preserved all 48 images from `ReverseEngineeringwithAI..epub` (was previously truncating after 1 page).
+- [x] Implement pure-Rust Tier 1 bidirectional `PDF -> EPUB` conversion in `crates/conversion-core/src/office_epub.rs` (`convert_pdf_to_epub_bytes`):
+  - Uses `lopdf` page parsing and text stream extraction to build `MarkupDocument` with semantic headings, paragraphs, and code blocks, compiling into standard EPUB 3 containers.
+  - Registered route `PDF -> EPUB` in `crates/conversion-core/src/graph.rs` and wired into `UniversalConversionEngine`.
+- [x] Implement adaptive target size budget, resolution/DPI downsampling, and grayscale conversion in `crates/compression-pdf/src/optimizer.rs`:
+  - Added `target_dpi`, `image_quality`, `convert_to_grayscale`, and `target_size_bytes` to `PdfCompressionOptions`.
+  - Computes image downscaling dimensions from DPI (72 DPI ~ 800px, 150 DPI ~ 1400px, 300 DPI ~ 2400px) with Lanczos3 resampling, JPEG/Flate re-encoding, and `/DeviceGray` color conversion.
+  - Adaptive solver pass triggers aggressive downsampling if compressed output exceeds `target_size_bytes`. Verified on 100-page PDF: reduced from 8.52 MB to 1.31 MB (84.6% size reduction).
+- [x] Wire Job Manager and CLI subcommand:
+  - Added `JobManager::pdf_compress` in `crates/job-manager/src/stage4.rs` with atomic staging, cancellation checks, and collision handling.
+  - Added `filefusion pdf compress` CLI subcommand with `--target-size`, `--dpi`, `--image-quality`, `--grayscale`, `--strip-metadata`.
+  - Dispatched `filefusion compress <doc.pdf>` to PDF optimizer when `--dpi`, `--image-quality`, or `--grayscale` are passed.
+- [x] Implement dedicated 15th studio `PreviewStudioView` (`packages/filefusion_ui/lib/src/studios/preview_studio_view.dart`):
+  - Added `StudioDestination.preview` to navigation rail with file switcher chips across intake and history.
+  - Full-featured EPUB reader (TOC drawer, themes, font size scaling, chapter reader), PDF inspector (stream text preview, metadata inspection, system viewer launch), interactive pan/zoom image viewer, text/code viewer with search and line numbers, and quick actions ("Open File", "Show in Folder", "Convert", "Compress").
+- [x] Add document resizing controls to `PdfStudioView` and `CompressStudioView` (`packages/filefusion_ui/lib/src/studios/studio_views.dart`):
+  - Segmented buttons for Target Size Budget (`No Cap`, `< 1 MB`, `< 2 MB`, `< 5 MB`), Resolution / DPI (`Original`, `72 DPI`, `150 DPI`, `300 DPI`), Image Quality slider, and Grayscale conversion switch.
+  - Query parameter mapping in `apps/desktop/lib/src/cli_bridge.dart` (`buildCliArgs`).
+- [x] Verify all quality gates pass across all targets:
+  - `cargo test --workspace --locked`: PASS (100% passed across all 20 crates, 0 failed).
+  - `cargo clippy --workspace --all-targets -- -D warnings`: PASS (0 warnings).
+  - `cargo fmt --all -- --check`: PASS (0 diffs).
+  - `flutter test packages/filefusion_ui`: PASS (46/46 passed).
+  - `flutter test apps/desktop`: PASS (11/11 passed).
+  - `flutter analyze packages/filefusion_ui`: PASS (0 issues).
+  - `flutter analyze apps/desktop`: PASS (0 issues).
+- [x] Obtain Agent 12 Independent Review certification: **PASS (100% Certified)**.

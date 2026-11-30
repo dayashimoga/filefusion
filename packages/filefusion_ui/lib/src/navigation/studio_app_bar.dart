@@ -26,11 +26,8 @@ class StudioAppBar extends StatelessWidget implements PreferredSizeWidget {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
     final primaryColor = theme.colorScheme.primary;
-    final borderColor =
-        isDark ? FileFusionColors.darkBorder : FileFusionColors.lightBorder;
-    final textMuted = isDark
-        ? FileFusionColors.darkTextSecondary
-        : FileFusionColors.lightTextSecondary;
+    final borderColor = isDark ? FileFusionColors.darkBorder : FileFusionColors.lightBorder;
+    final textMuted = isDark ? FileFusionColors.darkTextSecondary : FileFusionColors.lightTextSecondary;
 
     return Container(
       height: preferredSize.height,
@@ -68,9 +65,7 @@ class StudioAppBar extends StatelessWidget implements PreferredSizeWidget {
                 vertical: FileFusionSpacing.xs,
               ),
               decoration: BoxDecoration(
-                color: isDark
-                    ? FileFusionColors.darkSurfaceCard
-                    : FileFusionColors.lightSurfaceCard,
+                color: isDark ? FileFusionColors.darkSurfaceCard : FileFusionColors.lightSurfaceCard,
                 borderRadius: FileFusionRadii.radiusSm,
                 border: Border.all(color: borderColor),
               ),
@@ -81,17 +76,13 @@ class StudioAppBar extends StatelessWidget implements PreferredSizeWidget {
                   const SizedBox(width: FileFusionSpacing.xs),
                   Text(
                     'Search...',
-                    style:
-                        theme.textTheme.bodySmall?.copyWith(color: textMuted),
+                    style: theme.textTheme.bodySmall?.copyWith(color: textMuted),
                   ),
                   const SizedBox(width: FileFusionSpacing.xs),
                   Container(
-                    padding: const EdgeInsets.symmetric(
-                        horizontal: 4, vertical: 1.5),
+                    padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1.5),
                     decoration: BoxDecoration(
-                      color: isDark
-                          ? FileFusionColors.darkSurface
-                          : FileFusionColors.lightSurface,
+                      color: isDark ? FileFusionColors.darkSurface : FileFusionColors.lightSurface,
                       borderRadius: BorderRadius.circular(3),
                       border: Border.all(color: borderColor, width: 0.5),
                     ),
@@ -131,12 +122,8 @@ class StudioAppBar extends StatelessWidget implements PreferredSizeWidget {
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
                     color: isCoreReady
-                        ? (isDark
-                            ? FileFusionColors.darkSuccess
-                            : FileFusionColors.lightSuccess)
-                        : (isDark
-                            ? FileFusionColors.darkWarning
-                            : FileFusionColors.lightWarning),
+                        ? (isDark ? FileFusionColors.darkSuccess : FileFusionColors.lightSuccess)
+                        : (isDark ? FileFusionColors.darkWarning : FileFusionColors.lightWarning),
                   ),
                 ),
                 const SizedBox(width: 5),
@@ -146,12 +133,8 @@ class StudioAppBar extends StatelessWidget implements PreferredSizeWidget {
                     fontSize: 11,
                     fontWeight: FontWeight.w600,
                     color: isCoreReady
-                        ? (isDark
-                            ? FileFusionColors.darkSuccess
-                            : FileFusionColors.lightSuccess)
-                        : (isDark
-                            ? FileFusionColors.darkWarning
-                            : FileFusionColors.lightWarning),
+                        ? (isDark ? FileFusionColors.darkSuccess : FileFusionColors.lightSuccess)
+                        : (isDark ? FileFusionColors.darkWarning : FileFusionColors.lightWarning),
                   ),
                 ),
               ],

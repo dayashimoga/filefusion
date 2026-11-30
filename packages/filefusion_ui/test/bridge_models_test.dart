@@ -29,8 +29,7 @@ void main() {
       final json = err.toJson();
       final decoded = FrbError.fromJson(json);
       expect(decoded, equals(err));
-      expect(err.toString(),
-          equals('[FF-ERR-IO-NOT-FOUND] Source file does not exist'));
+      expect(err.toString(), equals('[FF-ERR-IO-NOT-FOUND] Source file does not exist'));
     });
 
     test('FrbDoctorReport serializes and deserializes', () {

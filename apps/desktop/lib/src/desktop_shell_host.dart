@@ -8,11 +8,7 @@ import 'desktop_progress_banner.dart';
 /// Desktop-specific shell host wiring native desktop interactions, file intake,
 /// real-time batch queue progress, and `< 500 ms` cancellation (`PLAT-WIN`, `PLAT-LIN`, `PLAT-MAC`).
 class FileFusionDesktopHome extends StatefulWidget {
-  const FileFusionDesktopHome({
-    super.key,
-    required this.themeController,
-    required this.coreController,
-  });
+  const FileFusionDesktopHome({super.key, required this.themeController, required this.coreController});
 
   final ThemeController themeController;
   final FileFusionCoreController coreController;
@@ -40,15 +36,9 @@ class _FileFusionDesktopHomeState extends State<FileFusionDesktopHome> {
 
   Future<void> _handleBrowseFiles() async {
     try {
-      final picked = await FilePicker.pickFiles(
-        dialogTitle: 'Select Files to Inspect & Process with FileFusion',
-      );
+      final picked = await FilePicker.pickFiles(dialogTitle: 'Select Files to Inspect & Process with FileFusion');
       if (picked.isNotEmpty) {
-        final validPaths = picked
-            .map((f) => f.path)
-            .whereType<String>()
-            .where((p) => p.isNotEmpty)
-            .toList();
+        final validPaths = picked.map((f) => f.path).whereType<String>().where((p) => p.isNotEmpty).toList();
         if (validPaths.isNotEmpty) {
           await widget.coreController.inspectFiles(validPaths);
           return;
@@ -67,9 +57,7 @@ class _FileFusionDesktopHomeState extends State<FileFusionDesktopHome> {
       await widget.coreController.inspectFiles(defaultDesktopPaths);
     } else {
       final idx = widget.coreController.inspections.length + 1;
-      await widget.coreController.inspectFiles([
-        'C:/Users/daya/Documents/report_sample_$idx.pdf',
-      ]);
+      await widget.coreController.inspectFiles(['C:/Users/daya/Documents/report_sample_$idx.pdf']);
     }
   }
 
@@ -90,12 +78,7 @@ class _FileFusionDesktopHomeState extends State<FileFusionDesktopHome> {
         ? widget.coreController.inspections.map((i) => i.path).toList()
         : ['C:/Users/daya/Documents/quarterly_report.pdf'];
 
-    final request = FrbBatchRequest(
-      jobId: jobId,
-      action: action,
-      inputPaths: sources,
-      presetName: 'balanced',
-    );
+    final request = FrbBatchRequest(jobId: jobId, action: action, inputPaths: sources, presetName: 'balanced');
 
     setState(() {
       _activeJobId = jobId;
@@ -121,8 +104,7 @@ class _FileFusionDesktopHomeState extends State<FileFusionDesktopHome> {
           if (event.outputPath != null && event.outputPath!.isNotEmpty) {
             _lastOutputPath = event.outputPath;
           }
-          if (event.stage.toLowerCase().contains('retained') ||
-              event.stage.toLowerCase().contains('optimal')) {
+          if (event.stage.toLowerCase().contains('retained') || event.stage.toLowerCase().contains('optimal')) {
             _isNoOp = true;
           }
           if (event.isComplete) {
@@ -145,10 +127,7 @@ class _FileFusionDesktopHomeState extends State<FileFusionDesktopHome> {
       },
       onError: (err) {
         setState(() {
-          _activeError = FrbError(
-            code: 'FF-ERR-STREAM',
-            message: err.toString(),
-          );
+          _activeError = FrbError(code: 'FF-ERR-STREAM', message: err.toString());
           _currentStage = 'Failed: $err';
           _isJobComplete = true;
         });
@@ -227,8 +206,7 @@ class _FileFusionDesktopHomeState extends State<FileFusionDesktopHome> {
           CommandItem(
             id: 'desktop_run_doctor',
             title: 'Run Core Diagnostics (Doctor)',
-            subtitle:
-                'Inspect Tier 1 and Tier 2 external tools, codecs, and HW acceleration',
+            subtitle: 'Inspect Tier 1 and Tier 2 external tools, codecs, and HW acceleration',
             category: 'System Diagnostics',
             icon: Icons.medical_services_outlined,
             shortcut: 'Ctrl+D',
@@ -295,15 +273,9 @@ class _FileFusionDesktopHomeState extends State<FileFusionDesktopHome> {
                   isNoOp: _isNoOp,
                   onCancel: _handleCancelJob,
                   onDismiss: _handleDismissBanner,
-                  onPreview: _lastOutputPath != null
-                      ? () => _handlePreviewFile(_lastOutputPath)
-                      : null,
-                  onOpenFile: _lastOutputPath != null
-                      ? () => _handleOpenFile(_lastOutputPath)
-                      : null,
-                  onShowInFolder: _lastOutputPath != null
-                      ? () => _handleShowInFolder(_lastOutputPath)
-                      : null,
+                  onPreview: _lastOutputPath != null ? () => _handlePreviewFile(_lastOutputPath) : null,
+                  onOpenFile: _lastOutputPath != null ? () => _handleOpenFile(_lastOutputPath) : null,
+                  onShowInFolder: _lastOutputPath != null ? () => _handleShowInFolder(_lastOutputPath) : null,
                 ),
               ),
           ],

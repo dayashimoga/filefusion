@@ -951,3 +951,17 @@
 ### Linux & Cross-Platform Unused Mut Lint Fix in `codec-registry`
 - **Fixed:** Resolved `unused_mut` warning under Linux CI runners in `crates/codec-registry/src/lib.rs` (`CapabilityRegistry::discover()`) by adding `#[allow(unused_mut)]` on `search_dirs` and standard Linux application search paths (`/snap/bin`, `/var/lib/flatpak/exports/bin`).
 - **Changed:** Verified 0 Clippy warnings across workspace under `-D warnings` and verified cross-target compilation against `wasm32-unknown-unknown`.
+
+
+---
+
+## [1.0.1-ci.13] — 2026-11-30
+
+### Multi-Chapter EPUB/PDF High-Fidelity Engine, Bidirectional PDF->EPUB Extraction, Adaptive Target Size Budget & DPI Resizing, Dedicated Multi-Format Preview Studio
+- **Fixed:** Resolved Chromium pagination skipping and missing images in EPUB-to-PDF conversion (`crates/conversion-core/src/office_epub.rs`). Added `resolve_relative_url_to_opf` and `rewrite_relative_urls_in_html` to correctly map relative chapter paths (`../image/foo.jpg`) to the OPF root, and `sanitize_chapter_style` to strip body layout/flex locks that trap printing on page 1. Verified on `ReverseEngineeringwithAI..epub` (rendering 100 pages and all 48 images, 8.52 MB output).
+- **Added:** Implemented pure-Rust Tier 1 bidirectional `PDF -> EPUB` conversion in `crates/conversion-core/src/office_epub.rs` (`convert_pdf_to_epub_bytes`) extracting text and generating validated EPUB 3 containers, registered in `crates/conversion-core/src/graph.rs`.
+- **Added:** Implemented adaptive Target Size Budget, DPI downsampling (72, 150, 300), image quality tuning, and grayscale conversion in `crates/compression-pdf/src/optimizer.rs` (`PdfCompressionOptions`). Verified: reduced 100-page 8.52 MB PDF to 1.31 MB (84.6% reduction) at 72 DPI, 50% quality, and grayscale mode.
+- **Added:** Added `JobManager::pdf_compress` in `crates/job-manager/src/stage4.rs` and CLI subcommand `filefusion pdf compress` with `--target-size`, `--dpi`, `--image-quality`, and `--grayscale` flags.
+- **Added:** Implemented dedicated `Preview` studio (`StudioDestination.preview`, 15th studio) in `packages/filefusion_ui/lib/src/studios/preview_studio_view.dart` featuring multi-file intake/history switcher chips, interactive EPUB reader with TOC drawer and themes, PDF inspector, interactive pan/zoom image viewer, text/code viewer with live search filter, and quick actions ("Open with External App", "Show in Folder", "Convert", "Compress").
+- **Added:** Added document resizing controls to `PdfStudioView` and `CompressStudioView` in `packages/filefusion_ui/lib/src/studios/studio_views.dart` with Target Size Budget buttons, DPI downsampling selectors, quality slider, and grayscale switches, wired to CLI bridge with query parameter serialization.
+- **Changed:** Verified 100% test pass rate across Rust workspace (`cargo test --workspace --locked`), Flutter UI Kit (46/46), Flutter Desktop (11/11), clean formatting (`cargo fmt --all -- --check`), 0 Clippy warnings (`cargo clippy --workspace --all-targets -- -D warnings`), and Agent 12 Independent Review **PASS**.

@@ -62,8 +62,7 @@ class _CommandPaletteModalState extends State<CommandPaletteModal> {
 
   void _filterItems(String query) {
     setState(() {
-      _filteredItems =
-          widget.items.where((item) => item.matches(query)).toList();
+      _filteredItems = widget.items.where((item) => item.matches(query)).toList();
       _highlightedIndex = 0;
     });
   }
@@ -80,13 +79,11 @@ class _CommandPaletteModalState extends State<CommandPaletteModal> {
     } else if (event.logicalKey == LogicalKeyboardKey.arrowUp) {
       if (_filteredItems.isNotEmpty) {
         setState(() {
-          _highlightedIndex = (_highlightedIndex - 1 + _filteredItems.length) %
-              _filteredItems.length;
+          _highlightedIndex = (_highlightedIndex - 1 + _filteredItems.length) % _filteredItems.length;
         });
       }
     } else if (event.logicalKey == LogicalKeyboardKey.enter) {
-      if (_filteredItems.isNotEmpty &&
-          _highlightedIndex < _filteredItems.length) {
+      if (_filteredItems.isNotEmpty && _highlightedIndex < _filteredItems.length) {
         _executeItem(_filteredItems[_highlightedIndex]);
       }
     } else if (event.logicalKey == LogicalKeyboardKey.escape) {
@@ -104,22 +101,16 @@ class _CommandPaletteModalState extends State<CommandPaletteModal> {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
     final primaryColor = theme.colorScheme.primary;
-    final surfaceColor = isDark
-        ? FileFusionColors.darkSurfaceCard
-        : FileFusionColors.lightSurfaceCard;
-    final borderColor =
-        isDark ? FileFusionColors.darkBorder : FileFusionColors.lightBorder;
-    final textMuted = isDark
-        ? FileFusionColors.darkTextSecondary
-        : FileFusionColors.lightTextSecondary;
+    final surfaceColor = isDark ? FileFusionColors.darkSurfaceCard : FileFusionColors.lightSurfaceCard;
+    final borderColor = isDark ? FileFusionColors.darkBorder : FileFusionColors.lightBorder;
+    final textMuted = isDark ? FileFusionColors.darkTextSecondary : FileFusionColors.lightTextSecondary;
 
     return KeyboardListener(
       focusNode: FocusNode(),
       onKeyEvent: _handleKey,
       child: Dialog(
         alignment: Alignment.topCenter,
-        insetPadding:
-            const EdgeInsets.only(top: 80, left: 16, right: 16, bottom: 40),
+        insetPadding: const EdgeInsets.only(top: 80, left: 16, right: 16, bottom: 40),
         shape: RoundedRectangleBorder(
           borderRadius: FileFusionRadii.radiusMd,
           side: BorderSide(color: borderColor, width: 1.5),
@@ -168,12 +159,9 @@ class _CommandPaletteModalState extends State<CommandPaletteModal> {
                         },
                       ),
                     Container(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 6, vertical: 2),
+                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                       decoration: BoxDecoration(
-                        color: isDark
-                            ? FileFusionColors.darkSurface
-                            : FileFusionColors.lightSurface,
+                        color: isDark ? FileFusionColors.darkSurface : FileFusionColors.lightSurface,
                         borderRadius: BorderRadius.circular(4),
                         border: Border.all(color: borderColor, width: 0.5),
                       ),
@@ -199,21 +187,18 @@ class _CommandPaletteModalState extends State<CommandPaletteModal> {
                           child: Column(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              Icon(Icons.search_off_rounded,
-                                  size: 36, color: textMuted),
+                              Icon(Icons.search_off_rounded, size: 36, color: textMuted),
                               const SizedBox(height: FileFusionSpacing.sm),
                               Text(
                                 'No matching commands found',
-                                style: theme.textTheme.bodyMedium
-                                    ?.copyWith(color: textMuted),
+                                style: theme.textTheme.bodyMedium?.copyWith(color: textMuted),
                               ),
                             ],
                           ),
                         ),
                       )
                     : ListView.builder(
-                        padding: const EdgeInsets.symmetric(
-                            vertical: FileFusionSpacing.xs),
+                        padding: const EdgeInsets.symmetric(vertical: FileFusionSpacing.xs),
                         itemCount: _filteredItems.length,
                         shrinkWrap: true,
                         itemBuilder: (context, index) {
@@ -234,14 +219,10 @@ class _CommandPaletteModalState extends State<CommandPaletteModal> {
                                 vertical: FileFusionSpacing.sm,
                               ),
                               decoration: BoxDecoration(
-                                color: isHighlighted
-                                    ? primaryColor.withValues(alpha: 0.12)
-                                    : Colors.transparent,
+                                color: isHighlighted ? primaryColor.withValues(alpha: 0.12) : Colors.transparent,
                                 border: Border(
                                   left: BorderSide(
-                                    color: isHighlighted
-                                        ? primaryColor
-                                        : Colors.transparent,
+                                    color: isHighlighted ? primaryColor : Colors.transparent,
                                     width: 3,
                                   ),
                                 ),
@@ -251,30 +232,22 @@ class _CommandPaletteModalState extends State<CommandPaletteModal> {
                                   Icon(
                                     item.icon,
                                     size: 18,
-                                    color: isHighlighted
-                                        ? primaryColor
-                                        : textMuted,
+                                    color: isHighlighted ? primaryColor : textMuted,
                                   ),
                                   const SizedBox(width: FileFusionSpacing.md),
                                   Expanded(
                                     child: Column(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.start,
+                                      crossAxisAlignment: CrossAxisAlignment.start,
                                       mainAxisSize: MainAxisSize.min,
                                       children: [
                                         Text(
                                           item.title,
-                                          style: theme.textTheme.bodyMedium
-                                              ?.copyWith(
-                                            fontWeight: isHighlighted
-                                                ? FontWeight.w600
-                                                : FontWeight.w400,
+                                          style: theme.textTheme.bodyMedium?.copyWith(
+                                            fontWeight: isHighlighted ? FontWeight.w600 : FontWeight.w400,
                                             color: isHighlighted
                                                 ? (isDark
-                                                    ? FileFusionColors
-                                                        .darkTextPrimary
-                                                    : FileFusionColors
-                                                        .lightTextPrimary)
+                                                    ? FileFusionColors.darkTextPrimary
+                                                    : FileFusionColors.lightTextPrimary)
                                                 : textMuted,
                                           ),
                                         ),
@@ -282,8 +255,7 @@ class _CommandPaletteModalState extends State<CommandPaletteModal> {
                                           const SizedBox(height: 1),
                                           Text(
                                             item.subtitle!,
-                                            style: theme.textTheme.bodySmall
-                                                ?.copyWith(
+                                            style: theme.textTheme.bodySmall?.copyWith(
                                               color: textMuted,
                                               fontSize: 11,
                                             ),
@@ -294,12 +266,9 @@ class _CommandPaletteModalState extends State<CommandPaletteModal> {
                                   ),
                                   // Category Tag
                                   Container(
-                                    padding: const EdgeInsets.symmetric(
-                                        horizontal: 6, vertical: 2),
+                                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                                     decoration: BoxDecoration(
-                                      color: isDark
-                                          ? FileFusionColors.darkSurface
-                                          : FileFusionColors.lightSurface,
+                                      color: isDark ? FileFusionColors.darkSurface : FileFusionColors.lightSurface,
                                       borderRadius: BorderRadius.circular(3),
                                     ),
                                     child: Text(
@@ -314,15 +283,11 @@ class _CommandPaletteModalState extends State<CommandPaletteModal> {
                                   if (item.shortcut != null) ...[
                                     const SizedBox(width: FileFusionSpacing.sm),
                                     Container(
-                                      padding: const EdgeInsets.symmetric(
-                                          horizontal: 5, vertical: 1.5),
+                                      padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
                                       decoration: BoxDecoration(
-                                        color: isDark
-                                            ? FileFusionColors.darkSurface
-                                            : FileFusionColors.lightSurface,
+                                        color: isDark ? FileFusionColors.darkSurface : FileFusionColors.lightSurface,
                                         borderRadius: BorderRadius.circular(3),
-                                        border: Border.all(
-                                            color: borderColor, width: 0.5),
+                                        border: Border.all(color: borderColor, width: 0.5),
                                       ),
                                       child: Text(
                                         item.shortcut!,
@@ -348,11 +313,8 @@ class _CommandPaletteModalState extends State<CommandPaletteModal> {
                   vertical: FileFusionSpacing.xs,
                 ),
                 decoration: BoxDecoration(
-                  color: isDark
-                      ? FileFusionColors.darkSurface
-                      : FileFusionColors.lightSurface,
-                  borderRadius: const BorderRadius.vertical(
-                      bottom: Radius.circular(FileFusionRadii.md)),
+                  color: isDark ? FileFusionColors.darkSurface : FileFusionColors.lightSurface,
+                  borderRadius: const BorderRadius.vertical(bottom: Radius.circular(FileFusionRadii.md)),
                 ),
                 child: Row(
                   children: [

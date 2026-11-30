@@ -10,6 +10,7 @@ import '../palette/command_item.dart';
 import '../palette/command_palette.dart';
 import '../progressive/preset_selector.dart';
 import '../progressive/progressive_disclosure_card.dart';
+import '../studios/preview_studio_view.dart';
 import '../studios/studio_views.dart';
 import '../theme/theme_tokens.dart';
 
@@ -58,6 +59,7 @@ class FileFusionShell extends StatefulWidget {
 
 class _FileFusionShellState extends State<FileFusionShell> {
   late StudioDestination _currentDestination;
+  String? _activePreviewPath;
   CompressionPreset _selectedPreset = CompressionPreset.balanced;
   double _quality = 85.0;
   int _threads = 4;
@@ -68,6 +70,14 @@ class _FileFusionShellState extends State<FileFusionShell> {
   void initState() {
     super.initState();
     _currentDestination = widget.initialDestination;
+  }
+
+  void _openPreviewStudio(String path) {
+    setState(() {
+      _activePreviewPath = path;
+      _currentDestination = StudioDestination.preview;
+    });
+    widget.onPreviewFile?.call(path);
   }
 
   void _openCommandPalette() {
@@ -109,10 +119,8 @@ class _FileFusionShellState extends State<FileFusionShell> {
     // Cross-platform Ctrl+K / Cmd+K shortcut listener
     return Shortcuts(
       shortcuts: <ShortcutActivator, Intent>{
-        LogicalKeySet(LogicalKeyboardKey.control, LogicalKeyboardKey.keyK):
-            const _CommandPaletteIntent(),
-        LogicalKeySet(LogicalKeyboardKey.meta, LogicalKeyboardKey.keyK):
-            const _CommandPaletteIntent(),
+        LogicalKeySet(LogicalKeyboardKey.control, LogicalKeyboardKey.keyK): const _CommandPaletteIntent(),
+        LogicalKeySet(LogicalKeyboardKey.meta, LogicalKeyboardKey.keyK): const _CommandPaletteIntent(),
       },
       child: Actions(
         actions: <Type, Action<Intent>>{
@@ -169,6 +177,19 @@ class _FileFusionShellState extends State<FileFusionShell> {
     switch (_currentDestination) {
       case StudioDestination.workspace:
         return _buildDefaultStudioBody(context, isDark);
+      case StudioDestination.preview:
+        return PreviewStudioView(
+          inspectedFiles: widget.inspectedFiles,
+          history: widget.history,
+          initialFilePath: _activePreviewPath,
+          onBrowseFiles: widget.onBrowseFiles,
+          onOpenFile: widget.onOpenFile,
+          onShowInFolder: widget.onShowInFolder,
+          onNavigateStudio: (dest) {
+            setState(() => _currentDestination = dest);
+          },
+          onActionTriggered: widget.onActionTriggered,
+        );
       case StudioDestination.convert:
         return ConvertStudioView(
           inspectedFiles: widget.inspectedFiles,
@@ -241,7 +262,9 @@ class _FileFusionShellState extends State<FileFusionShell> {
           history: widget.history,
           onOpenFile: widget.onOpenFile,
           onShowInFolder: widget.onShowInFolder,
-          onPreviewFile: widget.onPreviewFile,
+          onPreviewFile: (path) {
+            _openPreviewStudio(path);
+          },
           onRefreshHistory: widget.onRefreshHistory,
           onClearHistory: widget.onClearHistory ??
               () {
@@ -274,8 +297,7 @@ class _FileFusionShellState extends State<FileFusionShell> {
           // Progressive Disclosure Card (UXJ-03)
           ProgressiveDisclosureCard(
             selectedPreset: _selectedPreset,
-            onPresetChanged: (preset) =>
-                setState(() => _selectedPreset = preset),
+            onPresetChanged: (preset) => setState(() => _selectedPreset = preset),
             quality: _quality,
             onQualityChanged: (q) => setState(() => _quality = q),
             threads: _threads,
@@ -305,7 +327,7 @@ class _FileFusionShellState extends State<FileFusionShell> {
                 report: report,
                 onRemove: () => widget.onRemoveFile?.call(index),
                 onActionTriggered: widget.onActionTriggered,
-                onPreview: () => widget.onPreviewFile?.call(report.path),
+                onPreview: () => _openPreviewStudio(report.path),
               );
             }),
           ],

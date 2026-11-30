@@ -19,6 +19,7 @@ export 'src/progressive/advanced_drawer.dart';
 export 'src/progressive/preset_selector.dart';
 export 'src/progressive/progressive_disclosure_card.dart';
 export 'src/shell/filefusion_shell.dart';
+export 'src/studios/preview_studio_view.dart';
 export 'src/studios/studio_views.dart';
 export 'src/theme/color_palette.dart';
 export 'src/theme/filefusion_theme.dart';

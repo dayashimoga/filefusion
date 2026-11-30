@@ -33,6 +33,30 @@ void main() {
       final linearizeArgs = bridge.buildCliArgs('compress_linearize', '/tmp/doc.pdf', ['/tmp/doc.pdf']);
       expect(linearizeArgs, equals(['compress', '/tmp/doc.pdf', '--profile', 'balanced', '--json']));
 
+      // PDF Compress with target size budget, DPI, and grayscale
+      final pdfCompressArgs = bridge.buildCliArgs(
+        'pdf_compress?target_mb=2.0&dpi=150&quality=80&grayscale=true&strip=true',
+        '/tmp/doc.pdf',
+        ['/tmp/doc.pdf'],
+      );
+      expect(
+        pdfCompressArgs,
+        equals([
+          'pdf',
+          'compress',
+          '/tmp/doc.pdf',
+          '--json',
+          '--target-size',
+          '2097152',
+          '--dpi',
+          '150',
+          '--image-quality',
+          '80',
+          '--grayscale',
+          '--strip-metadata',
+        ]),
+      );
+
       // Scrub
       final scrubArgs = bridge.buildCliArgs('pdf_scrub', '/tmp/doc.pdf', ['/tmp/doc.pdf']);
       expect(scrubArgs, equals(['compress', '/tmp/doc.pdf', '--strip-metadata', '--json']));
@@ -57,11 +81,10 @@ void main() {
     });
 
     test('Maps Archive creation according to CLI schema (positional: <ARCHIVE> <INPUTS>..., NO -o flag)', () {
-      final archiveArgs = bridge.buildCliArgs(
-        'create_archive_zip',
+      final archiveArgs = bridge.buildCliArgs('create_archive_zip', '/tmp/item.txt', [
         '/tmp/item.txt',
-        ['/tmp/item.txt', '/tmp/item2.txt'],
-      );
+        '/tmp/item2.txt',
+      ]);
       expect(archiveArgs[0], equals('archive'));
       expect(archiveArgs[1], equals('create'));
       expect(archiveArgs[2], equals('/tmp/item.zip'));

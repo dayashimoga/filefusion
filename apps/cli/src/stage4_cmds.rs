@@ -38,6 +38,36 @@ pub(crate) enum CliEncryptCipher {
 /// Subcommands under `filefusion pdf`.
 #[derive(Debug, Subcommand)]
 pub(crate) enum PdfAction {
+    /// Compress and optimize PDF streams, downsample embedded images by DPI/quality, and reduce size (`FR-PDF-002`).
+    Compress {
+        /// Input PDF path.
+        #[arg(value_name = "INPUT")]
+        input: PathBuf,
+        /// Destination output PDF path (defaults to `<stem>.opt.pdf`).
+        #[arg(short, long, value_name = "OUTPUT")]
+        output: Option<PathBuf>,
+        /// Expected target size budget in bytes.
+        #[arg(long, value_name = "BYTES")]
+        target_size: Option<u64>,
+        /// Target DPI resolution for downsampling images (e.g. 72, 150, 300).
+        #[arg(long, value_name = "DPI")]
+        dpi: Option<u32>,
+        /// JPEG compression quality for raster images (30..=95).
+        #[arg(long, value_name = "QUALITY")]
+        image_quality: Option<u8>,
+        /// Convert embedded images to grayscale for maximum document reduction.
+        #[arg(long)]
+        grayscale: bool,
+        /// Strip non-essential metadata and comments.
+        #[arg(long)]
+        strip_metadata: bool,
+        /// Overwrite existing output file (keeping `.bak`).
+        #[arg(long)]
+        overwrite: bool,
+        /// Emit machine-readable JSON output.
+        #[arg(long)]
+        json: bool,
+    },
     /// Merge multiple unencrypted PDF documents cleanly in order (`FR-PDF-001`).
     Merge {
         /// Output merged PDF path.
@@ -437,6 +467,7 @@ pub(crate) const fn pdf_action_wants_json(action: &PdfAction) -> bool {
         PdfAction::Merge { json, .. }
         | PdfAction::Split { json, .. }
         | PdfAction::Reorder { json, .. }
+        | PdfAction::Compress { json, .. }
         | PdfAction::Rotate { json, .. }
         | PdfAction::Crop { json, .. }
         | PdfAction::Watermark { json, .. }
@@ -466,6 +497,7 @@ pub(crate) fn handle_pdf_command(
     let ctx = mgr.create_context("cli-pdf");
 
     match action {
+        PdfAction::Compress { .. } => handle_pdf_compress(&mgr, &ctx, action, log_json),
         PdfAction::Merge { .. }
         | PdfAction::Split { .. }
         | PdfAction::Reorder { .. }
@@ -480,6 +512,53 @@ pub(crate) fn handle_pdf_command(
             handle_pdf_ocr_and_crypto(&mgr, &ctx, action, log_json)
         }
     }
+}
+
+fn handle_pdf_compress(
+    mgr: &JobManager,
+    ctx: &job_manager::JobContext,
+    action: &PdfAction,
+    log_json: bool,
+) -> CliExitCode {
+    let PdfAction::Compress {
+        input,
+        output,
+        target_size,
+        dpi,
+        image_quality,
+        grayscale,
+        strip_metadata,
+        overwrite,
+        json,
+    } = action
+    else {
+        return CliExitCode::InvalidUsage;
+    };
+
+    let dest = output.clone().unwrap_or_else(|| {
+        let stem = input.file_stem().and_then(|s| s.to_str()).unwrap_or("doc");
+        input.with_file_name(format!("{stem}.opt.pdf"))
+    });
+
+    let mut opts =
+        job_manager::PdfCompressionOptions::from_request(file_core::CompressionRequest {
+            profile: file_core::CompressionProfile::BalancedOptimal,
+            target_format: Some(FormatId::Pdf),
+            target_max_bytes: *target_size,
+            min_ssim: None,
+            strip_metadata: *strip_metadata,
+            no_op_if_larger: false,
+        });
+    opts.target_dpi = *dpi;
+    opts.image_quality = *image_quality;
+    opts.convert_to_grayscale = *grayscale;
+    opts.target_size_bytes = *target_size;
+
+    emit_pdf_or_err(
+        mgr.pdf_compress(input, &dest, &opts, collision_policy(*overwrite), ctx),
+        *json,
+        log_json,
+    )
 }
 
 fn handle_pdf_pages(

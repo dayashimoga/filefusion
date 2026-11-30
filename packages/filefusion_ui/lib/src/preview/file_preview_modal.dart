@@ -304,16 +304,13 @@ class _FilePreviewModalState extends State<FilePreviewModal> {
           bytes[offset + 2] == 0x03 &&
           bytes[offset + 3] == 0x04) {
         final method = bytes[offset + 8] | (bytes[offset + 9] << 8);
-        final compSize = bytes[offset + 18] |
-            (bytes[offset + 19] << 8) |
-            (bytes[offset + 20] << 16) |
-            (bytes[offset + 21] << 24);
+        final compSize =
+            bytes[offset + 18] | (bytes[offset + 19] << 8) | (bytes[offset + 20] << 16) | (bytes[offset + 21] << 24);
         final nameLen = bytes[offset + 26] | (bytes[offset + 27] << 8);
         final extraLen = bytes[offset + 28] | (bytes[offset + 29] << 8);
 
         if (offset + 30 + nameLen <= bytes.length) {
-          final name = String.fromCharCodes(
-              bytes.sublist(offset + 30, offset + 30 + nameLen));
+          final name = String.fromCharCodes(bytes.sublist(offset + 30, offset + 30 + nameLen));
           final dataStart = offset + 30 + nameLen + extraLen;
 
           if (dataStart + compSize <= bytes.length) {
@@ -322,8 +319,7 @@ class _FilePreviewModalState extends State<FilePreviewModal> {
               fileEntries[name] = compData;
             } else if (method == 8) {
               try {
-                fileEntries[name] = Uint8List.fromList(
-                    ZLibDecoder(raw: true).convert(compData));
+                fileEntries[name] = Uint8List.fromList(ZLibDecoder(raw: true).convert(compData));
               } catch (_) {}
             }
           }
@@ -338,9 +334,7 @@ class _FilePreviewModalState extends State<FilePreviewModal> {
 
     // Sort chapter entries
     final chapterNames = fileEntries.keys
-        .where((k) =>
-            (k.endsWith('.xhtml') || k.endsWith('.html')) &&
-            !k.endsWith('nav.xhtml'))
+        .where((k) => (k.endsWith('.xhtml') || k.endsWith('.html')) && !k.endsWith('nav.xhtml'))
         .toList()
       ..sort();
 
@@ -351,15 +345,10 @@ class _FilePreviewModalState extends State<FilePreviewModal> {
       final rawXhtml = utf8.decode(rawBytes, allowMalformed: true);
 
       // Clean HTML tags into readable prose with paragraphs
-      final titleMatch = RegExp(r'<title>(.*?)</title>', caseSensitive: false)
-          .firstMatch(rawXhtml);
-      final headingMatch =
-          RegExp(r'<h[1-3][^>]*>(.*?)</h[1-3]>', caseSensitive: false)
-              .firstMatch(rawXhtml);
+      final titleMatch = RegExp(r'<title>(.*?)</title>', caseSensitive: false).firstMatch(rawXhtml);
+      final headingMatch = RegExp(r'<h[1-3][^>]*>(.*?)</h[1-3]>', caseSensitive: false).firstMatch(rawXhtml);
 
-      String title = titleMatch?.group(1) ??
-          headingMatch?.group(1) ??
-          'Chapter $chapterIdx';
+      String title = titleMatch?.group(1) ?? headingMatch?.group(1) ?? 'Chapter $chapterIdx';
       title = _stripTags(title).trim();
       if (title.isEmpty || title == 'book title') {
         title = 'Chapter $chapterIdx';
@@ -402,12 +391,8 @@ class _FilePreviewModalState extends State<FilePreviewModal> {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
     final primaryColor = theme.colorScheme.primary;
-    final surfaceColor = isDark
-        ? FileFusionColors.darkSurfaceCard
-        : FileFusionColors.lightSurfaceCard;
-    final borderColor = isDark
-        ? FileFusionColors.darkBorder
-        : FileFusionColors.lightBorder;
+    final surfaceColor = isDark ? FileFusionColors.darkSurfaceCard : FileFusionColors.lightSurfaceCard;
+    final borderColor = isDark ? FileFusionColors.darkBorder : FileFusionColors.lightBorder;
 
     return Dialog(
       backgroundColor: surfaceColor,
@@ -443,8 +428,7 @@ class _FilePreviewModalState extends State<FilePreviewModal> {
     );
   }
 
-  Widget _buildHeader(
-      BuildContext context, bool isDark, Color primaryColor, Color borderColor) {
+  Widget _buildHeader(BuildContext context, bool isDark, Color primaryColor, Color borderColor) {
     final sizeStr = _byteSize > 1024 * 1024
         ? '${(_byteSize / (1024 * 1024)).toStringAsFixed(2)} MB'
         : '${(_byteSize / 1024).toStringAsFixed(1)} KB';
@@ -489,9 +473,7 @@ class _FilePreviewModalState extends State<FilePreviewModal> {
                 Text(
                   '${widget.filePath} • $sizeStr',
                   style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        color: isDark
-                            ? FileFusionColors.darkTextSecondary
-                            : FileFusionColors.lightTextSecondary,
+                        color: isDark ? FileFusionColors.darkTextSecondary : FileFusionColors.lightTextSecondary,
                         fontSize: 11,
                       ),
                   maxLines: 1,
@@ -524,8 +506,7 @@ class _FilePreviewModalState extends State<FilePreviewModal> {
     );
   }
 
-  Widget _buildContentView(
-      BuildContext context, bool isDark, Color primaryColor) {
+  Widget _buildContentView(BuildContext context, bool isDark, Color primaryColor) {
     switch (_previewType) {
       case PreviewType.image:
         return _buildImageView(isDark);
@@ -604,8 +585,7 @@ class _FilePreviewModalState extends State<FilePreviewModal> {
   // ==========================================================================
   // EPUB READER VIEW
   // ==========================================================================
-  Widget _buildEpubReader(
-      BuildContext context, bool isDark, Color primaryColor) {
+  Widget _buildEpubReader(BuildContext context, bool isDark, Color primaryColor) {
     if (_epubChapters.isEmpty) {
       return Center(
         child: Text(
@@ -649,9 +629,7 @@ class _FilePreviewModalState extends State<FilePreviewModal> {
               color: isDark ? const Color(0xFF161B26) : const Color(0xFFF0F4F8),
               border: Border(
                 right: BorderSide(
-                  color: isDark
-                      ? FileFusionColors.darkBorder
-                      : FileFusionColors.lightBorder,
+                  color: isDark ? FileFusionColors.darkBorder : FileFusionColors.lightBorder,
                 ),
               ),
             ),
@@ -745,9 +723,7 @@ class _FilePreviewModalState extends State<FilePreviewModal> {
                     ),
                     // Font size adjustments
                     IconButton(
-                      onPressed: _epubFontSize > 12
-                          ? () => setState(() => _epubFontSize -= 2)
-                          : null,
+                      onPressed: _epubFontSize > 12 ? () => setState(() => _epubFontSize -= 2) : null,
                       icon: const Icon(Icons.text_decrease_rounded, size: 18),
                       tooltip: 'Decrease Font Size',
                     ),
@@ -759,9 +735,7 @@ class _FilePreviewModalState extends State<FilePreviewModal> {
                       ),
                     ),
                     IconButton(
-                      onPressed: _epubFontSize < 28
-                          ? () => setState(() => _epubFontSize += 2)
-                          : null,
+                      onPressed: _epubFontSize < 28 ? () => setState(() => _epubFontSize += 2) : null,
                       icon: const Icon(Icons.text_increase_rounded, size: 18),
                       tooltip: 'Increase Font Size',
                     ),
@@ -831,9 +805,7 @@ class _FilePreviewModalState extends State<FilePreviewModal> {
                 child: Row(
                   children: [
                     OutlinedButton.icon(
-                      onPressed: _currentEpubChapter > 0
-                          ? () => setState(() => _currentEpubChapter--)
-                          : null,
+                      onPressed: _currentEpubChapter > 0 ? () => setState(() => _currentEpubChapter--) : null,
                       icon: const Icon(Icons.arrow_back_rounded, size: 16),
                       label: const Text('Previous Chapter'),
                     ),
@@ -866,8 +838,7 @@ class _FilePreviewModalState extends State<FilePreviewModal> {
   // ==========================================================================
   // PDF INSPECTOR & VIEWER
   // ==========================================================================
-  Widget _buildPdfInspector(
-      BuildContext context, bool isDark, Color primaryColor) {
+  Widget _buildPdfInspector(BuildContext context, bool isDark, Color primaryColor) {
     return SingleChildScrollView(
       padding: const EdgeInsets.all(FileFusionSpacing.xl),
       child: Center(
@@ -880,14 +851,10 @@ class _FilePreviewModalState extends State<FilePreviewModal> {
               Container(
                 padding: const EdgeInsets.all(FileFusionSpacing.lg),
                 decoration: BoxDecoration(
-                  color: isDark
-                      ? const Color(0xFF151922)
-                      : const Color(0xFFF8FAFC),
+                  color: isDark ? const Color(0xFF151922) : const Color(0xFFF8FAFC),
                   borderRadius: BorderRadius.circular(FileFusionRadii.md),
                   border: Border.all(
-                    color: isDark
-                        ? FileFusionColors.darkBorder
-                        : FileFusionColors.lightBorder,
+                    color: isDark ? FileFusionColors.darkBorder : FileFusionColors.lightBorder,
                   ),
                 ),
                 child: Column(
@@ -967,9 +934,7 @@ class _FilePreviewModalState extends State<FilePreviewModal> {
                   color: isDark ? const Color(0xFF0F1218) : const Color(0xFFF1F5F9),
                   borderRadius: BorderRadius.circular(FileFusionRadii.sm),
                   border: Border.all(
-                    color: isDark
-                        ? FileFusionColors.darkBorder
-                        : FileFusionColors.lightBorder,
+                    color: isDark ? FileFusionColors.darkBorder : FileFusionColors.lightBorder,
                   ),
                 ),
                 child: _pdfExtractedText.isNotEmpty
@@ -977,9 +942,7 @@ class _FilePreviewModalState extends State<FilePreviewModal> {
                         child: SelectableText(
                           _pdfExtractedText,
                           style: FileFusionTypography.monoStyle(
-                            color: isDark
-                                ? const Color(0xFFE6EDF3)
-                                : const Color(0xFF24292F),
+                            color: isDark ? const Color(0xFFE6EDF3) : const Color(0xFF24292F),
                             fontSize: 12,
                           ),
                         ),
@@ -1044,8 +1007,7 @@ class _FilePreviewModalState extends State<FilePreviewModal> {
   // ==========================================================================
   // TEXT & CODE VIEWER
   // ==========================================================================
-  Widget _buildTextView(
-      BuildContext context, bool isDark, Color primaryColor) {
+  Widget _buildTextView(BuildContext context, bool isDark, Color primaryColor) {
     final filteredLines = _searchFilter.isEmpty
         ? _textLines
         : _textLines.where((l) => l.toLowerCase().contains(_searchFilter.toLowerCase())).toList();
@@ -1079,9 +1041,7 @@ class _FilePreviewModalState extends State<FilePreviewModal> {
               Text(
                 '${_textLines.length} lines • ${_textContent.length} chars',
                 style: FileFusionTypography.monoStyle(
-                  color: isDark
-                      ? FileFusionColors.darkTextSecondary
-                      : FileFusionColors.lightTextSecondary,
+                  color: isDark ? FileFusionColors.darkTextSecondary : FileFusionColors.lightTextSecondary,
                   fontSize: 11,
                 ),
               ),
@@ -1141,9 +1101,7 @@ class _FilePreviewModalState extends State<FilePreviewModal> {
                           line,
                           style: FileFusionTypography.monoStyle(
                             fontSize: 12,
-                            color: isDark
-                                ? const Color(0xFFE6EDF3)
-                                : const Color(0xFF24292F),
+                            color: isDark ? const Color(0xFFE6EDF3) : const Color(0xFF24292F),
                           ),
                           maxLines: _wrapLines ? null : 1,
                         ),
@@ -1162,8 +1120,7 @@ class _FilePreviewModalState extends State<FilePreviewModal> {
   // ==========================================================================
   // MEDIA INSPECTOR
   // ==========================================================================
-  Widget _buildMediaInspector(
-      BuildContext context, bool isDark, Color primaryColor) {
+  Widget _buildMediaInspector(BuildContext context, bool isDark, Color primaryColor) {
     return Center(
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
@@ -1198,8 +1155,7 @@ class _FilePreviewModalState extends State<FilePreviewModal> {
   // ==========================================================================
   // BINARY / ARCHIVE INSPECTOR
   // ==========================================================================
-  Widget _buildBinaryInspector(
-      BuildContext context, bool isDark, Color primaryColor) {
+  Widget _buildBinaryInspector(BuildContext context, bool isDark, Color primaryColor) {
     return Center(
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,

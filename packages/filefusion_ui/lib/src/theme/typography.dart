@@ -5,8 +5,7 @@ abstract class FileFusionTypography {
   static const String fontFamilySans = 'Inter';
   static const String fontFamilyMono = 'JetBrainsMono';
 
-  static TextTheme createTextTheme(
-      {required Color textPrimary, required Color textSecondary}) {
+  static TextTheme createTextTheme({required Color textPrimary, required Color textSecondary}) {
     return TextTheme(
       displayLarge: TextStyle(
         fontFamily: fontFamilySans,

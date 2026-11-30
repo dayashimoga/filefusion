@@ -258,6 +258,15 @@ enum Commands {
         /// Optional maximum target output size in bytes (`FR-CMP-003`).
         #[arg(long, value_name = "BYTES")]
         target_max_bytes: Option<u64>,
+        /// Target DPI resolution (e.g. 72, 150, 300) for downsampling document/PDF raster images.
+        #[arg(long, value_name = "DPI")]
+        dpi: Option<u32>,
+        /// Explicit image compression quality (`30..=95`).
+        #[arg(long, value_name = "QUALITY")]
+        image_quality: Option<u8>,
+        /// Convert embedded images to grayscale for significant document reduction.
+        #[arg(long)]
+        grayscale: bool,
         /// Optional minimum perceptual SSIM floor (`0.0..=1.0`, `FR-CMP-003`).
         #[arg(long, value_name = "SSIM")]
         min_ssim: Option<f64>,
@@ -989,6 +998,9 @@ fn handle_compress_command(
         profile,
         format,
         target_max_bytes,
+        dpi,
+        image_quality,
+        grayscale,
         min_ssim,
         solve_quality,
         strip_metadata,
@@ -1048,6 +1060,27 @@ fn handle_compress_command(
         strip_metadata: *strip_metadata,
         no_op_if_larger: !*no_noop_guard,
     };
+    if input
+        .extension()
+        .is_some_and(|e| e.eq_ignore_ascii_case("pdf"))
+        && (dpi.is_some() || image_quality.is_some() || *grayscale)
+    {
+        return stage4_cmds::handle_pdf_command(
+            &stage4_cmds::PdfAction::Compress {
+                input: input.clone(),
+                output: Some(dest),
+                target_size: *target_max_bytes,
+                dpi: *dpi,
+                image_quality: *image_quality,
+                grayscale: *grayscale,
+                strip_metadata: *strip_metadata,
+                overwrite: *overwrite,
+                json: *json,
+            },
+            config,
+            log_json,
+        );
+    }
     match mgr.compress_file(input, &dest, &req, *solve_quality, policy, &ctx) {
         Ok(report) => {
             if *json {

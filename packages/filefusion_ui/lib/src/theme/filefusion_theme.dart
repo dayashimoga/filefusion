@@ -88,8 +88,7 @@ abstract class FileFusionTheme {
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: FileFusionRadii.radiusSm,
-          borderSide:
-              BorderSide(color: FileFusionColors.darkPrimary, width: 1.5),
+          borderSide: BorderSide(color: FileFusionColors.darkPrimary, width: 1.5),
         ),
         contentPadding: EdgeInsets.symmetric(
           horizontal: FileFusionSpacing.md,
@@ -182,8 +181,7 @@ abstract class FileFusionTheme {
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: FileFusionRadii.radiusSm,
-          borderSide:
-              BorderSide(color: FileFusionColors.lightPrimary, width: 1.5),
+          borderSide: BorderSide(color: FileFusionColors.lightPrimary, width: 1.5),
         ),
         contentPadding: EdgeInsets.symmetric(
           horizontal: FileFusionSpacing.md,

@@ -27,11 +27,9 @@ class FrbResourceLimits {
       maxMemoryMb: (json['max_memory_mb'] as num?)?.toInt() ?? 1024,
       maxWorkers: (json['max_workers'] as num?)?.toInt() ?? 4,
       maxExpansionRatio: (json['max_expansion_ratio'] as num?)?.toInt() ?? 100,
-      maxUncompressedBytes:
-          (json['max_uncompressed_bytes'] as num?)?.toInt() ?? 4294967296,
+      maxUncompressedBytes: (json['max_uncompressed_bytes'] as num?)?.toInt() ?? 4294967296,
       maxArchiveDepth: (json['max_archive_depth'] as num?)?.toInt() ?? 3,
-      subprocessTimeoutSecs:
-          (json['subprocess_timeout_secs'] as num?)?.toInt() ?? 1800,
+      subprocessTimeoutSecs: (json['subprocess_timeout_secs'] as num?)?.toInt() ?? 1800,
     );
   }
 
@@ -209,10 +207,7 @@ class FrbDoctorReport {
               ?.map((e) => FrbToolInfo.fromJson(e as Map<String, dynamic>))
               .toList() ??
           const [],
-      hardwareAccel: (json['hardware_accel'] as List<dynamic>?)
-              ?.map((e) => e.toString())
-              .toList() ??
-          const [],
+      hardwareAccel: (json['hardware_accel'] as List<dynamic>?)?.map((e) => e.toString()).toList() ?? const [],
       allHealthy: json['all_healthy'] as bool? ?? true,
     );
   }
@@ -274,10 +269,7 @@ class FrbInspectionReport {
       blake3: json['blake3'] as String? ?? '',
       entropy: (json['entropy'] as num?)?.toDouble() ?? 0.0,
       recommendedAction: json['recommended_action'] as String?,
-      streamsSummary: (json['streams_summary'] as List<dynamic>?)
-              ?.map((e) => e.toString())
-              .toList() ??
-          const [],
+      streamsSummary: (json['streams_summary'] as List<dynamic>?)?.map((e) => e.toString()).toList() ?? const [],
     );
   }
 
@@ -322,10 +314,7 @@ class FrbBatchRequest {
     return FrbBatchRequest(
       jobId: json['job_id'] as String? ?? '',
       action: json['action'] as String? ?? '',
-      inputPaths: (json['input_paths'] as List<dynamic>?)
-              ?.map((e) => e.toString())
-              .toList() ??
-          const [],
+      inputPaths: (json['input_paths'] as List<dynamic>?)?.map((e) => e.toString()).toList() ?? const [],
       outputDir: json['output_dir'] as String?,
       targetFormat: json['target_format'] as String?,
       presetName: json['preset_name'] as String?,
@@ -377,9 +366,7 @@ class FrbProgressEvent {
       currentPath: json['current_path'] as String? ?? '',
       fractionComplete: (json['fraction_complete'] as num?)?.toDouble() ?? 0.0,
       isComplete: json['is_complete'] as bool? ?? false,
-      error: json['error'] != null
-          ? FrbError.fromJson(json['error'] as Map<String, dynamic>)
-          : null,
+      error: json['error'] != null ? FrbError.fromJson(json['error'] as Map<String, dynamic>) : null,
       outputPath: json['output_path'] as String?,
     );
   }

@@ -27,21 +27,15 @@ class StudioHeader extends StatelessWidget {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
     final primaryColor = theme.colorScheme.primary;
-    final textMuted = isDark
-        ? FileFusionColors.darkTextSecondary
-        : FileFusionColors.lightTextSecondary;
+    final textMuted = isDark ? FileFusionColors.darkTextSecondary : FileFusionColors.lightTextSecondary;
 
     return Container(
       padding: const EdgeInsets.all(FileFusionSpacing.lg),
       decoration: BoxDecoration(
-        color: isDark
-            ? FileFusionColors.darkSurfaceCard
-            : FileFusionColors.lightSurfaceCard,
+        color: isDark ? FileFusionColors.darkSurfaceCard : FileFusionColors.lightSurfaceCard,
         borderRadius: FileFusionRadii.radiusMd,
         border: Border.all(
-          color: isDark
-              ? FileFusionColors.darkBorder
-              : FileFusionColors.lightBorder,
+          color: isDark ? FileFusionColors.darkBorder : FileFusionColors.lightBorder,
           width: 1,
         ),
       ),
@@ -132,9 +126,7 @@ class StudioSourceFilesBar extends StatelessWidget {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
     final primaryColor = theme.colorScheme.primary;
-    final textMuted = isDark
-        ? FileFusionColors.darkTextSecondary
-        : FileFusionColors.lightTextSecondary;
+    final textMuted = isDark ? FileFusionColors.darkTextSecondary : FileFusionColors.lightTextSecondary;
 
     return Container(
       padding: const EdgeInsets.symmetric(
@@ -142,14 +134,10 @@ class StudioSourceFilesBar extends StatelessWidget {
         vertical: FileFusionSpacing.sm,
       ),
       decoration: BoxDecoration(
-        color: isDark
-            ? FileFusionColors.darkSurfaceCard.withValues(alpha: 0.6)
-            : FileFusionColors.lightSurfaceCard,
+        color: isDark ? FileFusionColors.darkSurfaceCard.withValues(alpha: 0.6) : FileFusionColors.lightSurfaceCard,
         borderRadius: FileFusionRadii.radiusSm,
         border: Border.all(
-          color: isDark
-              ? FileFusionColors.darkBorder
-              : FileFusionColors.lightBorder,
+          color: isDark ? FileFusionColors.darkBorder : FileFusionColors.lightBorder,
           width: 1,
         ),
       ),
@@ -259,8 +247,7 @@ class _ConvertStudioViewState extends State<ConvertStudioView> {
         children: [
           const StudioHeader(
             title: 'Document & Media Converter',
-            subtitle:
-                'Convert Office, PDF, Ebook, Markup, and images with real-time Fidelity Pre-Flight validation.',
+            subtitle: 'Convert Office, PDF, Ebook, Markup, and images with real-time Fidelity Pre-Flight validation.',
             icon: Icons.transform_rounded,
           ),
           const SizedBox(height: FileFusionSpacing.md),
@@ -289,14 +276,10 @@ class _ConvertStudioViewState extends State<ConvertStudioView> {
           Container(
             padding: const EdgeInsets.all(FileFusionSpacing.md),
             decoration: BoxDecoration(
-              color: isDark
-                  ? FileFusionColors.darkSurfaceCard
-                  : FileFusionColors.lightSurfaceCard,
+              color: isDark ? FileFusionColors.darkSurfaceCard : FileFusionColors.lightSurfaceCard,
               borderRadius: FileFusionRadii.radiusSm,
               border: Border.all(
-                color: isDark
-                    ? FileFusionColors.darkBorder
-                    : FileFusionColors.lightBorder,
+                color: isDark ? FileFusionColors.darkBorder : FileFusionColors.lightBorder,
               ),
             ),
             child: Column(
@@ -304,13 +287,11 @@ class _ConvertStudioViewState extends State<ConvertStudioView> {
               children: [
                 Row(
                   children: [
-                    const Icon(Icons.verified_outlined,
-                        size: 18, color: FileFusionColors.darkSuccess),
+                    const Icon(Icons.verified_outlined, size: 18, color: FileFusionColors.darkSuccess),
                     const SizedBox(width: FileFusionSpacing.xs),
                     Expanded(
                       child: Text('Fidelity Pre-Flight Assessment',
-                          style: theme.textTheme.titleSmall,
-                          overflow: TextOverflow.ellipsis),
+                          style: theme.textTheme.titleSmall, overflow: TextOverflow.ellipsis),
                     ),
                     const SizedBox(width: FileFusionSpacing.xs),
                     Container(
@@ -321,9 +302,7 @@ class _ConvertStudioViewState extends State<ConvertStudioView> {
                       ),
                       child: const Text('Score: 98/100',
                           style: TextStyle(
-                              fontSize: 11,
-                              fontWeight: FontWeight.w700,
-                              color: FileFusionColors.darkSuccess)),
+                              fontSize: 11, fontWeight: FontWeight.w700, color: FileFusionColors.darkSuccess)),
                     ),
                   ],
                 ),
@@ -395,6 +374,9 @@ class _CompressStudioViewState extends State<CompressStudioView> {
   bool _stripMetadata = true;
   bool _noopGuard = true;
   String _preset = 'Balanced';
+  double _targetMb = 0.0;
+  int _dpi = 0;
+  bool _grayscale = false;
 
   @override
   Widget build(BuildContext context) {
@@ -407,8 +389,7 @@ class _CompressStudioViewState extends State<CompressStudioView> {
         children: [
           const StudioHeader(
             title: 'Adaptive Compression & Optimization Engine',
-            subtitle:
-                'Multi-objective Pareto optimization across size, speed, and perceptual quality.',
+            subtitle: 'Multi-objective Pareto optimization across size, speed, and perceptual quality.',
             icon: Icons.compress_rounded,
           ),
           const SizedBox(height: FileFusionSpacing.md),
@@ -430,8 +411,39 @@ class _CompressStudioViewState extends State<CompressStudioView> {
             onSelectionChanged: (s) => setState(() => _preset = s.first),
           ),
           const SizedBox(height: FileFusionSpacing.lg),
-          Text('Target Quality: ${_quality.round()}%',
-              style: theme.textTheme.titleSmall),
+          Text('Target Size Budget', style: theme.textTheme.titleSmall),
+          const SizedBox(height: FileFusionSpacing.xs),
+          Text('Constrain compressed output to a strict file size ceiling',
+              style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
+          const SizedBox(height: FileFusionSpacing.sm),
+          SegmentedButton<double>(
+            segments: const [
+              ButtonSegment(value: 0.0, label: Text('No Cap')),
+              ButtonSegment(value: 1.0, label: Text('< 1 MB')),
+              ButtonSegment(value: 2.0, label: Text('< 2 MB')),
+              ButtonSegment(value: 5.0, label: Text('< 5 MB')),
+            ],
+            selected: {_targetMb},
+            onSelectionChanged: (s) => setState(() => _targetMb = s.first),
+          ),
+          const SizedBox(height: FileFusionSpacing.lg),
+          Text('Resolution / DPI Downsampling', style: theme.textTheme.titleSmall),
+          const SizedBox(height: FileFusionSpacing.xs),
+          Text('Downscale embedded raster images to optimize reading format',
+              style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
+          const SizedBox(height: FileFusionSpacing.sm),
+          SegmentedButton<int>(
+            segments: const [
+              ButtonSegment(value: 0, label: Text('Original')),
+              ButtonSegment(value: 72, label: Text('72 DPI (Web)')),
+              ButtonSegment(value: 150, label: Text('150 DPI (Office)')),
+              ButtonSegment(value: 300, label: Text('300 DPI (Print)')),
+            ],
+            selected: {_dpi},
+            onSelectionChanged: (s) => setState(() => _dpi = s.first),
+          ),
+          const SizedBox(height: FileFusionSpacing.lg),
+          Text('Target Quality: ${_quality.round()}%', style: theme.textTheme.titleSmall),
           Slider(
             value: _quality,
             min: 10,
@@ -439,6 +451,12 @@ class _CompressStudioViewState extends State<CompressStudioView> {
             divisions: 90,
             label: '${_quality.round()}%',
             onChanged: (v) => setState(() => _quality = v),
+          ),
+          SwitchListTile(
+            title: const Text('Convert Images to Grayscale (B&W)'),
+            subtitle: const Text('Discards chrominance channels for maximum size reduction (up to 70% extra savings)'),
+            value: _grayscale,
+            onChanged: (v) => setState(() => _grayscale = v),
           ),
           SwitchListTile(
             title: const Text('Strip EXIF & Privacy Metadata'),
@@ -455,7 +473,14 @@ class _CompressStudioViewState extends State<CompressStudioView> {
           const SizedBox(height: FileFusionSpacing.xl),
           ElevatedButton.icon(
             onPressed: () {
-              widget.onActionTriggered?.call('compress_${_preset.toLowerCase()}');
+              final params = <String>[];
+              if (_targetMb > 0) params.add('target_mb=$_targetMb');
+              if (_dpi > 0) params.add('dpi=$_dpi');
+              params.add('quality=${_quality.round()}');
+              if (_grayscale) params.add('grayscale=true');
+              if (_stripMetadata) params.add('strip=true');
+              final query = params.isNotEmpty ? '?${params.join('&')}' : '';
+              widget.onActionTriggered?.call('compress_${_preset.toLowerCase()}$query');
             },
             icon: const Icon(Icons.bolt_rounded),
             label: Text('Execute Compression (${widget.inspectedFiles.length} Files)'),
@@ -487,6 +512,11 @@ class PdfStudioView extends StatefulWidget {
 
 class _PdfStudioViewState extends State<PdfStudioView> {
   String _operation = 'compress_linearize';
+  double _targetMb = 0.0;
+  int _dpi = 150;
+  double _quality = 75.0;
+  bool _grayscale = false;
+  bool _stripMetadata = true;
 
   @override
   Widget build(BuildContext context) {
@@ -499,8 +529,7 @@ class _PdfStudioViewState extends State<PdfStudioView> {
         children: [
           const StudioHeader(
             title: 'Universal PDF Studio',
-            subtitle:
-                'Linearize, compress streams, merge, split, watermark, OCR, and repair PDF documents.',
+            subtitle: 'Linearize, compress streams, merge, split, watermark, OCR, and repair PDF documents.',
             icon: Icons.picture_as_pdf_rounded,
           ),
           const SizedBox(height: FileFusionSpacing.md),
@@ -512,8 +541,8 @@ class _PdfStudioViewState extends State<PdfStudioView> {
           Text('Select PDF Action', style: theme.textTheme.titleSmall),
           const SizedBox(height: FileFusionSpacing.sm),
           RadioListTile<String>(
-            title: const Text('Compress & Linearize (Fast Web View)'),
-            subtitle: const Text('Recompresses internal Flate streams and sorts objects for web streaming'),
+            title: const Text('Compress & Linearize (Downsample / Resize)'),
+            subtitle: const Text('Optimizes streams, downsamples images by DPI, and enforces target size budgets'),
             value: 'compress_linearize',
             groupValue: _operation,
             onChanged: (v) => setState(() => _operation = v!),
@@ -539,10 +568,113 @@ class _PdfStudioViewState extends State<PdfStudioView> {
             groupValue: _operation,
             onChanged: (v) => setState(() => _operation = v!),
           ),
+          if (_operation == 'compress_linearize') ...[
+            const SizedBox(height: FileFusionSpacing.md),
+            Card(
+              elevation: 0,
+              color: theme.colorScheme.surfaceContainerHighest.withOpacity(0.4),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(FileFusionRadii.lg),
+                side: BorderSide(color: theme.colorScheme.outlineVariant),
+              ),
+              child: Padding(
+                padding: const EdgeInsets.all(FileFusionSpacing.lg),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Row(
+                      children: [
+                        Icon(Icons.tune_rounded, size: 20, color: theme.colorScheme.primary),
+                        const SizedBox(width: FileFusionSpacing.sm),
+                        Text(
+                          'PDF Resizing & Downsampling Options',
+                          style: theme.textTheme.titleSmall?.copyWith(
+                            fontWeight: FontWeight.w600,
+                            color: theme.colorScheme.primary,
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: FileFusionSpacing.md),
+                    Text('Target Size Budget', style: theme.textTheme.labelLarge),
+                    const SizedBox(height: FileFusionSpacing.xs),
+                    Text(
+                      'Enforce a maximum output size ceiling with adaptive iterative solver',
+                      style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+                    ),
+                    const SizedBox(height: FileFusionSpacing.sm),
+                    SegmentedButton<double>(
+                      segments: const [
+                        ButtonSegment(value: 0.0, label: Text('No Cap')),
+                        ButtonSegment(value: 1.0, label: Text('< 1 MB')),
+                        ButtonSegment(value: 2.0, label: Text('< 2 MB')),
+                        ButtonSegment(value: 5.0, label: Text('< 5 MB')),
+                      ],
+                      selected: {_targetMb},
+                      onSelectionChanged: (s) => setState(() => _targetMb = s.first),
+                    ),
+                    const SizedBox(height: FileFusionSpacing.lg),
+                    Text('Resolution / DPI Downsampling', style: theme.textTheme.labelLarge),
+                    const SizedBox(height: FileFusionSpacing.xs),
+                    Text(
+                      'Downsample embedded raster photos and scanned page streams',
+                      style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+                    ),
+                    const SizedBox(height: FileFusionSpacing.sm),
+                    SegmentedButton<int>(
+                      segments: const [
+                        ButtonSegment(value: 0, label: Text('Original')),
+                        ButtonSegment(value: 72, label: Text('72 DPI (Web)')),
+                        ButtonSegment(value: 150, label: Text('150 DPI (Office)')),
+                        ButtonSegment(value: 300, label: Text('300 DPI (Print)')),
+                      ],
+                      selected: {_dpi},
+                      onSelectionChanged: (s) => setState(() => _dpi = s.first),
+                    ),
+                    const SizedBox(height: FileFusionSpacing.lg),
+                    Text('Image Compression Quality: ${_quality.round()}%', style: theme.textTheme.labelLarge),
+                    Slider(
+                      value: _quality,
+                      min: 30,
+                      max: 95,
+                      divisions: 65,
+                      label: '${_quality.round()}%',
+                      onChanged: (v) => setState(() => _quality = v),
+                    ),
+                    SwitchListTile(
+                      contentPadding: EdgeInsets.zero,
+                      title: const Text('Convert Images to Grayscale (B&W)'),
+                      subtitle: const Text('Eliminates chrominance channels for up to 70% additional reduction'),
+                      value: _grayscale,
+                      onChanged: (v) => setState(() => _grayscale = v),
+                    ),
+                    SwitchListTile(
+                      contentPadding: EdgeInsets.zero,
+                      title: const Text('Strip Document Metadata'),
+                      subtitle: const Text('Removes Creator, Producer, author, and timestamp properties'),
+                      value: _stripMetadata,
+                      onChanged: (v) => setState(() => _stripMetadata = v),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
           const SizedBox(height: FileFusionSpacing.xl),
           ElevatedButton.icon(
             onPressed: () {
-              widget.onActionTriggered?.call(_operation);
+              if (_operation == 'compress_linearize') {
+                final params = <String>[];
+                if (_targetMb > 0) params.add('target_mb=$_targetMb');
+                if (_dpi > 0) params.add('dpi=$_dpi');
+                params.add('quality=${_quality.round()}');
+                if (_grayscale) params.add('grayscale=true');
+                if (_stripMetadata) params.add('strip=true');
+                final query = params.isNotEmpty ? '?${params.join('&')}' : '';
+                widget.onActionTriggered?.call('pdf_compress$query');
+              } else {
+                widget.onActionTriggered?.call(_operation);
+              }
             },
             icon: const Icon(Icons.picture_as_pdf_outlined),
             label: const Text('Process PDF Documents'),
@@ -588,8 +720,7 @@ class _ImageStudioViewState extends State<ImageStudioView> {
         children: [
           const StudioHeader(
             title: 'Image Studio & SIMD Optimizer',
-            subtitle:
-                'Transcode AVIF, WebP, PNG, JPEG with Oxipng/MozJPEG and SIMD Lanczos3 resizing.',
+            subtitle: 'Transcode AVIF, WebP, PNG, JPEG with Oxipng/MozJPEG and SIMD Lanczos3 resizing.',
             icon: Icons.image_rounded,
           ),
           const SizedBox(height: FileFusionSpacing.md),
@@ -612,8 +743,7 @@ class _ImageStudioViewState extends State<ImageStudioView> {
             }).toList(),
           ),
           const SizedBox(height: FileFusionSpacing.lg),
-          Text('SIMD Resize Scale: ${(_scale * 100).round()}%',
-              style: theme.textTheme.titleSmall),
+          Text('SIMD Resize Scale: ${(_scale * 100).round()}%', style: theme.textTheme.titleSmall),
           Slider(
             value: _scale,
             min: 0.1,
@@ -677,8 +807,7 @@ class _VideoStudioViewState extends State<VideoStudioView> {
         children: [
           const StudioHeader(
             title: 'Video Studio & Hardware Transcoder',
-            subtitle:
-                'Transcode AV1, HEVC, H.264, VP9 with NVENC/VAAPI/VideoToolbox HW acceleration.',
+            subtitle: 'Transcode AV1, HEVC, H.264, VP9 with NVENC/VAAPI/VideoToolbox HW acceleration.',
             icon: Icons.videocam_rounded,
           ),
           const SizedBox(height: FileFusionSpacing.md),
@@ -766,8 +895,7 @@ class _AudioStudioViewState extends State<AudioStudioView> {
         children: [
           const StudioHeader(
             title: 'Audio Studio & Acoustics Processor',
-            subtitle:
-                'FLAC bit-perfect lossless, Opus, AAC, MP3, and EBU R128 loudness normalization.',
+            subtitle: 'FLAC bit-perfect lossless, Opus, AAC, MP3, and EBU R128 loudness normalization.',
             icon: Icons.audiotrack_rounded,
           ),
           const SizedBox(height: FileFusionSpacing.md),
@@ -849,8 +977,7 @@ class _ArchiveStudioViewState extends State<ArchiveStudioView> {
         children: [
           const StudioHeader(
             title: 'Archive Manager & Sandboxed Container',
-            subtitle:
-                'ZIP, TAR.ZST, 7Z, and FFENC encrypted archives with Zip-Slip traversal protection.',
+            subtitle: 'ZIP, TAR.ZST, 7Z, and FFENC encrypted archives with Zip-Slip traversal protection.',
             icon: Icons.archive_rounded,
           ),
           const SizedBox(height: FileFusionSpacing.md),
@@ -925,8 +1052,7 @@ class OcrStudioView extends StatelessWidget {
         children: [
           const StudioHeader(
             title: 'OCR & Structured Text Extraction',
-            subtitle:
-                '100% offline Tesseract OCR to searchable PDF/A-1b and structured tables.',
+            subtitle: '100% offline Tesseract OCR to searchable PDF/A-1b and structured tables.',
             icon: Icons.document_scanner_rounded,
           ),
           const SizedBox(height: FileFusionSpacing.md),
@@ -1103,39 +1229,22 @@ class _HistoryStudioViewState extends State<HistoryStudioView> {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
     final primaryColor = theme.colorScheme.primary;
-    final successColor = isDark
-        ? FileFusionColors.darkSuccess
-        : FileFusionColors.lightSuccess;
-    final dangerColor = isDark
-        ? FileFusionColors.darkDanger
-        : FileFusionColors.lightDanger;
-    final secondaryColor = isDark
-        ? FileFusionColors.darkSecondary
-        : FileFusionColors.lightSecondary;
-    final borderColor = isDark
-        ? FileFusionColors.darkBorder
-        : FileFusionColors.lightBorder;
+    final successColor = isDark ? FileFusionColors.darkSuccess : FileFusionColors.lightSuccess;
+    final dangerColor = isDark ? FileFusionColors.darkDanger : FileFusionColors.lightDanger;
+    final secondaryColor = isDark ? FileFusionColors.darkSecondary : FileFusionColors.lightSecondary;
+    final borderColor = isDark ? FileFusionColors.darkBorder : FileFusionColors.lightBorder;
 
     final totalJobs = widget.history.length;
-    final activeCount = widget.history
-        .where((j) => j.status == 'Processing' || j.status == 'Queued')
-        .length;
-    final completedCount = widget.history
-        .where((j) => j.status == 'Completed')
-        .length;
+    final activeCount = widget.history.where((j) => j.status == 'Processing' || j.status == 'Queued').length;
+    final completedCount = widget.history.where((j) => j.status == 'Completed').length;
     final optimalCount = widget.history
-        .where((j) =>
-            j.status.toLowerCase().contains('optimal') ||
-            j.status.toLowerCase().contains('retained'))
+        .where((j) => j.status.toLowerCase().contains('optimal') || j.status.toLowerCase().contains('retained'))
         .length;
-    final failedCount = widget.history
-        .where((j) => j.failedItems > 0 || j.status == 'Failed' || j.status == 'Cancelled')
-        .length;
+    final failedCount =
+        widget.history.where((j) => j.failedItems > 0 || j.status == 'Failed' || j.status == 'Cancelled').length;
 
     final filtered = widget.history.where((job) {
-      if (_selectedFilter == 'Active' &&
-          job.status != 'Processing' &&
-          job.status != 'Queued') {
+      if (_selectedFilter == 'Active' && job.status != 'Processing' && job.status != 'Queued') {
         return false;
       }
       if (_selectedFilter == 'Completed' && job.status != 'Completed') {
@@ -1146,10 +1255,7 @@ class _HistoryStudioViewState extends State<HistoryStudioView> {
           !job.status.toLowerCase().contains('retained')) {
         return false;
       }
-      if (_selectedFilter == 'Failed' &&
-          job.failedItems == 0 &&
-          job.status != 'Failed' &&
-          job.status != 'Cancelled') {
+      if (_selectedFilter == 'Failed' && job.failedItems == 0 && job.status != 'Failed' && job.status != 'Cancelled') {
         return false;
       }
       if (_searchQuery.isNotEmpty) {
@@ -1286,9 +1392,7 @@ class _HistoryStudioViewState extends State<HistoryStudioView> {
             Container(
               padding: const EdgeInsets.all(FileFusionSpacing.xxl),
               decoration: BoxDecoration(
-                color: (isDark
-                        ? FileFusionColors.darkSurfaceCard
-                        : FileFusionColors.lightSurfaceCard)
+                color: (isDark ? FileFusionColors.darkSurfaceCard : FileFusionColors.lightSurfaceCard)
                     .withValues(alpha: 0.5),
                 borderRadius: FileFusionRadii.radiusSm,
                 border: Border.all(color: borderColor),
@@ -1299,15 +1403,11 @@ class _HistoryStudioViewState extends State<HistoryStudioView> {
                   Icon(
                     Icons.history_toggle_off_rounded,
                     size: 48,
-                    color: isDark
-                        ? FileFusionColors.darkTextSecondary
-                        : FileFusionColors.lightTextSecondary,
+                    color: isDark ? FileFusionColors.darkTextSecondary : FileFusionColors.lightTextSecondary,
                   ),
                   const SizedBox(height: FileFusionSpacing.md),
                   Text(
-                    totalJobs == 0
-                        ? 'No file transactions recorded yet'
-                        : 'No transactions match the selected filter',
+                    totalJobs == 0 ? 'No file transactions recorded yet' : 'No transactions match the selected filter',
                     style: theme.textTheme.titleMedium?.copyWith(
                       fontWeight: FontWeight.w600,
                     ),
@@ -1318,9 +1418,7 @@ class _HistoryStudioViewState extends State<HistoryStudioView> {
                         ? 'Inspect, compress, or convert files to see persistent transaction receipts here.'
                         : 'Try searching for a different keyword or resetting the status filter.',
                     style: theme.textTheme.bodySmall?.copyWith(
-                      color: isDark
-                          ? FileFusionColors.darkTextSecondary
-                          : FileFusionColors.lightTextSecondary,
+                      color: isDark ? FileFusionColors.darkTextSecondary : FileFusionColors.lightTextSecondary,
                     ),
                   ),
                   if (totalJobs == 0 && widget.onBrowseFiles != null) ...[
@@ -1339,8 +1437,7 @@ class _HistoryStudioViewState extends State<HistoryStudioView> {
               shrinkWrap: true,
               physics: const NeverScrollableScrollPhysics(),
               itemCount: filtered.length,
-              separatorBuilder: (_, __) =>
-                  const SizedBox(height: FileFusionSpacing.sm),
+              separatorBuilder: (_, __) => const SizedBox(height: FileFusionSpacing.sm),
               itemBuilder: (context, index) {
                 final job = filtered[index];
                 return _buildTransactionCard(
@@ -1374,10 +1471,7 @@ class _HistoryStudioViewState extends State<HistoryStudioView> {
           vertical: FileFusionSpacing.sm,
         ),
         decoration: BoxDecoration(
-          color: (isDark
-                  ? FileFusionColors.darkSurfaceCard
-                  : FileFusionColors.lightSurfaceCard)
-              .withValues(alpha: 0.8),
+          color: (isDark ? FileFusionColors.darkSurfaceCard : FileFusionColors.lightSurfaceCard).withValues(alpha: 0.8),
           borderRadius: FileFusionRadii.radiusSm,
           border: Border.all(color: color.withValues(alpha: 0.3)),
         ),
@@ -1430,18 +1524,12 @@ class _HistoryStudioViewState extends State<HistoryStudioView> {
     required Color borderColor,
   }) {
     final isProcessing = job.status == 'Processing' || job.status == 'Queued';
-    final hasError = job.failedItems > 0 ||
-        job.status == 'Failed' ||
-        job.status == 'Cancelled' ||
-        job.errorMessage != null;
-    final isOptimal = job.status.toLowerCase().contains('optimal') ||
-        job.status.toLowerCase().contains('retained');
+    final hasError =
+        job.failedItems > 0 || job.status == 'Failed' || job.status == 'Cancelled' || job.errorMessage != null;
+    final isOptimal = job.status.toLowerCase().contains('optimal') || job.status.toLowerCase().contains('retained');
 
-    final statusColor = isProcessing
-        ? Colors.cyanAccent
-        : (hasError
-            ? dangerColor
-            : (isOptimal ? secondaryColor : successColor));
+    final statusColor =
+        isProcessing ? Colors.cyanAccent : (hasError ? dangerColor : (isOptimal ? secondaryColor : successColor));
 
     final statusLabel = isProcessing
         ? job.status
@@ -1449,23 +1537,14 @@ class _HistoryStudioViewState extends State<HistoryStudioView> {
             ? (job.status == 'Cancelled' ? 'Cancelled' : 'Failed')
             : (isOptimal ? 'Optimal Retained' : 'Completed'));
 
-    final dateStr = DateTime.fromMillisecondsSinceEpoch(job.createdAtEpochMs)
-        .toLocal()
-        .toString()
-        .split('.')
-        .first;
+    final dateStr = DateTime.fromMillisecondsSinceEpoch(job.createdAtEpochMs).toLocal().toString().split('.').first;
 
-    final shortId = job.jobId.length > 14
-        ? job.jobId.substring(job.jobId.length - 10)
-        : job.jobId;
+    final shortId = job.jobId.length > 14 ? job.jobId.substring(job.jobId.length - 10) : job.jobId;
 
     return Container(
       padding: const EdgeInsets.all(FileFusionSpacing.md),
       decoration: BoxDecoration(
-        color: (isDark
-                ? FileFusionColors.darkSurfaceCard
-                : FileFusionColors.lightSurfaceCard)
-            .withValues(alpha: 0.95),
+        color: (isDark ? FileFusionColors.darkSurfaceCard : FileFusionColors.lightSurfaceCard).withValues(alpha: 0.95),
         borderRadius: FileFusionRadii.radiusSm,
         border: Border.all(
           color: statusColor.withValues(alpha: 0.4),
@@ -1511,9 +1590,7 @@ class _HistoryStudioViewState extends State<HistoryStudioView> {
               Text(
                 'Job #$shortId',
                 style: FileFusionTypography.monoStyle(
-                  color: isDark
-                      ? FileFusionColors.darkTextPrimary
-                      : FileFusionColors.lightTextPrimary,
+                  color: isDark ? FileFusionColors.darkTextPrimary : FileFusionColors.lightTextPrimary,
                   fontWeight: FontWeight.w700,
                   fontSize: 12,
                 ),
@@ -1538,18 +1615,14 @@ class _HistoryStudioViewState extends State<HistoryStudioView> {
               Icon(
                 Icons.access_time_rounded,
                 size: 13,
-                color: isDark
-                    ? FileFusionColors.darkTextSecondary
-                    : FileFusionColors.lightTextSecondary,
+                color: isDark ? FileFusionColors.darkTextSecondary : FileFusionColors.lightTextSecondary,
               ),
               const SizedBox(width: 4),
               Text(
                 dateStr,
                 style: FileFusionTypography.monoStyle(
                   fontSize: 11,
-                  color: isDark
-                      ? FileFusionColors.darkTextSecondary
-                      : FileFusionColors.lightTextSecondary,
+                  color: isDark ? FileFusionColors.darkTextSecondary : FileFusionColors.lightTextSecondary,
                 ),
               ),
             ],
@@ -1561,9 +1634,7 @@ class _HistoryStudioViewState extends State<HistoryStudioView> {
             '${job.totalItems} file(s) processed • ${job.successfulItems} succeeded, ${job.failedItems} failed',
             style: TextStyle(
               fontSize: 12,
-              color: isDark
-                  ? FileFusionColors.darkTextSecondary
-                  : FileFusionColors.lightTextSecondary,
+              color: isDark ? FileFusionColors.darkTextSecondary : FileFusionColors.lightTextSecondary,
             ),
           ),
 
@@ -1585,9 +1656,7 @@ class _HistoryStudioViewState extends State<HistoryStudioView> {
                       'Output: ${job.outputPath}',
                       style: FileFusionTypography.monoStyle(
                         fontSize: 11,
-                        color: isDark
-                            ? FileFusionColors.darkTextSecondary
-                            : FileFusionColors.lightTextSecondary,
+                        color: isDark ? FileFusionColors.darkTextSecondary : FileFusionColors.lightTextSecondary,
                       ),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
@@ -1705,13 +1774,11 @@ class _SettingsStudioViewState extends State<SettingsStudioView> {
         children: [
           const StudioHeader(
             title: 'Platform Settings & Governance',
-            subtitle:
-                'Tokio/Rayon concurrency bounds, memory ceilings, hardware acceleration, and diagnostics.',
+            subtitle: 'Tokio/Rayon concurrency bounds, memory ceilings, hardware acceleration, and diagnostics.',
             icon: Icons.settings_rounded,
           ),
           const SizedBox(height: FileFusionSpacing.lg),
-          Text('Rayon Parallel Worker Threads: ${_threadPool.round()}',
-              style: theme.textTheme.titleSmall),
+          Text('Rayon Parallel Worker Threads: ${_threadPool.round()}', style: theme.textTheme.titleSmall),
           Slider(
             value: _threadPool,
             min: 1,
@@ -1720,8 +1787,7 @@ class _SettingsStudioViewState extends State<SettingsStudioView> {
             label: '${_threadPool.round()}',
             onChanged: (v) => setState(() => _threadPool = v),
           ),
-          Text('Max RAM Budget Ceiling: ${_memoryCapGb.toStringAsFixed(1)} GB',
-              style: theme.textTheme.titleSmall),
+          Text('Max RAM Budget Ceiling: ${_memoryCapGb.toStringAsFixed(1)} GB', style: theme.textTheme.titleSmall),
           Slider(
             value: _memoryCapGb,
             min: 0.5,

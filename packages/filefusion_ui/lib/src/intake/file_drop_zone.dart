@@ -29,19 +29,14 @@ class _FileDropZoneState extends State<FileDropZone> {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
     final primaryColor = theme.colorScheme.primary;
-    final textMuted = isDark
-        ? FileFusionColors.darkTextSecondary
-        : FileFusionColors.lightTextSecondary;
+    final textMuted = isDark ? FileFusionColors.darkTextSecondary : FileFusionColors.lightTextSecondary;
 
-    final borderColor = _isHovered
-        ? primaryColor
-        : (isDark ? FileFusionColors.darkBorder : FileFusionColors.lightBorder);
+    final borderColor =
+        _isHovered ? primaryColor : (isDark ? FileFusionColors.darkBorder : FileFusionColors.lightBorder);
 
     final fillColor = _isHovered
         ? primaryColor.withValues(alpha: 0.08)
-        : (isDark
-            ? FileFusionColors.darkSurfaceCard
-            : FileFusionColors.lightSurfaceCard);
+        : (isDark ? FileFusionColors.darkSurfaceCard : FileFusionColors.lightSurfaceCard);
 
     return DragTarget<List<String>>(
       onWillAcceptWithDetails: (_) {

@@ -12,15 +12,16 @@ use file_core::{
 use optimization_engine::repair_file_to_staged_tier1;
 use optimization_engine::{
     EditableMetadataFields, FfencCipherSuite, FfencHeaderInfo, FfencKdfParams,
-    MetadataOperationReport, OcrDocumentResult, PdfCropMargins, PdfEncryptionAlgorithm,
-    PdfProtectionOptions, PdfScanInspection, PdfSecurityReport, PdfSignatureReport,
-    PdfWatermarkOptions, UnifiedRepairDiagnosis, UnifiedRepairOutcome, apply_pdf_text_watermark,
-    crop_pdf_pages, decrypt_ffenc_file_to_staged, decrypt_pdf_file_to_staged,
-    diagnose_file_recoverability, encrypt_file_to_ffenc_staged, encrypt_pdf_file_to_staged,
-    extract_or_reorder_pdf_pages, inspect_ffenc_file, inspect_pdf_health, inspect_pdf_scan_status,
-    inspect_pdf_security, inspect_unified_metadata, merge_pdfs, parse_page_range_spec,
-    rotate_pdf_pages, sanitize_and_edit_metadata_to_staged, split_pdf_by_ranges,
-    split_pdf_every_n_pages, verify_pdf_signatures,
+    MetadataOperationReport, OcrDocumentResult, PdfCompressionOptions, PdfCropMargins,
+    PdfEncryptionAlgorithm, PdfProtectionOptions, PdfScanInspection, PdfSecurityReport,
+    PdfSignatureReport, PdfWatermarkOptions, UnifiedRepairDiagnosis, UnifiedRepairOutcome,
+    apply_pdf_text_watermark, crop_pdf_pages, decrypt_ffenc_file_to_staged,
+    decrypt_pdf_file_to_staged, diagnose_file_recoverability, encrypt_file_to_ffenc_staged,
+    encrypt_pdf_file_to_staged, extract_or_reorder_pdf_pages, inspect_ffenc_file,
+    inspect_pdf_health, inspect_pdf_scan_status, inspect_pdf_security, inspect_unified_metadata,
+    merge_pdfs, optimize_pdf_bytes, parse_page_range_spec, rotate_pdf_pages,
+    sanitize_and_edit_metadata_to_staged, split_pdf_by_ranges, split_pdf_every_n_pages,
+    verify_pdf_signatures,
 };
 use serde::{Deserialize, Serialize};
 
@@ -404,6 +405,30 @@ impl JobManager {
             output_bytes,
             algorithm_label: String::from("pdf-decrypt"),
         })
+    }
+
+    /// Compresses a PDF file downsampling images by DPI/quality and reducing streams (`FR-PDF-002`).
+    ///
+    /// # Errors
+    /// Returns [`file_core::FileFusionError`] on corrupt/encrypted PDF or job cancellation.
+    pub fn pdf_compress(
+        &self,
+        input_path: &Path,
+        output_path: &Path,
+        opts: &PdfCompressionOptions,
+        collision_policy: CollisionPolicy,
+        ctx: &JobContext,
+    ) -> FileFusionResult<JobPdfResult> {
+        ctx.check_cancelled()?;
+        let _active = ActiveJobGuard::register(
+            &self.active_jobs,
+            &ctx.job_id,
+            ctx.cancellation.clone(),
+            None,
+        );
+        let raw = std::fs::read(input_path)?;
+        let (optimized, _report) = optimize_pdf_bytes(&raw, opts, ctx)?;
+        write_staged_pdf_result("compress", &optimized, output_path, collision_policy, ctx)
     }
 
     /// Merges multiple unencrypted PDF documents cleanly in input order (`FR-PDF-001`).

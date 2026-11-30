@@ -2,8 +2,7 @@ import 'package:flutter/material.dart';
 
 /// Reactive controller managing Light, Dark, and System theme mode state.
 class ThemeController extends ChangeNotifier {
-  ThemeController({ThemeMode initialMode = ThemeMode.system})
-      : _themeMode = initialMode;
+  ThemeController({ThemeMode initialMode = ThemeMode.system}) : _themeMode = initialMode;
 
   ThemeMode _themeMode;
 

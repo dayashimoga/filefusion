@@ -4,8 +4,8 @@ import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   group('StudioDestination Enum Tests', () {
-    test('All 14 studios exist with valid metadata', () {
-      expect(StudioDestination.values.length, equals(14));
+    test('All 15 studios exist with valid metadata', () {
+      expect(StudioDestination.values.length, equals(15));
 
       final ids = <String>{};
       for (final dest in StudioDestination.values) {
@@ -14,8 +14,7 @@ void main() {
         expect(dest.shortName, isNotEmpty);
         expect(dest.description, isNotEmpty);
         expect(dest.icon, isNotNull);
-        expect(ids.contains(dest.id), isFalse,
-            reason: 'Duplicate ID: ${dest.id}');
+        expect(ids.contains(dest.id), isFalse, reason: 'Duplicate ID: ${dest.id}');
         ids.add(dest.id);
       }
 
@@ -54,6 +53,7 @@ void main() {
       expect(find.text('Image'), findsOneWidget);
 
       // Verify badge count
+      await tester.scrollUntilVisible(find.text('History'), 100);
       expect(find.text('3'), findsOneWidget);
 
       // Scroll to Settings and verify
@@ -89,8 +89,7 @@ void main() {
   });
 
   group('StudioAppBar Widget Tests', () {
-    testWidgets('Renders title, search pill, core indicator, and theme button',
-        (tester) async {
+    testWidgets('Renders title, search pill, core indicator, and theme button', (tester) async {
       bool paletteOpened = false;
       bool themeToggled = false;
 

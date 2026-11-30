@@ -18,9 +18,7 @@ void main() {
       expect(controller.themeMode, equals(ThemeMode.dark));
     });
 
-    test(
-        'FileFusionCoreController full lifecycle with InMemoryFileFusionBridge',
-        () async {
+    test('FileFusionCoreController full lifecycle with InMemoryFileFusionBridge', () async {
       final bridge = InMemoryFileFusionBridge();
       final controller = FileFusionCoreController(bridge: bridge);
 

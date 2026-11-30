@@ -4,11 +4,7 @@ import 'desktop_shell_host.dart';
 
 /// Top-level Desktop Application root widget (`PLAT-WIN`, `PLAT-LIN`, `PLAT-MAC`).
 class FileFusionDesktopApp extends StatelessWidget {
-  const FileFusionDesktopApp({
-    super.key,
-    required this.themeController,
-    required this.coreController,
-  });
+  const FileFusionDesktopApp({super.key, required this.themeController, required this.coreController});
 
   final ThemeController themeController;
   final FileFusionCoreController coreController;
@@ -24,10 +20,7 @@ class FileFusionDesktopApp extends StatelessWidget {
           theme: FileFusionTheme.light(),
           darkTheme: FileFusionTheme.dark(),
           themeMode: themeController.themeMode,
-          home: FileFusionDesktopHome(
-            themeController: themeController,
-            coreController: coreController,
-          ),
+          home: FileFusionDesktopHome(themeController: themeController, coreController: coreController),
         );
       },
     );

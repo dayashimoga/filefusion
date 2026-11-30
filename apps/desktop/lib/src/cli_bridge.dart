@@ -314,10 +314,7 @@ class CliProcessFileFusionBridge implements FileFusionBridge {
             );
           }
         } catch (e) {
-          itemError = FrbError(
-            code: 'FF-ERR-SPAWN-FAILED',
-            message: 'Failed to spawn $cli: $e',
-          );
+          itemError = FrbError(code: 'FF-ERR-SPAWN-FAILED', message: 'Failed to spawn $cli: $e');
         }
       } else {
         itemError = const FrbError(
@@ -340,7 +337,9 @@ class CliProcessFileFusionBridge implements FileFusionBridge {
         stageText = isLast ? 'Completed with errors' : 'Error on item ${i + 1} of $total';
       } else if (isNoOp) {
         stageText = isLast
-            ? (total > 1 ? 'Batch complete: Optimal original retained' : 'Original retained: File is already optimally compressed')
+            ? (total > 1
+                  ? 'Batch complete: Optimal original retained'
+                  : 'Original retained: File is already optimally compressed')
             : 'Retained original for item ${i + 1}';
       } else {
         stageText = isLast ? 'Completed Successfully' : 'Processed item ${i + 1} of $total';
@@ -418,41 +417,83 @@ class CliProcessFileFusionBridge implements FileFusionBridge {
   /// Builds appropriate CLI argument array for a requested action.
   List<String> buildCliArgs(String action, String inputPath, List<String> allInputs) {
     final lower = action.toLowerCase();
+    final uri = Uri.tryParse(action);
+    final queryParams = uri?.queryParameters ?? const <String, String>{};
+    final baseAction = (uri != null && uri.path.isNotEmpty) ? uri.path.toLowerCase() : lower;
 
-    // 1. Image / Generic Compression
-    if (lower.startsWith('process_') || lower.startsWith('compress') || lower.startsWith('image_optimize')) {
-      var profile = 'balanced';
-      if (lower.contains('fast')) profile = 'web';
-      if (lower.contains('maximum') || lower.contains('extreme')) profile = 'extreme';
-      if (lower.contains('lossless')) profile = 'lossless';
-
-      final args = ['compress', inputPath, '--profile', profile, '--json'];
-      if (lower.contains('strip')) {
+    // 1. PDF Operations with target size budget, DPI downsampling, quality, and grayscale
+    if (baseAction == 'pdf_compress' || (baseAction == 'compress_linearize' && queryParams.isNotEmpty)) {
+      final args = ['pdf', 'compress', inputPath, '--json'];
+      if (queryParams.containsKey('target_mb')) {
+        final mb = double.tryParse(queryParams['target_mb']!);
+        if (mb != null && mb > 0) {
+          final bytes = (mb * 1024 * 1024).round();
+          args.addAll(['--target-size', '$bytes']);
+        }
+      }
+      if (queryParams.containsKey('dpi')) {
+        args.addAll(['--dpi', queryParams['dpi']!]);
+      }
+      if (queryParams.containsKey('quality')) {
+        args.addAll(['--image-quality', queryParams['quality']!]);
+      }
+      if (queryParams['grayscale'] == 'true') {
+        args.add('--grayscale');
+      }
+      if (queryParams['strip'] == 'true' || lower.contains('strip')) {
         args.add('--strip-metadata');
       }
       return args;
     }
 
-    // 2. Format Conversion
-    if (lower.startsWith('convert_to_')) {
-      final target = lower.replaceFirst('convert_to_', '');
-      return ['convert', inputPath, '--to', target, '--json'];
-    }
-
-    // 3. PDF Operations
-    if (lower == 'compress_linearize') {
-      return ['compress', inputPath, '--profile', 'balanced', '--json'];
-    }
-    if (lower == 'pdf_scrub') {
+    if (baseAction == 'pdf_scrub') {
       return ['compress', inputPath, '--strip-metadata', '--json'];
     }
-    if (lower == 'merge_pdfs') {
+    if (baseAction == 'merge_pdfs') {
       final out = _inferMergedPdfPath(inputPath);
       return ['pdf', 'merge', out, ...allInputs];
     }
-    if (lower == 'pdf_ocr') {
+    if (baseAction == 'pdf_ocr') {
       final out = inputPath.replaceAll(RegExp(r'\.pdf$', caseSensitive: false), '.ocr.pdf');
       return ['pdf', 'ocr', inputPath, '-o', out];
+    }
+
+    // 2. Image / Generic Document Compression
+    if (baseAction.startsWith('process_') ||
+        baseAction.startsWith('compress') ||
+        baseAction.startsWith('image_optimize')) {
+      var profile = 'balanced';
+      if (baseAction.contains('fast')) profile = 'web';
+      if (baseAction.contains('maximum') || baseAction.contains('extreme')) profile = 'extreme';
+      if (baseAction.contains('lossless')) profile = 'lossless';
+
+      final args = ['compress', inputPath, '--profile', profile, '--json'];
+      if (queryParams.containsKey('target_mb')) {
+        final mb = double.tryParse(queryParams['target_mb']!);
+        if (mb != null && mb > 0) {
+          final bytes = (mb * 1024 * 1024).round();
+          args.addAll(['--target-max-bytes', '$bytes']);
+        }
+      }
+      if (queryParams.containsKey('dpi')) {
+        args.addAll(['--dpi', queryParams['dpi']!]);
+      }
+      if (queryParams.containsKey('quality')) {
+        args.addAll(['--image-quality', queryParams['quality']!]);
+      }
+      if (queryParams['grayscale'] == 'true') {
+        args.add('--grayscale');
+      }
+      if (queryParams['strip'] == 'true' || lower.contains('strip')) {
+        args.add('--strip-metadata');
+      }
+      return args;
+    }
+
+    // 3. Format Conversion
+    if (baseAction.startsWith('convert_to_')) {
+      final target = baseAction.replaceFirst('convert_to_', '');
+      return ['convert', inputPath, '--to', target, '--json'];
     }
 
     // 4. Archive Operations

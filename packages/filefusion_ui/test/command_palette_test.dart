@@ -24,8 +24,7 @@ void main() {
   });
 
   group('CommandPaletteModal Widget Tests', () {
-    testWidgets('Opens modal, filters items, and executes command on selection',
-        (tester) async {
+    testWidgets('Opens modal, filters items, and executes command on selection', (tester) async {
       bool action1Called = false;
       bool action2Called = false;
 
@@ -55,8 +54,7 @@ void main() {
           home: Scaffold(
             body: Builder(
               builder: (context) => ElevatedButton(
-                onPressed: () =>
-                    CommandPaletteModal.show(context, items: items),
+                onPressed: () => CommandPaletteModal.show(context, items: items),
                 child: const Text('Open Palette'),
               ),
             ),
@@ -91,8 +89,7 @@ void main() {
       expect(action1Called, isFalse);
     });
 
-    testWidgets('Empty search shows no matching commands notice',
-        (tester) async {
+    testWidgets('Empty search shows no matching commands notice', (tester) async {
       final items = [
         CommandItem(
           id: 'test',
@@ -108,8 +105,7 @@ void main() {
           home: Scaffold(
             body: Builder(
               builder: (context) => ElevatedButton(
-                onPressed: () =>
-                    CommandPaletteModal.show(context, items: items),
+                onPressed: () => CommandPaletteModal.show(context, items: items),
                 child: const Text('Open'),
               ),
             ),

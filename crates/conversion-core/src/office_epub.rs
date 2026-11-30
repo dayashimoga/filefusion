@@ -1809,6 +1809,137 @@ fn wrap_text_lines(text: &str, max_chars: usize) -> Vec<String> {
 #[allow(dead_code)]
 fn _unused_map_guard(_m: Map<String, Value>) {}
 
+/// Resolves a path relative to an EPUB chapter directory to be relative to the OPF package root.
+fn resolve_relative_url_to_opf(ch_sub_dir: &str, rel_url: &str) -> String {
+    let trimmed = rel_url.trim();
+    if trimmed.is_empty()
+        || trimmed.starts_with("http://")
+        || trimmed.starts_with("https://")
+        || trimmed.starts_with("data:")
+        || trimmed.starts_with('#')
+        || trimmed.starts_with('/')
+    {
+        return rel_url.to_string();
+    }
+
+    let (file_part, fragment_part) = match trimmed.find('#') {
+        Some(idx) => (&trimmed[..idx], &trimmed[idx..]),
+        None => (trimmed, ""),
+    };
+
+    if file_part.is_empty() {
+        return rel_url.to_string();
+    }
+
+    let mut parts: Vec<&str> = Vec::new();
+    if !ch_sub_dir.is_empty() {
+        for segment in ch_sub_dir.split('/') {
+            let s = segment.trim();
+            if !s.is_empty() && s != "." {
+                parts.push(s);
+            }
+        }
+    }
+
+    for segment in file_part.split('/') {
+        let s = segment.trim();
+        if s == ".." {
+            parts.pop();
+        } else if !s.is_empty() && s != "." {
+            parts.push(s);
+        }
+    }
+
+    let resolved = parts.join("/");
+    if fragment_part.is_empty() {
+        resolved
+    } else {
+        format!("{resolved}{fragment_part}")
+    }
+}
+
+/// Rewrites relative `src="path"`, `xlink:href="path"`, and `<image href="path"` attributes
+/// in extracted chapter HTML fragments to be correctly rooted at the OPF directory.
+fn rewrite_relative_urls_in_html(html: &str, ch_sub_dir: &str) -> String {
+    if ch_sub_dir.is_empty() {
+        return html.to_string();
+    }
+
+    let mut out = String::with_capacity(html.len() + 1024);
+    let mut pos = 0usize;
+
+    while pos < html.len() {
+        let slice = &html[pos..];
+        let next_match = [
+            slice.find("src=").map(|i| (i, 4, "src=")),
+            slice.find("xlink:href=").map(|i| (i, 11, "xlink:href=")),
+            slice.find("href=").map(|i| (i, 5, "href=")),
+        ]
+        .into_iter()
+        .flatten()
+        .min_by_key(|&(idx, _, _)| idx);
+
+        if let Some((rel_idx, attr_len, attr_prefix)) = next_match {
+            let match_start = pos + rel_idx;
+            out.push_str(&html[pos..match_start]);
+            let after_attr = match_start + attr_len;
+
+            if after_attr < html.len() {
+                let quote_char = html[after_attr..].chars().next().unwrap_or(' ');
+                if quote_char == '"' || quote_char == '\'' {
+                    let val_start = after_attr + 1;
+                    if let Some(val_len) = html[val_start..].find(quote_char) {
+                        let original_val = &html[val_start..val_start + val_len];
+                        let resolved_val = resolve_relative_url_to_opf(ch_sub_dir, original_val);
+                        out.push_str(attr_prefix);
+                        out.push(quote_char);
+                        out.push_str(&resolved_val);
+                        out.push(quote_char);
+                        pos = val_start + val_len + 1;
+                        continue;
+                    }
+                }
+            }
+            out.push_str(attr_prefix);
+            pos = after_attr;
+        } else {
+            out.push_str(&html[pos..]);
+            break;
+        }
+    }
+
+    out
+}
+
+/// Sanitizes chapter-level `<style>` blocks, stripping body flex/overflow locks that cause pagination skipping.
+fn sanitize_chapter_style(style_css: &str) -> String {
+    let mut clean = String::with_capacity(style_css.len());
+    for line in style_css.lines() {
+        let lower = line.to_ascii_lowercase();
+        if lower.contains("overflow") {
+            continue;
+        }
+        if lower.contains("height") && (lower.contains("100%") || lower.contains("100vh")) {
+            continue;
+        }
+        if lower.contains("display") && lower.contains("flex") {
+            continue;
+        }
+        if lower.contains("position") && (lower.contains("fixed") || lower.contains("absolute")) {
+            continue;
+        }
+        clean.push_str(line);
+        clean.push('\n');
+    }
+    clean
+        .replace("html, body", ".epub-chapter")
+        .replace("body, html", ".epub-chapter")
+        .replace("body {", ".epub-chapter {")
+        .replace("body{", ".epub-chapter{")
+        .replace("html {", ".epub-chapter {")
+        .replace("html{", ".epub-chapter{")
+}
+
 /// Unpacks an EPUB container into a temporary directory and produces a single, combined,
 /// print-ready HTML file referencing unpacked CSS and images with publication print styles.
 ///
@@ -1879,6 +2010,24 @@ pub fn unpack_epub_to_printable_html(
         }
     }
 
+    // Fallback: if spine was missing, discover all XHTML entries in manifest order
+    if spine_ids.is_empty() {
+        let mut xhtml_paths: Vec<_> = manifest
+            .iter()
+            .filter(|(_, p)| {
+                std::path::Path::new(p.as_str())
+                    .extension()
+                    .is_some_and(|ext| {
+                        ext.eq_ignore_ascii_case("xhtml") || ext.eq_ignore_ascii_case("html")
+                    })
+            })
+            .collect();
+        xhtml_paths.sort_by_key(|(_, p)| p.as_str());
+        for (id, _) in xhtml_paths {
+            spine_ids.push(id.clone());
+        }
+    }
+
     // 3. Assemble chapters in spine order into a unified HTML document
     let mut css_links = String::new();
     let mut body_sections = String::new();
@@ -1887,10 +2036,17 @@ pub fn unpack_epub_to_printable_html(
         let Some(path) = manifest.get(&idref) else {
             continue;
         };
-        if path.ends_with("nav.xhtml") {
-            continue;
-        }
+
         if let Some(xhtml) = find_zip_entry_text(&entries, path) {
+            let ch_dir = path.rsplit_once('/').map_or("", |(d, _)| d);
+            let ch_sub_dir = if ch_dir == opf_dir || ch_dir.is_empty() {
+                ""
+            } else if let Some(sub) = ch_dir.strip_prefix(opf_dir) {
+                sub.trim_start_matches('/')
+            } else {
+                ch_dir
+            };
+
             // Extract stylesheet links
             for (attrs, _) in iter_xml_tags_with_attrs(xhtml, "link") {
                 if let (Some(rel), Some(href)) = (
@@ -1898,15 +2054,7 @@ pub fn unpack_epub_to_printable_html(
                     extract_attr_value(attrs, "href"),
                 ) {
                     if rel.eq_ignore_ascii_case("stylesheet") {
-                        let ch_dir = path.rsplit_once('/').map_or("", |(d, _)| d);
-                        let rel_to_opf = if ch_dir == opf_dir || ch_dir.is_empty() {
-                            href
-                        } else if let Some(sub) = ch_dir.strip_prefix(opf_dir) {
-                            let sub_clean = sub.trim_start_matches('/');
-                            format!("{sub_clean}/{href}")
-                        } else {
-                            href
-                        };
+                        let rel_to_opf = resolve_relative_url_to_opf(ch_sub_dir, &href);
                         let link_tag = format!(r#"<link rel="stylesheet" href="{rel_to_opf}" />"#);
                         if !css_links.contains(&link_tag) {
                             css_links.push_str("    ");
@@ -1914,6 +2062,16 @@ pub fn unpack_epub_to_printable_html(
                             css_links.push('\n');
                         }
                     }
+                }
+            }
+
+            // Extract chapter-level <style> tags (sanitized against overflow traps)
+            for (_, style_body) in iter_xml_tags_with_attrs(xhtml, "style") {
+                let sanitized = sanitize_chapter_style(style_body);
+                if !sanitized.trim().is_empty() {
+                    css_links.push_str("    <style>\n");
+                    css_links.push_str(&sanitized);
+                    css_links.push_str("\n    </style>\n");
                 }
             }
 
@@ -1933,9 +2091,12 @@ pub fn unpack_epub_to_printable_html(
                 xhtml
             };
 
+            // Rewrite relative image and link paths relative to OPF root
+            let resolved_body = rewrite_relative_urls_in_html(body_content, ch_sub_dir);
+
             body_sections.push_str(r#"<div class="epub-chapter">"#);
             body_sections.push('\n');
-            body_sections.push_str(body_content);
+            body_sections.push_str(&resolved_body);
             body_sections.push_str("\n</div>\n");
         }
     }
@@ -1953,24 +2114,73 @@ pub fn unpack_epub_to_printable_html(
             size: letter;
             margin: 15mm 15mm 15mm 15mm;
         }}
-        @media print {{
-            .epub-chapter {{
-                page-break-before: always;
-                break-before: page;
-            }}
-            .epub-chapter:first-child {{
-                page-break-before: avoid;
-                break-before: avoid;
-            }}
-        }}
-        img {{
-            max-width: 100%;
-            height: auto;
-        }}
-        body {{
+        html, body {{
+            margin: 0 !important;
+            padding: 0 !important;
+            width: 100% !important;
+            height: auto !important;
+            min-height: 0 !important;
+            max-height: none !important;
+            overflow: visible !important;
+            display: block !important;
+            position: static !important;
             font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
             line-height: 1.5;
             color: #111;
+        }}
+        .epub-chapter {{
+            page-break-before: always !important;
+            break-before: page !important;
+            overflow: visible !important;
+            height: auto !important;
+            min-height: 0 !important;
+            max-height: none !important;
+            display: block !important;
+            position: static !important;
+            padding-bottom: 2em;
+        }}
+        .epub-chapter:first-child {{
+            page-break-before: avoid !important;
+            break-before: avoid !important;
+        }}
+        h1, h2, h3, h4, h5, h6 {{
+            page-break-after: avoid !important;
+            break-after: avoid !important;
+        }}
+        pre, blockquote, table, figure {{
+            page-break-inside: avoid;
+            break-inside: avoid;
+        }}
+        img {{
+            max-width: 100% !important;
+            height: auto !important;
+            page-break-inside: avoid;
+        }}
+        .epub-chapter:first-child img {{
+            max-height: 85vh !important;
+            object-fit: contain !important;
+            margin: 0 auto !important;
+            display: block !important;
+        }}
+        @media print {{
+            html, body {{
+                overflow: visible !important;
+                height: auto !important;
+                min-height: 0 !important;
+                max-height: none !important;
+                display: block !important;
+            }}
+            .epub-chapter {{
+                page-break-before: always !important;
+                break-before: page !important;
+                overflow: visible !important;
+                height: auto !important;
+                display: block !important;
+            }}
+            .epub-chapter:first-child {{
+                page-break-before: avoid !important;
+                break-before: avoid !important;
+            }}
         }}
     </style>
 </head>
@@ -1986,4 +2196,121 @@ pub fn unpack_epub_to_printable_html(
     std::fs::write(&html_path, full_html.as_bytes())?;
 
     Ok(html_path)
+}
+
+/// Converts PDF bytes into an EPUB 3 archive using `lopdf` page and text extraction (`FR-DOC-003`).
+///
+/// # Errors
+/// Returns [`FileFusionError`] if the PDF is corrupt, encrypted, or empty.
+#[allow(clippy::too_many_lines)]
+pub fn convert_pdf_to_epub_bytes(
+    raw_pdf: &[u8],
+    strip_metadata: bool,
+    _limits: &ResourceLimits,
+    ctx: &JobContext,
+) -> FileFusionResult<Vec<u8>> {
+    ctx.check_cancelled()?;
+    if raw_pdf.is_empty() {
+        return Err(FileFusionError::new(
+            ErrorCode::FmtCorrupt,
+            "PDF input payload is empty",
+        ));
+    }
+
+    let doc = Document::load_mem(raw_pdf).map_err(|e| {
+        FileFusionError::new(
+            ErrorCode::FmtCorrupt,
+            format!("Failed to parse PDF document for EPUB conversion: {e}"),
+        )
+    })?;
+
+    let pages = doc.get_pages();
+    if pages.is_empty() {
+        return Err(FileFusionError::new(
+            ErrorCode::FmtCorrupt,
+            "PDF document contains zero readable pages",
+        ));
+    }
+
+    let mut blocks = Vec::new();
+
+    // Extract title from PDF info dictionary if present
+    let doc_title = doc
+        .trailer
+        .get(b"Info")
+        .ok()
+        .and_then(|info_obj| info_obj.as_reference().ok())
+        .and_then(|info_id| doc.get_object(info_id).ok())
+        .and_then(|dict_obj| dict_obj.as_dict().ok())
+        .and_then(|dict| dict.get(b"Title").ok())
+        .and_then(|t_obj| match t_obj {
+            Object::String(bytes, _) => std::str::from_utf8(bytes).ok(),
+            _ => None,
+        })
+        .unwrap_or("Converted PDF Document")
+        .to_string();
+
+    blocks.push(BlockNode::Heading {
+        level: 1,
+        inlines: vec![InlineNode::Text(doc_title.clone())],
+    });
+
+    let mut page_num = 1;
+    for num in pages.keys() {
+        ctx.check_cancelled()?;
+        let page_text = doc.extract_text(&[*num]).unwrap_or_default();
+        let trimmed_page = page_text.trim();
+        if trimmed_page.is_empty() {
+            page_num += 1;
+            continue;
+        }
+
+        blocks.push(BlockNode::Heading {
+            level: 2,
+            inlines: vec![InlineNode::Text(format!("Page {page_num}"))],
+        });
+
+        // Group lines into paragraphs and code blocks
+        let mut para_buffer = String::new();
+        for raw_line in trimmed_page.lines() {
+            let line = raw_line.trim();
+            if line.is_empty() {
+                if !para_buffer.is_empty() {
+                    blocks.push(BlockNode::Paragraph(vec![InlineNode::Text(
+                        para_buffer.clone(),
+                    )]));
+                    para_buffer.clear();
+                }
+            } else if line.starts_with("    ") || line.starts_with('\t') {
+                if !para_buffer.is_empty() {
+                    blocks.push(BlockNode::Paragraph(vec![InlineNode::Text(
+                        para_buffer.clone(),
+                    )]));
+                    para_buffer.clear();
+                }
+                blocks.push(BlockNode::CodeBlock {
+                    language: None,
+                    code: line.to_string(),
+                });
+            } else {
+                if !para_buffer.is_empty() {
+                    para_buffer.push(' ');
+                }
+                para_buffer.push_str(line);
+            }
+        }
+
+        if !para_buffer.is_empty() {
+            blocks.push(BlockNode::Paragraph(vec![InlineNode::Text(para_buffer)]));
+        }
+
+        page_num += 1;
+    }
+
+    let markup_doc = MarkupDocument {
+        title: Some(doc_title),
+        blocks,
+    };
+
+    build_epub_container(&markup_doc, strip_metadata, ctx)
 }

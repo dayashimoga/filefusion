@@ -24,11 +24,8 @@ class StudioRail extends StatelessWidget {
     final isDark = theme.brightness == Brightness.dark;
     final primaryColor = theme.colorScheme.primary;
     final surfaceColor = theme.scaffoldBackgroundColor;
-    final borderColor =
-        isDark ? FileFusionColors.darkBorder : FileFusionColors.lightBorder;
-    final textMuted = isDark
-        ? FileFusionColors.darkTextSecondary
-        : FileFusionColors.lightTextSecondary;
+    final borderColor = isDark ? FileFusionColors.darkBorder : FileFusionColors.lightBorder;
+    final textMuted = isDark ? FileFusionColors.darkTextSecondary : FileFusionColors.lightTextSecondary;
 
     return Container(
       width: isCollapsed ? 72 : 240,
@@ -44,14 +41,11 @@ class StudioRail extends StatelessWidget {
           // Brand Header
           Container(
             padding: EdgeInsets.symmetric(
-              horizontal:
-                  isCollapsed ? FileFusionSpacing.sm : FileFusionSpacing.lg,
+              horizontal: isCollapsed ? FileFusionSpacing.sm : FileFusionSpacing.lg,
               vertical: FileFusionSpacing.lg,
             ),
             child: Row(
-              mainAxisAlignment: isCollapsed
-                  ? MainAxisAlignment.center
-                  : MainAxisAlignment.start,
+              mainAxisAlignment: isCollapsed ? MainAxisAlignment.center : MainAxisAlignment.start,
               children: [
                 Container(
                   width: 32,
@@ -62,8 +56,7 @@ class StudioRail extends StatelessWidget {
                     border: Border.all(color: primaryColor, width: 1.5),
                   ),
                   child: Center(
-                    child:
-                        Icon(Icons.hub_rounded, size: 18, color: primaryColor),
+                    child: Icon(Icons.hub_rounded, size: 18, color: primaryColor),
                   ),
                 ),
                 if (!isCollapsed) ...[
@@ -120,26 +113,18 @@ class StudioRail extends StatelessWidget {
                     child: AnimatedContainer(
                       duration: FileFusionDurations.fast,
                       padding: EdgeInsets.symmetric(
-                        horizontal: isCollapsed
-                            ? FileFusionSpacing.sm
-                            : FileFusionSpacing.md,
+                        horizontal: isCollapsed ? FileFusionSpacing.sm : FileFusionSpacing.md,
                         vertical: FileFusionSpacing.sm,
                       ),
                       decoration: BoxDecoration(
-                        color: isSelected
-                            ? primaryColor.withValues(alpha: 0.12)
-                            : Colors.transparent,
+                        color: isSelected ? primaryColor.withValues(alpha: 0.12) : Colors.transparent,
                         borderRadius: FileFusionRadii.radiusSm,
                         border: isSelected
-                            ? Border.all(
-                                color: primaryColor.withValues(alpha: 0.4),
-                                width: 1)
+                            ? Border.all(color: primaryColor.withValues(alpha: 0.4), width: 1)
                             : Border.all(color: Colors.transparent, width: 1),
                       ),
                       child: Row(
-                        mainAxisAlignment: isCollapsed
-                            ? MainAxisAlignment.center
-                            : MainAxisAlignment.start,
+                        mainAxisAlignment: isCollapsed ? MainAxisAlignment.center : MainAxisAlignment.start,
                         children: [
                           Icon(
                             dest.icon,
@@ -152,13 +137,9 @@ class StudioRail extends StatelessWidget {
                               child: Text(
                                 dest.shortName,
                                 style: theme.textTheme.bodyMedium?.copyWith(
-                                  fontWeight: isSelected
-                                      ? FontWeight.w600
-                                      : FontWeight.w400,
+                                  fontWeight: isSelected ? FontWeight.w600 : FontWeight.w400,
                                   color: isSelected
-                                      ? (isDark
-                                          ? FileFusionColors.darkTextPrimary
-                                          : FileFusionColors.lightTextPrimary)
+                                      ? (isDark ? FileFusionColors.darkTextPrimary : FileFusionColors.lightTextPrimary)
                                       : textMuted,
                                 ),
                                 maxLines: 1,
@@ -167,8 +148,7 @@ class StudioRail extends StatelessWidget {
                             ),
                             if (badge > 0)
                               Container(
-                                padding: const EdgeInsets.symmetric(
-                                    horizontal: 6, vertical: 2),
+                                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                                 decoration: BoxDecoration(
                                   color: primaryColor,
                                   borderRadius: FileFusionRadii.radiusPill,

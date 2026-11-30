@@ -4,8 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   group('FileDropZone Widget Tests', () {
-    testWidgets('Renders dropzone instructions and browse button',
-        (tester) async {
+    testWidgets('Renders dropzone instructions and browse button', (tester) async {
       bool browseClicked = false;
       List<String>? droppedFiles;
 
@@ -23,8 +22,7 @@ void main() {
       // Verify UI text elements
       expect(find.text('Drop files here to inspect & process'), findsOneWidget);
       expect(find.text('Browse Files'), findsOneWidget);
-      expect(find.textContaining('100% Offline • Memory-Safe Rust Core'),
-          findsOneWidget);
+      expect(find.textContaining('100% Offline • Memory-Safe Rust Core'), findsOneWidget);
       expect(find.byIcon(Icons.cloud_upload_outlined), findsOneWidget);
 
       // Tap Browse Files
@@ -35,8 +33,7 @@ void main() {
   });
 
   group('InspectionCard Widget Tests', () {
-    testWidgets('Renders clean file info, size, and domain badge',
-        (tester) async {
+    testWidgets('Renders clean file info, size, and domain badge', (tester) async {
       bool removeTriggered = false;
       String? actionTriggered;
 
@@ -85,8 +82,7 @@ void main() {
       expect(removeTriggered, isTrue);
     });
 
-    testWidgets('Renders spoofing alert when file format contradicts extension',
-        (tester) async {
+    testWidgets('Renders spoofing alert when file format contradicts extension', (tester) async {
       const spoofedReport = FrbInspectionReport(
         path: '/tmp/malicious_payload.png',
         sizeBytes: 4096,
@@ -113,8 +109,7 @@ void main() {
 
       // Spoofing banner check
       expect(find.textContaining('Extension mismatch'), findsOneWidget);
-      expect(find.textContaining('contradicts detected true format "exe"'),
-          findsOneWidget);
+      expect(find.textContaining('contradicts detected true format "exe"'), findsOneWidget);
       expect(find.byIcon(Icons.warning_amber_rounded), findsOneWidget);
     });
   });

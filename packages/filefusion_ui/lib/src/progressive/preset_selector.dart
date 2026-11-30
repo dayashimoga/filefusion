@@ -58,11 +58,8 @@ class PresetSelector extends StatelessWidget {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
     final primaryColor = theme.colorScheme.primary;
-    final borderColor =
-        isDark ? FileFusionColors.darkBorder : FileFusionColors.lightBorder;
-    final textMuted = isDark
-        ? FileFusionColors.darkTextSecondary
-        : FileFusionColors.lightTextSecondary;
+    final borderColor = isDark ? FileFusionColors.darkBorder : FileFusionColors.lightBorder;
+    final textMuted = isDark ? FileFusionColors.darkTextSecondary : FileFusionColors.lightTextSecondary;
 
     return Wrap(
       spacing: FileFusionSpacing.sm,
@@ -82,9 +79,7 @@ class PresetSelector extends StatelessWidget {
             decoration: BoxDecoration(
               color: isSelected
                   ? primaryColor.withValues(alpha: 0.12)
-                  : (isDark
-                      ? FileFusionColors.darkSurfaceCard
-                      : FileFusionColors.lightSurfaceCard),
+                  : (isDark ? FileFusionColors.darkSurfaceCard : FileFusionColors.lightSurfaceCard),
               borderRadius: FileFusionRadii.radiusSm,
               border: Border.all(
                 color: isSelected ? primaryColor : borderColor,
@@ -114,9 +109,7 @@ class PresetSelector extends StatelessWidget {
                   style: theme.textTheme.bodyMedium?.copyWith(
                     fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
                     color: isSelected
-                        ? (isDark
-                            ? FileFusionColors.darkTextPrimary
-                            : FileFusionColors.lightTextPrimary)
+                        ? (isDark ? FileFusionColors.darkTextPrimary : FileFusionColors.lightTextPrimary)
                         : textMuted,
                   ),
                 ),

@@ -518,6 +518,7 @@ impl UniversalConversionEngine {
         ))
     }
 
+    #[allow(clippy::too_many_lines)]
     fn convert_tier1_internal(
         input: &ValidatedSource,
         staged_output: &StagedPath,
@@ -598,6 +599,30 @@ impl UniversalConversionEngine {
                 || target == FormatId::Pdf)
         {
             return convert_tier1_document_container(input, staged_output, req, assessment, ctx);
+        }
+
+        if source == FormatId::Pdf && target == FormatId::Epub {
+            let raw_bytes = read_bytes_bounded(&input.path, ctx.limits.max_uncompressed_bytes)?;
+            let epub_bytes = office_epub::convert_pdf_to_epub_bytes(
+                &raw_bytes,
+                req.strip_metadata,
+                &ctx.limits,
+                ctx,
+            )?;
+            write_and_validate_binary_staged(
+                staged_output.staged_path(),
+                target,
+                &epub_bytes,
+                &ctx.limits,
+            )?;
+            return Ok(build_fidelity_report(
+                source,
+                target,
+                assessment.warnings.clone(),
+                None,
+                None,
+                None,
+            ));
         }
 
         if is_markup_format(source) && is_markup_format(target) {

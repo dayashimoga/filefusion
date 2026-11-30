@@ -34,8 +34,7 @@ class _VisualWorkflowBuilderState extends State<VisualWorkflowBuilder> {
   @override
   void initState() {
     super.initState();
-    _pipeline =
-        widget.initialPipeline ?? WorkflowPipelineModel.linearMediaPreset();
+    _pipeline = widget.initialPipeline ?? WorkflowPipelineModel.linearMediaPreset();
     _validation = _pipeline.validate();
     _nodeCounter = _pipeline.nodes.length + 1;
   }
@@ -58,8 +57,7 @@ class _VisualWorkflowBuilderState extends State<VisualWorkflowBuilder> {
 
   void _addNode(WorkflowActionType actionType) {
     final newId = 'step_${_nodeCounter++}';
-    final parentId =
-        _pipeline.nodes.isNotEmpty ? _pipeline.nodes.last.id : null;
+    final parentId = _pipeline.nodes.isNotEmpty ? _pipeline.nodes.last.id : null;
 
     final newNode = WorkflowNodeModel(
       id: newId,
@@ -94,8 +92,7 @@ class _VisualWorkflowBuilderState extends State<VisualWorkflowBuilder> {
       isScrollControlled: true,
       backgroundColor: Theme.of(context).cardColor,
       shape: const RoundedRectangleBorder(
-        borderRadius:
-            BorderRadius.vertical(top: Radius.circular(FileFusionRadii.lg)),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(FileFusionRadii.lg)),
       ),
       builder: (ctx) {
         return _ActionPaletteModal(
@@ -118,10 +115,7 @@ class _VisualWorkflowBuilderState extends State<VisualWorkflowBuilder> {
         return AlertDialog(
           title: Row(
             children: [
-              Icon(Icons.code_rounded,
-                  color: isDark
-                      ? FileFusionColors.darkPrimary
-                      : FileFusionColors.lightPrimary),
+              Icon(Icons.code_rounded, color: isDark ? FileFusionColors.darkPrimary : FileFusionColors.lightPrimary),
               const SizedBox(width: FileFusionSpacing.sm),
               const Text('Pipeline YAML Export'),
             ],
@@ -146,8 +140,7 @@ class _VisualWorkflowBuilderState extends State<VisualWorkflowBuilder> {
                 Clipboard.setData(ClipboardData(text: yamlContent));
                 Navigator.of(ctx).pop();
                 ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(
-                      content: Text('Workflow YAML copied to clipboard')),
+                  const SnackBar(content: Text('Workflow YAML copied to clipboard')),
                 );
               },
             ),
@@ -174,14 +167,10 @@ class _VisualWorkflowBuilderState extends State<VisualWorkflowBuilder> {
         Container(
           padding: const EdgeInsets.all(FileFusionSpacing.md),
           decoration: BoxDecoration(
-            color: isDark
-                ? FileFusionColors.darkSurfaceCard
-                : FileFusionColors.lightSurfaceCard,
+            color: isDark ? FileFusionColors.darkSurfaceCard : FileFusionColors.lightSurfaceCard,
             border: Border(
               bottom: BorderSide(
-                color: isDark
-                    ? FileFusionColors.darkBorder
-                    : FileFusionColors.lightBorder,
+                color: isDark ? FileFusionColors.darkBorder : FileFusionColors.lightBorder,
               ),
             ),
           ),
@@ -210,8 +199,7 @@ class _VisualWorkflowBuilderState extends State<VisualWorkflowBuilder> {
                       if (val == 'linear') {
                         _loadPreset(WorkflowPipelineModel.linearMediaPreset());
                       } else if (val == 'diamond') {
-                        _loadPreset(
-                            WorkflowPipelineModel.diamondOfficePreset());
+                        _loadPreset(WorkflowPipelineModel.diamondOfficePreset());
                       } else if (val == 'blank') {
                         _loadPreset(WorkflowPipelineModel.blankPreset());
                       }
@@ -252,9 +240,7 @@ class _VisualWorkflowBuilderState extends State<VisualWorkflowBuilder> {
                   FilledButton.icon(
                     icon: const Icon(Icons.play_arrow_rounded, size: 18),
                     label: const Text('Run Pipeline'),
-                    onPressed: _validation.isValid
-                        ? () => widget.onRunWorkflow?.call(_pipeline)
-                        : null,
+                    onPressed: _validation.isValid ? () => widget.onRunWorkflow?.call(_pipeline) : null,
                   ),
                 ],
               ),
@@ -269,28 +255,16 @@ class _VisualWorkflowBuilderState extends State<VisualWorkflowBuilder> {
             vertical: FileFusionSpacing.sm,
           ),
           color: _validation.isValid
-              ? (isDark
-                      ? FileFusionColors.darkSuccess
-                      : FileFusionColors.lightSuccess)
-                  .withValues(alpha: 0.12)
-              : (isDark
-                      ? FileFusionColors.darkDanger
-                      : FileFusionColors.lightDanger)
-                  .withValues(alpha: 0.12),
+              ? (isDark ? FileFusionColors.darkSuccess : FileFusionColors.lightSuccess).withValues(alpha: 0.12)
+              : (isDark ? FileFusionColors.darkDanger : FileFusionColors.lightDanger).withValues(alpha: 0.12),
           child: Row(
             children: [
               Icon(
-                _validation.isValid
-                    ? Icons.check_circle_outline_rounded
-                    : Icons.error_outline_rounded,
+                _validation.isValid ? Icons.check_circle_outline_rounded : Icons.error_outline_rounded,
                 size: 18,
                 color: _validation.isValid
-                    ? (isDark
-                        ? FileFusionColors.darkSuccess
-                        : FileFusionColors.lightSuccess)
-                    : (isDark
-                        ? FileFusionColors.darkDanger
-                        : FileFusionColors.lightDanger),
+                    ? (isDark ? FileFusionColors.darkSuccess : FileFusionColors.lightSuccess)
+                    : (isDark ? FileFusionColors.darkDanger : FileFusionColors.lightDanger),
               ),
               const SizedBox(width: FileFusionSpacing.sm),
               Expanded(
@@ -298,12 +272,8 @@ class _VisualWorkflowBuilderState extends State<VisualWorkflowBuilder> {
                   _validation.summary,
                   style: theme.textTheme.bodySmall?.copyWith(
                     color: _validation.isValid
-                        ? (isDark
-                            ? FileFusionColors.darkSuccess
-                            : FileFusionColors.lightSuccess)
-                        : (isDark
-                            ? FileFusionColors.darkDanger
-                            : FileFusionColors.lightDanger),
+                        ? (isDark ? FileFusionColors.darkSuccess : FileFusionColors.lightSuccess)
+                        : (isDark ? FileFusionColors.darkDanger : FileFusionColors.lightDanger),
                     fontWeight: FontWeight.w600,
                   ),
                 ),
@@ -311,9 +281,7 @@ class _VisualWorkflowBuilderState extends State<VisualWorkflowBuilder> {
               Text(
                 '${_pipeline.nodes.length} Steps',
                 style: theme.textTheme.labelSmall?.copyWith(
-                  color: isDark
-                      ? FileFusionColors.darkTextSecondary
-                      : FileFusionColors.lightTextSecondary,
+                  color: isDark ? FileFusionColors.darkTextSecondary : FileFusionColors.lightTextSecondary,
                 ),
               ),
             ],
@@ -353,16 +321,12 @@ class _VisualWorkflowBuilderState extends State<VisualWorkflowBuilder> {
           Container(
             width: 2,
             height: 16,
-            color: isDark
-                ? FileFusionColors.darkBorder
-                : FileFusionColors.lightBorder,
+            color: isDark ? FileFusionColors.darkBorder : FileFusionColors.lightBorder,
           ),
           Icon(
             Icons.keyboard_arrow_down_rounded,
             size: 18,
-            color: isDark
-                ? FileFusionColors.darkTextSecondary
-                : FileFusionColors.lightTextSecondary,
+            color: isDark ? FileFusionColors.darkTextSecondary : FileFusionColors.lightTextSecondary,
           ),
         ],
       ),
@@ -378,15 +342,12 @@ class _VisualWorkflowBuilderState extends State<VisualWorkflowBuilder> {
           Icon(
             Icons.account_tree_outlined,
             size: 48,
-            color: isDark
-                ? FileFusionColors.darkPrimary
-                : FileFusionColors.lightPrimary,
+            color: isDark ? FileFusionColors.darkPrimary : FileFusionColors.lightPrimary,
           ),
           const SizedBox(height: FileFusionSpacing.md),
           Text(
             'Pipeline is empty',
-            style: theme.textTheme.titleMedium
-                ?.copyWith(fontWeight: FontWeight.w600),
+            style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600),
           ),
           const SizedBox(height: FileFusionSpacing.xs),
           Text(
@@ -422,25 +383,15 @@ class _WorkflowNodeCard extends StatelessWidget {
   Color _getCategoryColor(String category, bool isDark) {
     switch (category) {
       case 'Ingest':
-        return isDark
-            ? FileFusionColors.darkPrimary
-            : FileFusionColors.lightPrimary;
+        return isDark ? FileFusionColors.darkPrimary : FileFusionColors.lightPrimary;
       case 'Transform':
-        return isDark
-            ? FileFusionColors.darkSecondary
-            : FileFusionColors.lightSecondary;
+        return isDark ? FileFusionColors.darkSecondary : FileFusionColors.lightSecondary;
       case 'Security':
-        return isDark
-            ? FileFusionColors.darkWarning
-            : FileFusionColors.lightWarning;
+        return isDark ? FileFusionColors.darkWarning : FileFusionColors.lightWarning;
       case 'Package':
-        return isDark
-            ? FileFusionColors.darkSuccess
-            : FileFusionColors.lightSuccess;
+        return isDark ? FileFusionColors.darkSuccess : FileFusionColors.lightSuccess;
       default:
-        return isDark
-            ? FileFusionColors.darkPrimary
-            : FileFusionColors.lightPrimary;
+        return isDark ? FileFusionColors.darkPrimary : FileFusionColors.lightPrimary;
     }
   }
 
@@ -449,19 +400,15 @@ class _WorkflowNodeCard extends StatelessWidget {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
     final categoryColor = _getCategoryColor(node.actionType.category, isDark);
-    final dangerColor =
-        isDark ? FileFusionColors.darkDanger : FileFusionColors.lightDanger;
-    final infoColor =
-        isDark ? FileFusionColors.darkPrimary : FileFusionColors.lightPrimary;
+    final dangerColor = isDark ? FileFusionColors.darkDanger : FileFusionColors.lightDanger;
+    final infoColor = isDark ? FileFusionColors.darkPrimary : FileFusionColors.lightPrimary;
 
     return Card(
       elevation: 1,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(FileFusionRadii.md),
         side: BorderSide(
-          color: isDark
-              ? FileFusionColors.darkBorder
-              : FileFusionColors.lightBorder,
+          color: isDark ? FileFusionColors.darkBorder : FileFusionColors.lightBorder,
         ),
       ),
       child: Padding(
@@ -507,9 +454,7 @@ class _WorkflowNodeCard extends StatelessWidget {
                       Text(
                         '${node.actionType.label} (${node.id})',
                         style: theme.textTheme.labelSmall?.copyWith(
-                          color: isDark
-                              ? FileFusionColors.darkTextSecondary
-                              : FileFusionColors.lightTextSecondary,
+                          color: isDark ? FileFusionColors.darkTextSecondary : FileFusionColors.lightTextSecondary,
                         ),
                       ),
                     ],
@@ -517,8 +462,7 @@ class _WorkflowNodeCard extends StatelessWidget {
                 ),
                 // Category Chip
                 Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                   decoration: BoxDecoration(
                     color: categoryColor.withValues(alpha: 0.1),
                     borderRadius: BorderRadius.circular(FileFusionRadii.pill),
@@ -547,8 +491,7 @@ class _WorkflowNodeCard extends StatelessWidget {
               const SizedBox(height: FileFusionSpacing.xs),
               Row(
                 children: [
-                  Icon(Icons.subdirectory_arrow_right_rounded,
-                      size: 14, color: infoColor),
+                  Icon(Icons.subdirectory_arrow_right_rounded, size: 14, color: infoColor),
                   const SizedBox(width: 4),
                   Text(
                     'Input from: ${node.parents.join(", ")}',
@@ -567,11 +510,9 @@ class _WorkflowNodeCard extends StatelessWidget {
                 runSpacing: 4,
                 children: node.parameters.entries.map((entry) {
                   return Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                     decoration: BoxDecoration(
-                      color: (isDark ? Colors.white : Colors.black)
-                          .withValues(alpha: 0.05),
+                      color: (isDark ? Colors.white : Colors.black).withValues(alpha: 0.05),
                       borderRadius: BorderRadius.circular(FileFusionRadii.sm),
                     ),
                     child: Text(
@@ -639,8 +580,7 @@ class _ActionPaletteModal extends StatelessWidget {
                       color: theme.colorScheme.primary.withValues(alpha: 0.12),
                       shape: BoxShape.circle,
                     ),
-                    child: Icon(action.icon,
-                        color: theme.colorScheme.primary, size: 20),
+                    child: Icon(action.icon, color: theme.colorScheme.primary, size: 20),
                   ),
                   title: Text(
                     action.label,

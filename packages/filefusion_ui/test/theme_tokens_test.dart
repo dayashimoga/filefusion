@@ -8,24 +8,18 @@ void main() {
       final darkTheme = FileFusionTheme.dark();
       expect(darkTheme.useMaterial3, isTrue);
       expect(darkTheme.brightness, equals(Brightness.dark));
-      expect(darkTheme.scaffoldBackgroundColor,
-          equals(FileFusionColors.darkBackground));
-      expect(
-          darkTheme.colorScheme.primary, equals(FileFusionColors.darkPrimary));
-      expect(darkTheme.textTheme.bodyLarge?.color,
-          equals(FileFusionColors.darkTextPrimary));
+      expect(darkTheme.scaffoldBackgroundColor, equals(FileFusionColors.darkBackground));
+      expect(darkTheme.colorScheme.primary, equals(FileFusionColors.darkPrimary));
+      expect(darkTheme.textTheme.bodyLarge?.color, equals(FileFusionColors.darkTextPrimary));
     });
 
     test('Light ThemeData generates valid Material 3 config', () {
       final lightTheme = FileFusionTheme.light();
       expect(lightTheme.useMaterial3, isTrue);
       expect(lightTheme.brightness, equals(Brightness.light));
-      expect(lightTheme.scaffoldBackgroundColor,
-          equals(FileFusionColors.lightBackground));
-      expect(lightTheme.colorScheme.primary,
-          equals(FileFusionColors.lightPrimary));
-      expect(lightTheme.textTheme.bodyLarge?.color,
-          equals(FileFusionColors.lightTextPrimary));
+      expect(lightTheme.scaffoldBackgroundColor, equals(FileFusionColors.lightBackground));
+      expect(lightTheme.colorScheme.primary, equals(FileFusionColors.lightPrimary));
+      expect(lightTheme.textTheme.bodyLarge?.color, equals(FileFusionColors.lightTextPrimary));
     });
 
     test('Spacing tokens adhere strictly to 4px grid', () {
@@ -42,10 +36,8 @@ void main() {
     test('Radii and Durations provide expected design constants', () {
       expect(FileFusionRadii.sm, equals(8.0));
       expect(FileFusionRadii.md, equals(12.0));
-      expect(
-          FileFusionDurations.fast, equals(const Duration(milliseconds: 150)));
-      expect(FileFusionDurations.normal,
-          equals(const Duration(milliseconds: 250)));
+      expect(FileFusionDurations.fast, equals(const Duration(milliseconds: 150)));
+      expect(FileFusionDurations.normal, equals(const Duration(milliseconds: 250)));
     });
   });
 }

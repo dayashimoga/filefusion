@@ -13,10 +13,5 @@ void main() async {
   // Initialize core engine
   await coreController.initializeCore();
 
-  runApp(
-    FileFusionDesktopApp(
-      themeController: themeController,
-      coreController: coreController,
-    ),
-  );
+  runApp(FileFusionDesktopApp(themeController: themeController, coreController: coreController));
 }

@@ -23,8 +23,7 @@ enum WorkflowActionType {
     id: 'metadata_scrub',
     label: 'Metadata Scrub',
     category: 'Transform',
-    description:
-        'Privacy scrubbing: strip GPS, camera EXIF, authors, and history',
+    description: 'Privacy scrubbing: strip GPS, camera EXIF, authors, and history',
     icon: Icons.cleaning_services_rounded,
     defaultParams: {'strip_gps': 'true', 'strip_exif': 'true'},
   ),
@@ -40,8 +39,7 @@ enum WorkflowActionType {
     id: 'convert',
     label: 'Convert Format',
     category: 'Transform',
-    description:
-        'Cross-format document or image transcoding with fidelity check',
+    description: 'Cross-format document or image transcoding with fidelity check',
     icon: Icons.transform_rounded,
     defaultParams: {'target_format': 'webp'},
   ),
@@ -49,8 +47,7 @@ enum WorkflowActionType {
     id: 'archive_pack',
     label: 'Archive Pack',
     category: 'Package',
-    description:
-        'Pack intermediate results into ZIP, TAR, or Zstandard archive',
+    description: 'Pack intermediate results into ZIP, TAR, or Zstandard archive',
     icon: Icons.archive_rounded,
     defaultParams: {'format': 'tar.zst', 'compression_level': '3'},
   ),
@@ -58,8 +55,7 @@ enum WorkflowActionType {
     id: 'pdf_watermark',
     label: 'PDF Watermark',
     category: 'Security',
-    description:
-        'Stamp diagonal text or image watermark with configurable opacity',
+    description: 'Stamp diagonal text or image watermark with configurable opacity',
     icon: Icons.water_drop_rounded,
     defaultParams: {'text': 'CONFIDENTIAL', 'opacity': '0.3'},
   ),
@@ -83,8 +79,7 @@ enum WorkflowActionType {
     id: 'dedup_quarantine',
     label: 'Dedup Quarantine',
     category: 'Package',
-    description:
-        'Safe content-defined chunk deduplication and quarantine isolation',
+    description: 'Safe content-defined chunk deduplication and quarantine isolation',
     icon: Icons.content_copy_rounded,
     defaultParams: {'policy': 'quarantine_duplicate'},
   );
@@ -161,18 +156,14 @@ class WorkflowNodeModel {
       orElse: () => WorkflowActionType.filter,
     );
     return WorkflowNodeModel(
-      id: json['id'] as String? ??
-          'node_${DateTime.now().millisecondsSinceEpoch}',
+      id: json['id'] as String? ?? 'node_${DateTime.now().millisecondsSinceEpoch}',
       name: json['name'] as String? ?? 'Unnamed Step',
       actionType: actionType,
       parameters: (json['parameters'] as Map<String, dynamic>?)?.map(
             (k, v) => MapEntry(k, v.toString()),
           ) ??
           Map.from(actionType.defaultParams),
-      parents: (json['parents'] as List<dynamic>?)
-              ?.map((e) => e.toString())
-              .toList() ??
-          [],
+      parents: (json['parents'] as List<dynamic>?)?.map((e) => e.toString()).toList() ?? [],
       condition: json['condition'] as String?,
     );
   }
@@ -243,8 +234,7 @@ class WorkflowPipelineModel {
     for (final node in nodes) {
       for (final parent in node.parents) {
         if (!nodeIds.contains(parent)) {
-          errors.add(
-              'Node "${node.name}" references non-existent parent "$parent"');
+          errors.add('Node "${node.name}" references non-existent parent "$parent"');
         }
         if (parent == node.id) {
           errors.add('Self-referencing cycle detected in node "${node.name}"');
@@ -255,9 +245,7 @@ class WorkflowPipelineModel {
     // Topological cycle detection (Kahn's algorithm)
     if (errors.isEmpty) {
       final inDegree = <String, int>{for (final node in nodes) node.id: 0};
-      final adjList = <String, List<String>>{
-        for (final node in nodes) node.id: []
-      };
+      final adjList = <String, List<String>>{for (final node in nodes) node.id: []};
 
       for (final node in nodes) {
         for (final parent in node.parents) {
@@ -284,15 +272,13 @@ class WorkflowPipelineModel {
       }
 
       if (visited != nodes.length) {
-        errors.add(
-            'Cycle detected in workflow DAG. Graph must be strictly acyclic.');
+        errors.add('Cycle detected in workflow DAG. Graph must be strictly acyclic.');
       }
     }
 
     // Quality warnings
     if (nodes.length == 1) {
-      warnings.add(
-          'Single-node pipeline. Multi-step workflows typically chain 2+ actions.');
+      warnings.add('Single-node pipeline. Multi-step workflows typically chain 2+ actions.');
     }
 
     return WorkflowValidationResult(
@@ -318,8 +304,7 @@ class WorkflowPipelineModel {
       buffer.writeln('    name: "${node.name}"');
       buffer.writeln('    action: "${node.actionType.id}"');
       if (node.parents.isNotEmpty) {
-        buffer.writeln(
-            '    parents: [${node.parents.map((p) => '"$p"').join(', ')}]');
+        buffer.writeln('    parents: [${node.parents.map((p) => '"$p"').join(', ')}]');
       } else {
         buffer.writeln('    parents: []');
       }
@@ -352,8 +337,7 @@ class WorkflowPipelineModel {
     return WorkflowPipelineModel(
       id: 'watch-media-scrub-webp-archive',
       title: 'Media Optimization & Archival Pipeline',
-      description:
-          'Filter images, strip EXIF metadata, compress to WebP, and pack into .tar.zst',
+      description: 'Filter images, strip EXIF metadata, compress to WebP, and pack into .tar.zst',
       nodes: [
         WorkflowNodeModel(
           id: 'step_filter',
@@ -391,8 +375,7 @@ class WorkflowPipelineModel {
     return WorkflowPipelineModel(
       id: 'office-pdf-archive-encrypt',
       title: 'Confidential Document Hardening & Encryption',
-      description:
-          'Diamond fan-out: PDF watermark and HTML conversion, fan-in to encrypted archive',
+      description: 'Diamond fan-out: PDF watermark and HTML conversion, fan-in to encrypted archive',
       nodes: [
         WorkflowNodeModel(
           id: 'step_input',

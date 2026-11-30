@@ -33,19 +33,34 @@ pub struct PdfCompressionOptions {
     pub max_image_dimension: Option<u32>,
     /// Allow Tier 2 `qpdf` post-pass linearization (`--linearize`) when configured natively.
     pub linearize_with_qpdf: bool,
+    /// Target DPI resolution (e.g. 72, 150, 300) to downsample raster image streams.
+    pub target_dpi: Option<u32>,
+    /// Explicit JPEG compression quality for raster image streams (`30..=95`).
+    pub image_quality: Option<u8>,
+    /// Convert embedded color images to 8-bit grayscale for significant document reduction.
+    pub convert_to_grayscale: bool,
+    /// Expected target size budget in bytes.
+    pub target_size_bytes: Option<u64>,
 }
 
 impl PdfCompressionOptions {
     /// Derives default PDF optimization flags from a [`CompressionRequest`].
     #[must_use]
     pub fn from_request(base: CompressionRequest) -> Self {
-        let max_image_dimension = match base.profile {
-            CompressionProfile::ExtremeSizeTarget => Some(1024),
-            CompressionProfile::WebSharingReady => Some(1280),
-            CompressionProfile::BalancedOptimal => Some(1600),
-            CompressionProfile::LosslessMaximum | CompressionProfile::ArchivalColdStorage => None,
+        let target_size_bytes = base.target_max_bytes;
+        let (max_image_dimension, target_dpi) = match base.profile {
+            CompressionProfile::ExtremeSizeTarget => (Some(800), Some(72)),
+            CompressionProfile::WebSharingReady => (Some(1280), Some(120)),
+            CompressionProfile::BalancedOptimal => (Some(1600), Some(150)),
+            CompressionProfile::LosslessMaximum | CompressionProfile::ArchivalColdStorage => {
+                (None, None)
+            }
         };
         Self {
+            target_size_bytes,
+            target_dpi,
+            image_quality: None,
+            convert_to_grayscale: false,
             base,
             compress_streams: true,
             prune_unused_objects: true,
@@ -162,6 +177,27 @@ pub fn optimize_pdf_bytes(
             )
         })?;
     }
+
+    if let Some(target_bytes) = opts.target_size_bytes {
+        if out_buf.len() > usize::try_from(target_bytes).unwrap_or(usize::MAX) {
+            // Adaptive second pass: apply aggressive downsampling to fit target size budget
+            let mut adaptive_opts = opts.clone();
+            adaptive_opts.target_dpi = Some(72);
+            adaptive_opts.image_quality = Some(opts.image_quality.unwrap_or(55).min(45));
+            adaptive_opts.convert_to_grayscale = true;
+            if let Ok(c) = optimize_embedded_images(&mut doc, &adaptive_opts, cfg, ctx) {
+                if c > 0 {
+                    let mut pass2_buf = Vec::new();
+                    if doc.save_modern(&mut pass2_buf).is_ok()
+                        && !pass2_buf.is_empty()
+                        && pass2_buf.len() < out_buf.len()
+                    {
+                        out_buf = pass2_buf;
+                    }
+                }
+            }
+        }
+    }
     report.output_bytes = u64::try_from(out_buf.len()).unwrap_or(u64::MAX);
 
     Ok((out_buf, report))
@@ -257,6 +293,7 @@ fn scrub_pdf_privacy_metadata(doc: &mut Document) -> bool {
     scrubbed
 }
 
+#[allow(clippy::too_many_lines)]
 fn optimize_embedded_images(
     doc: &mut Document,
     opts: &PdfCompressionOptions,
@@ -265,6 +302,25 @@ fn optimize_embedded_images(
 ) -> FileFusionResult<u32> {
     let obj_ids: Vec<ObjectId> = doc.objects.keys().copied().collect();
     let mut count = 0u32;
+
+    let effective_dim = match opts.target_dpi {
+        Some(dpi) if dpi <= 72 => Some(opts.max_image_dimension.unwrap_or(800).min(800)),
+        Some(dpi) if dpi <= 150 => Some(opts.max_image_dimension.unwrap_or(1400).min(1400)),
+        Some(dpi) if dpi <= 300 => Some(opts.max_image_dimension.unwrap_or(2400).min(2400)),
+        _ => opts.max_image_dimension,
+    };
+
+    let resize_spec = effective_dim.map(|dim| ImageResizeSpec {
+        max_width: Some(dim),
+        max_height: Some(dim),
+        filter: ResizeFilter::Lanczos3,
+        preserve_aspect_ratio: true,
+    });
+
+    let quality = opts
+        .image_quality
+        .unwrap_or(cfg.lossy_quality_q)
+        .clamp(30, 95);
 
     for id in obj_ids {
         ctx.check_cancelled()?;
@@ -275,15 +331,67 @@ fn optimize_embedded_images(
             continue;
         }
 
-        let resize_spec = opts.max_image_dimension.map(|dim| ImageResizeSpec {
-            max_width: Some(dim),
-            max_height: Some(dim),
-            filter: ResizeFilter::Lanczos3,
-            preserve_aspect_ratio: true,
-        });
-
         let filter_name = extract_primary_filter(&stream.dict);
         if filter_name.as_deref() == Some(b"DCTDecode") {
+            if opts.convert_to_grayscale || opts.image_quality.is_some() || effective_dim.is_some()
+            {
+                if let Ok(dyn_img) = image::load_from_memory(&stream.content) {
+                    let (w, h) = (dyn_img.width(), dyn_img.height());
+                    let resized = if let Some(dim) = effective_dim {
+                        if w > dim || h > dim {
+                            dyn_img.resize(dim, dim, image::imageops::FilterType::Lanczos3)
+                        } else {
+                            dyn_img
+                        }
+                    } else {
+                        dyn_img
+                    };
+                    let processed = if opts.convert_to_grayscale {
+                        image::DynamicImage::ImageLuma8(resized.to_luma8())
+                    } else {
+                        resized
+                    };
+                    let mut out = Vec::new();
+                    let mut enc = JpegEncoder::new_with_quality(&mut out, quality);
+                    let encode_ok = if let image::DynamicImage::ImageLuma8(gray) = &processed {
+                        enc.encode(
+                            gray.as_raw(),
+                            gray.width(),
+                            gray.height(),
+                            ColorType::L8.into(),
+                        )
+                        .is_ok()
+                    } else {
+                        let rgb = processed.to_rgb8();
+                        enc.encode(
+                            rgb.as_raw(),
+                            rgb.width(),
+                            rgb.height(),
+                            ColorType::Rgb8.into(),
+                        )
+                        .is_ok()
+                    };
+                    if encode_ok
+                        && !out.is_empty()
+                        && (out.len() < stream.content.len() || opts.convert_to_grayscale)
+                    {
+                        stream.dict.set("Width", i64::from(processed.width()));
+                        stream.dict.set("Height", i64::from(processed.height()));
+                        if opts.convert_to_grayscale {
+                            stream
+                                .dict
+                                .set("ColorSpace", Object::Name(b"DeviceGray".to_vec()));
+                        }
+                        stream.content = out;
+                        stream
+                            .dict
+                            .set("Length", i64::try_from(stream.content.len()).unwrap_or(0));
+                        count = count.saturating_add(1);
+                        continue;
+                    }
+                }
+            }
+
             let Ok(recompressed) = optimize_raster_in_memory(
                 &stream.content,
                 FormatId::Jpeg,
@@ -311,7 +419,12 @@ fn optimize_embedded_images(
         // Handle FlateDecode raster images:
         if filter_name.as_deref() == Some(b"FlateDecode")
             && !cfg.lossless_preferred
-            && try_compress_flate_image_as_jpeg(stream, opts.max_image_dimension, cfg)
+            && try_compress_flate_image_as_jpeg(
+                stream,
+                effective_dim,
+                quality,
+                opts.convert_to_grayscale,
+            )
         {
             count = count.saturating_add(1);
             continue;
@@ -348,7 +461,8 @@ fn optimize_embedded_images(
 fn try_compress_flate_image_as_jpeg(
     stream: &mut lopdf::Stream,
     max_dim: Option<u32>,
-    cfg: CompressionProfileConfig,
+    quality: u8,
+    convert_to_grayscale: bool,
 ) -> bool {
     let w = stream
         .dict
@@ -410,11 +524,16 @@ fn try_compress_flate_image_as_jpeg(
         img
     };
 
-    let quality = cfg.lossy_quality_q.clamp(40, 92);
-    let mut out = Vec::new();
-    let mut enc = JpegEncoder::new_with_quality(&mut out, quality);
+    let processed = if convert_to_grayscale {
+        image::DynamicImage::ImageLuma8(resized.to_luma8())
+    } else {
+        resized
+    };
 
-    let encode_res = if let image::DynamicImage::ImageLuma8(gray) = &resized {
+    let mut out = Vec::new();
+    let mut enc = JpegEncoder::new_with_quality(&mut out, quality.clamp(30, 95));
+
+    let encode_res = if let image::DynamicImage::ImageLuma8(gray) = &processed {
         enc.encode(
             gray.as_raw(),
             gray.width(),
@@ -422,7 +541,7 @@ fn try_compress_flate_image_as_jpeg(
             ColorType::L8.into(),
         )
     } else {
-        let rgb = resized.to_rgb8();
+        let rgb = processed.to_rgb8();
         enc.encode(
             rgb.as_raw(),
             rgb.width(),
@@ -431,11 +550,11 @@ fn try_compress_flate_image_as_jpeg(
         )
     };
 
-    if encode_res.is_err() || out.len() >= stream.content.len() {
+    if encode_res.is_err() || (out.len() >= stream.content.len() && !convert_to_grayscale) {
         return false;
     }
 
-    let is_gray = matches!(resized, image::DynamicImage::ImageLuma8(_));
+    let is_gray = matches!(processed, image::DynamicImage::ImageLuma8(_));
     stream.content = out;
     stream
         .dict
@@ -449,12 +568,12 @@ fn try_compress_flate_image_as_jpeg(
         }),
     );
     stream.dict.remove(b"DecodeParms");
-    stream.dict.set("Width", i64::from(resized.width()));
-    stream.dict.set("Height", i64::from(resized.height()));
+    stream.dict.set("Width", i64::from(processed.width()));
+    stream.dict.set("Height", i64::from(processed.height()));
+    stream.dict.set("BitsPerComponent", 8);
     stream
         .dict
         .set("Length", i64::try_from(stream.content.len()).unwrap_or(0));
-
     true
 }
 

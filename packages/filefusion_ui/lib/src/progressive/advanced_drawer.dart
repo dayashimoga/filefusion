@@ -46,18 +46,13 @@ class AdvancedDrawer extends StatelessWidget {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
     final primaryColor = theme.colorScheme.primary;
-    final borderColor =
-        isDark ? FileFusionColors.darkBorder : FileFusionColors.lightBorder;
-    final textMuted = isDark
-        ? FileFusionColors.darkTextSecondary
-        : FileFusionColors.lightTextSecondary;
+    final borderColor = isDark ? FileFusionColors.darkBorder : FileFusionColors.lightBorder;
+    final textMuted = isDark ? FileFusionColors.darkTextSecondary : FileFusionColors.lightTextSecondary;
 
     return Container(
       padding: const EdgeInsets.all(FileFusionSpacing.lg),
       decoration: BoxDecoration(
-        color: isDark
-            ? FileFusionColors.darkSurface
-            : FileFusionColors.lightSurface,
+        color: isDark ? FileFusionColors.darkSurface : FileFusionColors.lightSurface,
         borderRadius: FileFusionRadii.radiusSm,
         border: Border.all(color: borderColor),
       ),
@@ -70,8 +65,7 @@ class AdvancedDrawer extends StatelessWidget {
             children: [
               Text(
                 'Quality / Effort Target',
-                style: theme.textTheme.bodyMedium
-                    ?.copyWith(fontWeight: FontWeight.w600),
+                style: theme.textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600),
               ),
               Text(
                 '${quality.toInt()}%',
@@ -107,24 +101,19 @@ class AdvancedDrawer extends StatelessWidget {
                 children: [
                   Text(
                     'Parallel Rayon Worker Threads',
-                    style: theme.textTheme.bodyMedium
-                        ?.copyWith(fontWeight: FontWeight.w600),
+                    style: theme.textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600),
                   ),
                   Text(
                     'Bounded CPU orchestration',
-                    style:
-                        theme.textTheme.bodySmall?.copyWith(color: textMuted),
+                    style: theme.textTheme.bodySmall?.copyWith(color: textMuted),
                   ),
                 ],
               ),
               Row(
                 children: [
                   IconButton(
-                    onPressed: threads > 1
-                        ? () => onThreadsChanged(threads - 1)
-                        : null,
-                    icon: const Icon(Icons.remove_circle_outline_rounded,
-                        size: 20),
+                    onPressed: threads > 1 ? () => onThreadsChanged(threads - 1) : null,
+                    icon: const Icon(Icons.remove_circle_outline_rounded, size: 20),
                     tooltip: 'Decrease threads',
                   ),
                   Container(
@@ -133,20 +122,15 @@ class AdvancedDrawer extends StatelessWidget {
                     child: Text(
                       '$threads',
                       style: FileFusionTypography.monoStyle(
-                        color: isDark
-                            ? FileFusionColors.darkTextPrimary
-                            : FileFusionColors.lightTextPrimary,
+                        color: isDark ? FileFusionColors.darkTextPrimary : FileFusionColors.lightTextPrimary,
                         fontWeight: FontWeight.w700,
                         fontSize: 14,
                       ),
                     ),
                   ),
                   IconButton(
-                    onPressed: threads < 16
-                        ? () => onThreadsChanged(threads + 1)
-                        : null,
-                    icon:
-                        const Icon(Icons.add_circle_outline_rounded, size: 20),
+                    onPressed: threads < 16 ? () => onThreadsChanged(threads + 1) : null,
+                    icon: const Icon(Icons.add_circle_outline_rounded, size: 20),
                     tooltip: 'Increase threads',
                   ),
                 ],
@@ -163,22 +147,15 @@ class AdvancedDrawer extends StatelessWidget {
               children: [
                 Text(
                   'Codec Selection',
-                  style: theme.textTheme.bodyMedium
-                      ?.copyWith(fontWeight: FontWeight.w600),
+                  style: theme.textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600),
                 ),
                 DropdownButton<String>(
-                  value: selectedCodec ??
-                      (availableCodecs.isNotEmpty
-                          ? availableCodecs.first
-                          : null),
-                  dropdownColor: isDark
-                      ? FileFusionColors.darkSurfaceCard
-                      : FileFusionColors.lightSurfaceCard,
+                  value: selectedCodec ?? (availableCodecs.isNotEmpty ? availableCodecs.first : null),
+                  dropdownColor: isDark ? FileFusionColors.darkSurfaceCard : FileFusionColors.lightSurfaceCard,
                   items: availableCodecs.map((codec) {
                     return DropdownMenuItem<String>(
                       value: codec,
-                      child: Text(codec.toUpperCase(),
-                          style: const TextStyle(fontSize: 12)),
+                      child: Text(codec.toUpperCase(), style: const TextStyle(fontSize: 12)),
                     );
                   }).toList(),
                   onChanged: onCodecChanged,
@@ -192,8 +169,7 @@ class AdvancedDrawer extends StatelessWidget {
             contentPadding: EdgeInsets.zero,
             title: Text(
               'Strip Privacy Metadata (EXIF / GPS)',
-              style: theme.textTheme.bodyMedium
-                  ?.copyWith(fontWeight: FontWeight.w500),
+              style: theme.textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w500),
             ),
             subtitle: Text(
               'Removes author, timestamp, geolocation, and camera tags',
@@ -208,8 +184,7 @@ class AdvancedDrawer extends StatelessWidget {
             contentPadding: EdgeInsets.zero,
             title: Text(
               'Dry-Run Mode (Savings Preview)',
-              style: theme.textTheme.bodyMedium
-                  ?.copyWith(fontWeight: FontWeight.w500),
+              style: theme.textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w500),
             ),
             subtitle: Text(
               'Simulates compression efficiency without overwriting source files',

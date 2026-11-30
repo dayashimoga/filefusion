@@ -27,8 +27,7 @@ class FileFusionCoreController extends ChangeNotifier {
   String? get lastError => _lastError;
 
   /// Initializes the underlying Rust Core engine.
-  Future<void> initializeCore(
-      {String? dbPath, FrbResourceLimits? limits}) async {
+  Future<void> initializeCore({String? dbPath, FrbResourceLimits? limits}) async {
     _setBusy(true);
     _lastError = null;
     try {

@@ -25,33 +25,22 @@ class InspectionCard extends StatelessWidget {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
     final primaryColor = theme.colorScheme.primary;
-    final borderColor =
-        isDark ? FileFusionColors.darkBorder : FileFusionColors.lightBorder;
-    final textMuted = isDark
-        ? FileFusionColors.darkTextSecondary
-        : FileFusionColors.lightTextSecondary;
+    final borderColor = isDark ? FileFusionColors.darkBorder : FileFusionColors.lightBorder;
+    final textMuted = isDark ? FileFusionColors.darkTextSecondary : FileFusionColors.lightTextSecondary;
 
     final fileName = report.path.contains('/')
         ? report.path.split('/').last
-        : (report.path.contains(r'\')
-            ? report.path.split(r'\').last
-            : report.path);
+        : (report.path.contains(r'\') ? report.path.split(r'\').last : report.path);
 
     final formattedSize = _formatBytes(report.sizeBytes);
 
     return Container(
       margin: const EdgeInsets.symmetric(vertical: FileFusionSpacing.xs),
       decoration: BoxDecoration(
-        color: isDark
-            ? FileFusionColors.darkSurfaceCard
-            : FileFusionColors.lightSurface,
+        color: isDark ? FileFusionColors.darkSurfaceCard : FileFusionColors.lightSurface,
         borderRadius: FileFusionRadii.radiusSm,
         border: Border.all(
-          color: report.isSpoofed
-              ? (isDark
-                  ? FileFusionColors.darkDanger
-                  : FileFusionColors.lightDanger)
-              : borderColor,
+          color: report.isSpoofed ? (isDark ? FileFusionColors.darkDanger : FileFusionColors.lightDanger) : borderColor,
           width: report.isSpoofed ? 1.5 : 1.0,
         ),
       ),
@@ -65,11 +54,9 @@ class InspectionCard extends StatelessWidget {
               children: [
                 // Format Badge
                 Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                   decoration: BoxDecoration(
-                    color: _resolveDomainColor(report.domain, isDark)
-                        .withValues(alpha: 0.15),
+                    color: _resolveDomainColor(report.domain, isDark).withValues(alpha: 0.15),
                     borderRadius: FileFusionRadii.radiusSm,
                     border: Border.all(
                       color: _resolveDomainColor(report.domain, isDark),
@@ -111,14 +98,12 @@ class InspectionCard extends StatelessWidget {
                             ),
                           ),
                           const SizedBox(width: FileFusionSpacing.sm),
-                          Text('•',
-                              style: TextStyle(color: textMuted, fontSize: 10)),
+                          Text('•', style: TextStyle(color: textMuted, fontSize: 10)),
                           const SizedBox(width: FileFusionSpacing.sm),
                           Expanded(
                             child: Text(
                               report.mime,
-                              style: theme.textTheme.bodySmall
-                                  ?.copyWith(color: textMuted),
+                              style: theme.textTheme.bodySmall?.copyWith(color: textMuted),
                               overflow: TextOverflow.ellipsis,
                             ),
                           ),
@@ -151,18 +136,13 @@ class InspectionCard extends StatelessWidget {
                 horizontal: FileFusionSpacing.md,
                 vertical: FileFusionSpacing.xs,
               ),
-              color: (isDark
-                      ? FileFusionColors.darkDanger
-                      : FileFusionColors.lightDanger)
-                  .withValues(alpha: 0.12),
+              color: (isDark ? FileFusionColors.darkDanger : FileFusionColors.lightDanger).withValues(alpha: 0.12),
               child: Row(
                 children: [
                   Icon(
                     Icons.warning_amber_rounded,
                     size: 16,
-                    color: isDark
-                        ? FileFusionColors.darkDanger
-                        : FileFusionColors.lightDanger,
+                    color: isDark ? FileFusionColors.darkDanger : FileFusionColors.lightDanger,
                   ),
                   const SizedBox(width: FileFusionSpacing.xs),
                   Expanded(
@@ -171,9 +151,7 @@ class InspectionCard extends StatelessWidget {
                       style: TextStyle(
                         fontSize: 11,
                         fontWeight: FontWeight.w600,
-                        color: isDark
-                            ? FileFusionColors.darkDanger
-                            : FileFusionColors.lightDanger,
+                        color: isDark ? FileFusionColors.darkDanger : FileFusionColors.lightDanger,
                       ),
                     ),
                   ),
@@ -188,16 +166,12 @@ class InspectionCard extends StatelessWidget {
                 vertical: FileFusionSpacing.xs,
               ),
               decoration: BoxDecoration(
-                color: isDark
-                    ? FileFusionColors.darkSurface
-                    : FileFusionColors.lightSurfaceCard,
-                borderRadius: const BorderRadius.vertical(
-                    bottom: Radius.circular(FileFusionRadii.sm)),
+                color: isDark ? FileFusionColors.darkSurface : FileFusionColors.lightSurfaceCard,
+                borderRadius: const BorderRadius.vertical(bottom: Radius.circular(FileFusionRadii.sm)),
               ),
               child: Row(
                 children: [
-                  Icon(Icons.auto_awesome_rounded,
-                      size: 14, color: primaryColor),
+                  Icon(Icons.auto_awesome_rounded, size: 14, color: primaryColor),
                   const SizedBox(width: FileFusionSpacing.xs),
                   Text(
                     'Recommended:',
@@ -210,8 +184,7 @@ class InspectionCard extends StatelessWidget {
                   Expanded(
                     child: Text(
                       report.recommendedAction!,
-                      style:
-                          theme.textTheme.bodySmall?.copyWith(color: textMuted),
+                      style: theme.textTheme.bodySmall?.copyWith(color: textMuted),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),
@@ -221,16 +194,12 @@ class InspectionCard extends StatelessWidget {
                       onActionTriggered?.call(report.recommendedAction!);
                     },
                     style: TextButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 8, vertical: 4),
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                       minimumSize: Size.zero,
                       tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                     ),
-                    child: Text('Run',
-                        style: TextStyle(
-                            color: primaryColor,
-                            fontSize: 12,
-                            fontWeight: FontWeight.w600)),
+                    child:
+                        Text('Run', style: TextStyle(color: primaryColor, fontSize: 12, fontWeight: FontWeight.w600)),
                   ),
                 ],
               ),
@@ -243,28 +212,18 @@ class InspectionCard extends StatelessWidget {
   Color _resolveDomainColor(String domain, bool isDark) {
     switch (domain.toLowerCase()) {
       case 'image':
-        return isDark
-            ? FileFusionColors.darkPrimary
-            : FileFusionColors.lightPrimary;
+        return isDark ? FileFusionColors.darkPrimary : FileFusionColors.lightPrimary;
       case 'video':
-        return isDark
-            ? FileFusionColors.darkSecondary
-            : FileFusionColors.lightSecondary;
+        return isDark ? FileFusionColors.darkSecondary : FileFusionColors.lightSecondary;
       case 'audio':
-        return isDark
-            ? FileFusionColors.darkSuccess
-            : FileFusionColors.lightSuccess;
+        return isDark ? FileFusionColors.darkSuccess : FileFusionColors.lightSuccess;
       case 'document':
       case 'pdf':
-        return isDark
-            ? FileFusionColors.darkWarning
-            : FileFusionColors.lightWarning;
+        return isDark ? FileFusionColors.darkWarning : FileFusionColors.lightWarning;
       case 'archive':
         return const Color(0xFFF97316); // Orange
       default:
-        return isDark
-            ? FileFusionColors.darkTextSecondary
-            : FileFusionColors.lightTextSecondary;
+        return isDark ? FileFusionColors.darkTextSecondary : FileFusionColors.lightTextSecondary;
     }
   }
 

@@ -46,8 +46,7 @@ class ProgressiveDisclosureCard extends StatefulWidget {
   final bool isProcessing;
 
   @override
-  State<ProgressiveDisclosureCard> createState() =>
-      _ProgressiveDisclosureCardState();
+  State<ProgressiveDisclosureCard> createState() => _ProgressiveDisclosureCardState();
 }
 
 class _ProgressiveDisclosureCardState extends State<ProgressiveDisclosureCard> {
@@ -57,14 +56,11 @@ class _ProgressiveDisclosureCardState extends State<ProgressiveDisclosureCard> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
-    final borderColor =
-        isDark ? FileFusionColors.darkBorder : FileFusionColors.lightBorder;
+    final borderColor = isDark ? FileFusionColors.darkBorder : FileFusionColors.lightBorder;
 
     return Container(
       decoration: BoxDecoration(
-        color: isDark
-            ? FileFusionColors.darkSurfaceCard
-            : FileFusionColors.lightSurfaceCard,
+        color: isDark ? FileFusionColors.darkSurfaceCard : FileFusionColors.lightSurfaceCard,
         borderRadius: FileFusionRadii.radiusMd,
         border: Border.all(color: borderColor),
       ),
@@ -84,19 +80,16 @@ class _ProgressiveDisclosureCardState extends State<ProgressiveDisclosureCard> {
                   crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
                     OutlinedButton.icon(
-                      onPressed: () =>
-                          setState(() => _isExpanded = !_isExpanded),
+                      onPressed: () => setState(() => _isExpanded = !_isExpanded),
                       icon: AnimatedRotation(
                         turns: _isExpanded ? 0.5 : 0.0,
                         duration: FileFusionDurations.fast,
-                        child: const Icon(Icons.keyboard_arrow_down_rounded,
-                            size: 18),
+                        child: const Icon(Icons.keyboard_arrow_down_rounded, size: 18),
                       ),
                       label: Text(_isExpanded ? 'Hide Advanced' : 'Advanced'),
                     ),
                     ElevatedButton.icon(
-                      onPressed:
-                          widget.isProcessing ? null : widget.onExecuteAction,
+                      onPressed: widget.isProcessing ? null : widget.onExecuteAction,
                       icon: widget.isProcessing
                           ? const SizedBox(
                               width: 16,
@@ -161,9 +154,7 @@ class _ProgressiveDisclosureCardState extends State<ProgressiveDisclosureCard> {
                 onCodecChanged: widget.onCodecChanged,
               ),
             ),
-            crossFadeState: _isExpanded
-                ? CrossFadeState.showSecond
-                : CrossFadeState.showFirst,
+            crossFadeState: _isExpanded ? CrossFadeState.showSecond : CrossFadeState.showFirst,
             duration: FileFusionDurations.normal,
           ),
         ],

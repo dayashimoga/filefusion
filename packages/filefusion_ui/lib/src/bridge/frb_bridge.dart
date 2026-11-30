@@ -85,10 +85,8 @@ class InMemoryFileFusionBridge implements FileFusionBridge {
         isSpoofed: false,
         detectedExtension: ext.isEmpty ? null : ext,
         actualExtension: ext.isEmpty ? null : ext,
-        sha256:
-            'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855',
-        blake3:
-            'af1349b4f53f1a04c264a01225fc8b05284bfcbdbe6a75b442182db51043def7',
+        sha256: 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855',
+        blake3: 'af1349b4f53f1a04c264a01225fc8b05284bfcbdbe6a75b442182db51043def7',
         entropy: 4.5,
         recommendedAction: 'Compress',
         streamsSummary: ['Stream 0: main content'],
@@ -193,14 +191,10 @@ class InMemoryFileFusionBridge implements FileFusionBridge {
   Future<List<FrbJobSummary>> queryHistory({FrbHistoryFilter? filter}) async {
     var result = List<FrbJobSummary>.from(_history);
     if (filter?.status != null) {
-      result = result
-          .where((j) => j.status.toLowerCase() == filter!.status!.toLowerCase())
-          .toList();
+      result = result.where((j) => j.status.toLowerCase() == filter!.status!.toLowerCase()).toList();
     }
     if (filter?.action != null) {
-      result = result
-          .where((j) => j.action.toLowerCase() == filter!.action!.toLowerCase())
-          .toList();
+      result = result.where((j) => j.action.toLowerCase() == filter!.action!.toLowerCase()).toList();
     }
     final limit = filter?.limit ?? 50;
     if (result.length > limit) {

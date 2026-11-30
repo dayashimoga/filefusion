@@ -4,8 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   group('PresetSelector Widget Tests', () {
-    testWidgets('Displays all 4 presets and selects tapped preset',
-        (tester) async {
+    testWidgets('Displays all 4 presets and selects tapped preset', (tester) async {
       CompressionPreset currentPreset = CompressionPreset.balanced;
 
       await tester.pumpWidget(
@@ -40,8 +39,7 @@ void main() {
   });
 
   group('AdvancedDrawer Widget Tests', () {
-    testWidgets('Renders sliders, thread stepper, and privacy switches',
-        (tester) async {
+    testWidgets('Renders sliders, thread stepper, and privacy switches', (tester) async {
       double quality = 80.0;
       int threads = 4;
       bool stripMetadata = true;
@@ -58,8 +56,7 @@ void main() {
                   threads: threads,
                   onThreadsChanged: (t) => setState(() => threads = t),
                   stripMetadata: stripMetadata,
-                  onStripMetadataChanged: (s) =>
-                      setState(() => stripMetadata = s),
+                  onStripMetadataChanged: (s) => setState(() => stripMetadata = s),
                   dryRun: dryRun,
                   onDryRunChanged: (d) => setState(() => dryRun = d),
                   availableCodecs: const ['zstd', 'lz4', 'brotli'],
@@ -93,8 +90,7 @@ void main() {
   });
 
   group('ProgressiveDisclosureCard Widget Tests', () {
-    testWidgets('Toggles advanced drawer and triggers action execution',
-        (tester) async {
+    testWidgets('Toggles advanced drawer and triggers action execution', (tester) async {
       bool actionExecuted = false;
       CompressionPreset preset = CompressionPreset.balanced;
       double quality = 85.0;

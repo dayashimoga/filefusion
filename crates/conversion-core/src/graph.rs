@@ -249,6 +249,7 @@ impl ConversionGraph {
         }
 
         // Pure-Rust Tier 1 Document to PDF routes (`EPUB`, `Markdown`, `HTML`, `PlainText`)
+        // and vice-versa (`PDF` -> `EPUB`)
         for &doc_src in &[
             FormatId::Epub,
             FormatId::Markdown,
@@ -257,6 +258,7 @@ impl ConversionGraph {
         ] {
             self.push_route(doc_src, FormatId::Pdf, false, None);
         }
+        self.push_route(FormatId::Pdf, FormatId::Epub, false, None);
 
         // Tier 2 LibreOffice (`* -> PDF`), Pandoc (`RTF` cross-routes), and Calibre (`EPUB <-> MOBI`)
         for &office in &[
@@ -293,6 +295,7 @@ impl ConversionGraph {
         self.push_route(FormatId::Mobi, FormatId::Epub, false, Some("tier2-calibre"));
         self.push_route(FormatId::Html, FormatId::Mobi, false, Some("tier2-calibre"));
         self.push_route(FormatId::Pdf, FormatId::Mobi, false, Some("tier2-calibre"));
+        self.push_route(FormatId::Pdf, FormatId::Epub, false, Some("tier2-calibre"));
     }
 
     /// Resolves the minimum-cost conversion path from `from` to `to`, preferring direct lossless

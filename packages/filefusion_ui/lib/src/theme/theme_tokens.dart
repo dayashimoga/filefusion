@@ -24,8 +24,7 @@ abstract class FileFusionRadii {
   static const BorderRadius radiusSm = BorderRadius.all(Radius.circular(sm));
   static const BorderRadius radiusMd = BorderRadius.all(Radius.circular(md));
   static const BorderRadius radiusLg = BorderRadius.all(Radius.circular(lg));
-  static const BorderRadius radiusPill =
-      BorderRadius.all(Radius.circular(pill));
+  static const BorderRadius radiusPill = BorderRadius.all(Radius.circular(pill));
 }
 
 /// Standard motion and animation durations.
