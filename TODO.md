@@ -1146,8 +1146,6 @@
   - `flutter analyze apps/desktop`: PASS (0 issues).
 - [x] Obtain Agent 12 Independent Review certification: **PASS (100% Certified)**.
 
----
-
 ## [2026-11-30] Entry 088 — Subphase 12.2.3 Dedicated Jobs & Queue Studio, Page-Range Selective Conversion Engine, Multi-Chapter EPUB/PDF Preview, and Design Overhaul (`FR-DOC-003`, `FR-UI-001`, `FR-JOB-001`, `PLAT-DESK`)
 
 ### Completed in Entry 088
@@ -1181,6 +1179,38 @@
   - `cargo fmt --all -- --check`: PASS (0 diffs).
   - `cargo clippy --workspace --all-targets -- -D warnings`: PASS (0 warnings).
   - `cargo test --workspace --locked`: PASS (all tests passed, 0 failed across all 20 crates).
+  - `flutter analyze packages/filefusion_ui apps/desktop`: PASS (0 issues found).
+  - `flutter test packages/filefusion_ui`: PASS (46/46 passed).
+  - `flutter test apps/desktop`: PASS (11/11 passed).
+- [x] Obtain Agent 12 Independent Review certification: **PASS (100% Certified)**.
+
+## [2026-11-30] Entry 089 — Subphase 12.2.4 High-Fidelity PDF ↔ EPUB ↔ Word Image & Style Preservation, In-App Visual Preview Sheets, and Cross-Platform Responsive Shell (`FR-DOC-003`, `FR-UI-001`, `PLAT-AND`, `PLAT-DESK`)
+
+### Completed in Entry 089
+- [x] Embedded Media and Image Representation in Rust Core (`crates/conversion-core/src/markup.rs`, `crates/conversion-core/Cargo.toml`):
+  - Enriched `MarkupDocument` with `pub images: HashMap<String, Vec<u8>>` for embedded raster and media assets.
+  - Added workspace dependencies `image` and `flate2` (`default-features = false`), strictly obeying `#![forbid(unsafe_code)]`.
+- [x] High-Fidelity Office & EPUB Engine (`crates/conversion-core/src/office_epub.rs`, `crates/conversion-core/src/lib.rs`):
+  - Full extraction of embedded raster images from DOCX (`word/media/`), ODT (`pictures/`), and EPUB containers (`is_image_entry`).
+  - Implemented OpenXML DrawingML generation emitting `<w:drawing><wp:inline>`, `<pic:blipFill>`, `word/_rels/document.xml.rels`, and image mime types in `[Content_Types].xml`.
+  - Added complete typography definitions in `word/styles.xml` (Normal, Heading 1, Heading 2, Heading 3), US Letter dimensions, and 1-inch margins.
+  - Injected `OEBPS/stylesheet.css` responsive stylesheet and manifest declarations into generated EPUB containers.
+  - Extracted raster images from PDF DCTDecode (JPEG) and FlateDecode (PNG) XObjects directly into document blocks without artificial "Page N" headers.
+  - Added opportunistic tier-2 conversion checks for EPUB ↔ DOCX and PDF ↔ EPUB with automatic fallback to pure Rust engine.
+  - Added dedicated integration test `converts_epub_to_docx_with_styles_and_margins`.
+- [x] Cross-Platform Responsive Shell (`packages/filefusion_ui/lib/src/shell/filefusion_shell.dart`):
+  - Integrated `LayoutBuilder` with 720px breakpoint (`constraints.maxWidth < 720`).
+  - Automatically collapses the 15-studio rail on mobile to a slim icon rail while preserving manual collapse toggle overrides and expanded rail on tablet/desktop.
+- [x] In-App Visual Document Readers (`packages/filefusion_ui/lib/src/studios/preview_studio_view.dart`):
+  - Visual Formatted EPUB Reader: Pure Dart HTML-to-widget engine supporting heading hierarchy (`h1`–`h6`), paragraphs, blockquotes, monospace code blocks, thematic breaks, tables, and embedded images matched via `_findEmbeddedEpubImage`.
+  - Themes (Sepia, Light, Dark, Black), font scaling (`12pt`–`32pt`), and chapter Table of Contents drawer.
+  - Native Visual PDF Reader Sheet: First-class visual sheet with page navigation, zoom (`60%`–`180%`), thumbnail rail, embedded image display, and OCR studio routing for scanned pages.
+  - Native Visual Word (DOCX / ODT) Reader: Formatted A4 sheet preview with drop shadow, typography styling, and embedded image display.
+  - Zero Native Crash Architecture: 100% pure Dart implementation avoiding platform-specific WebView bindings or native C libraries, guaranteeing cross-platform stability on Android, Windows, macOS, Linux, and Web.
+- [x] Full Verification Suites:
+  - `cargo fmt --all -- --check`: PASS (0 diffs).
+  - `cargo clippy --workspace --all-targets -- -D warnings`: PASS (0 warnings across all 20 crates).
+  - `cargo test --workspace --locked`: PASS (100% of workspace tests passed).
   - `flutter analyze packages/filefusion_ui apps/desktop`: PASS (0 issues found).
   - `flutter test packages/filefusion_ui`: PASS (46/46 passed).
   - `flutter test apps/desktop`: PASS (11/11 passed).

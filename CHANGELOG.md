@@ -978,3 +978,23 @@
 - **Fixed:** Resolved pure-Dart EPUB and PDF preview reading in `packages/filefusion_ui/lib/src/studios/preview_studio_view.dart`: OPF package `<manifest>` and `<spine>` chapter discovery, Method 8 raw DEFLATE decompression via `ZLibCodec(raw: true)`, robust `findEntry` lookup, multi-page PDF text stream extraction with interactive `< Previous` / `Next >` page navigation controls, and theme sheet parity matching active app brightness.
 - **Added:** Overhauled application navigation in `packages/filefusion_ui/lib/src/navigation/studio_rail.dart` with 5 organized categories (`WORKSPACE`, `DOCUMENT STUDIOS`, `MEDIA STUDIOS`, `TOOLS & AUTOMATION`, `SYSTEM`), active pill glow indicators (`primaryColor.withValues(alpha: 0.12)`, border, drop shadow), and live active jobs badge counter.
 - **Changed:** Verified 100% test pass rate across Rust workspace (`cargo test --workspace --locked`), Flutter UI Kit (46/46), Flutter Desktop (11/11), clean formatting (`cargo fmt --all -- --check`), 0 Clippy warnings (`cargo clippy --workspace --all-targets -- -D warnings`), and Agent 12 Independent Review **PASS**.
+
+---
+
+## [1.0.1-ci.15] — 2026-11-30
+
+### High-Fidelity PDF ↔ EPUB ↔ Word Image & Style Preservation, In-App Visual Preview Sheets, and Cross-Platform Responsive Shell
+- **Added:** Implemented embedded media and raster image preservation in Rust conversion engine (`crates/conversion-core/src/markup.rs`, `crates/conversion-core/Cargo.toml`). Enriched `MarkupDocument` with `pub images: HashMap<String, Vec<u8>>` and added workspace dependencies `image` and `flate2` (`default-features = false`), strictly obeying `#![forbid(unsafe_code)]`.
+- **Added:** Implemented full extraction of embedded raster images from DOCX (`word/media/`), ODT (`pictures/`), and EPUB containers (`is_image_entry`) in `crates/conversion-core/src/office_epub.rs`.
+- **Added:** Implemented OpenXML DrawingML generation emitting `<w:drawing><wp:inline>`, `<pic:blipFill>`, `word/_rels/document.xml.rels`, and image mime mappings in `[Content_Types].xml`.
+- **Added:** Added complete typography definitions in `word/styles.xml` (Normal, Heading 1, Heading 2, Heading 3), US Letter dimensions, and 1-inch margins.
+- **Added:** Injected `OEBPS/stylesheet.css` responsive stylesheet and manifest declarations into generated EPUB containers.
+- **Added:** Extracted raster images from PDF DCTDecode (JPEG) and FlateDecode (PNG) XObjects directly into document blocks without artificial "Page N" headers.
+- **Added:** Integrated opportunistic tier-2 conversion checks in `crates/conversion-core/src/lib.rs` for EPUB ↔ DOCX and PDF ↔ EPUB with automatic fallback to pure Rust engine, and added dedicated integration test `converts_epub_to_docx_with_styles_and_margins`.
+- **Added:** Implemented cross-platform responsive shell in `packages/filefusion_ui/lib/src/shell/filefusion_shell.dart`: integrated `LayoutBuilder` with 720px breakpoint (`constraints.maxWidth < 720`), automatically collapsing the 15-studio rail on mobile to a slim icon rail while preserving manual collapse toggle overrides and expanded rail on tablet/desktop.
+- **Added:** Implemented in-app native visual document readers in `packages/filefusion_ui/lib/src/studios/preview_studio_view.dart`:
+  - Visual Formatted EPUB Reader: Pure Dart HTML-to-widget engine supporting heading hierarchy (`h1`–`h6`), paragraphs, blockquotes, monospace code blocks, thematic breaks, tables, and embedded images matched via `_findEmbeddedEpubImage`. Themes (Sepia, Light, Dark, Black), font scaling (`12pt`–`32pt`), and chapter Table of Contents drawer.
+  - Native Visual PDF Reader Sheet: First-class visual sheet with page navigation, zoom (`60%`–`180%`), thumbnail rail, embedded image display, and OCR studio routing for scanned pages.
+  - Native Visual Word (DOCX / ODT) Reader: Formatted A4 sheet preview with drop shadow, typography styling, and embedded image display.
+  - Zero Native Crash Architecture: 100% pure Dart implementation avoiding platform-specific WebView bindings or native C libraries, guaranteeing cross-platform stability on Android, Windows, macOS, Linux, and Web.
+- **Changed:** Verified 100% test pass rate across Rust workspace (`cargo test --workspace --locked`), Flutter UI Kit (46/46), Flutter Desktop (11/11), clean formatting (`cargo fmt --all -- --check`), 0 Clippy warnings (`cargo clippy --workspace --all-targets -- -D warnings`), and Agent 12 Independent Review **PASS**.

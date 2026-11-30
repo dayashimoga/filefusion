@@ -50,6 +50,8 @@ compression-image = { workspace = true, default-features = false }
 compression-office = { workspace = true, default-features = false }
 compression-video = { workspace = true, default-features = false, optional = true }
 file-core = { workspace = true, default-features = false }
+flate2 = { workspace = true, default-features = false }
+image = { workspace = true, default-features = false }
 lopdf.workspace = true
 quality-engine = { workspace = true, default-features = false }
 serde.workspace = true

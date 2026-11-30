@@ -176,6 +176,44 @@ impl UniversalConversionEngine {
             }
         }
 
+        #[cfg(feature = "native-process")]
+        if source == FormatId::Epub && target == FormatId::Docx {
+            if let Some(runner) = runner {
+                if self.pandoc.is_some() {
+                    if let Ok(report) = self.convert_via_tier2_document(
+                        "tier2-pandoc",
+                        input,
+                        staged_output,
+                        req,
+                        &assessment,
+                        Some(runner),
+                        ctx,
+                    ) {
+                        return Ok(report);
+                    }
+                }
+            }
+        }
+
+        #[cfg(feature = "native-process")]
+        if source == FormatId::Pdf && target == FormatId::Epub {
+            if let Some(runner) = runner {
+                if self.calibre.is_some() {
+                    if let Ok(report) = self.convert_via_tier2_document(
+                        "tier2-calibre",
+                        input,
+                        staged_output,
+                        req,
+                        &assessment,
+                        Some(runner),
+                        ctx,
+                    ) {
+                        return Ok(report);
+                    }
+                }
+            }
+        }
+
         let plan = self.graph.resolve_route_plan(source, target, true)?;
         if plan.required_tier2_tools.is_empty() {
             return Self::convert_tier1_internal(input, staged_output, req, &assessment, ctx);
@@ -1686,6 +1724,76 @@ mod tests {
         assert_eq!(
             inspect_path(&writer_odt_out, false)?.detected_format,
             FormatId::Odt
+        );
+
+        let _ = fs::remove_dir_all(&dir);
+        Ok(())
+    }
+
+    #[test]
+    fn converts_epub_to_docx_with_styles_and_margins() -> Result<(), Box<dyn Error>> {
+        let dir = unique_temp_dir("epub_docx_styles");
+        let md_path = dir.join("guide.md");
+        let epub_path = dir.join("guide.epub");
+        let docx_path = dir.join("guide.docx");
+        fs::write(
+            &md_path,
+            "# Modern Architecture\n\nChapter content with paragraph styling.\n\n| Spec | Level |\n| --- | --- |\n| High | 100 |\n",
+        )?;
+
+        let engine = UniversalConversionEngine::new_tier1();
+        let ctx = JobContext::new("cnv-epub-docx", ResourceLimits::default());
+
+        let src_md = ValidatedSource {
+            path: md_path.clone(),
+            inspection: inspect_path(&md_path, false)?,
+        };
+        let staged_epub = StagedPath::create_sibling(&epub_path)?;
+        let req_epub = ConversionRequest {
+            target_format: FormatId::Epub,
+            strip_metadata: true,
+            preserve_structure: true,
+            fail_on_breaking_loss: true,
+            page_range: None,
+        };
+        let _ = engine.convert(&src_md, &staged_epub, &req_epub, &ctx)?;
+        let promoted_epub = staged_epub.promote(CollisionPolicy::OverwriteWithBackup)?;
+
+        let src_epub = ValidatedSource {
+            path: promoted_epub.clone(),
+            inspection: inspect_path(&promoted_epub, false)?,
+        };
+        let staged_docx = StagedPath::create_sibling(&docx_path)?;
+        let req_docx = ConversionRequest {
+            target_format: FormatId::Docx,
+            strip_metadata: true,
+            preserve_structure: true,
+            fail_on_breaking_loss: true,
+            page_range: None,
+        };
+        let _ = engine.convert(&src_epub, &staged_docx, &req_docx, &ctx)?;
+        let promoted_docx = staged_docx.promote(CollisionPolicy::OverwriteWithBackup)?;
+
+        assert_eq!(
+            inspect_path(&promoted_docx, false)?.detected_format,
+            FormatId::Docx
+        );
+
+        let docx_bytes = fs::read(&promoted_docx)?;
+        let zip_entries = compression_office::read_validated_zip_entries(
+            &docx_bytes,
+            &ResourceLimits::default(),
+            &ctx,
+        )?;
+        assert!(
+            zip_entries
+                .iter()
+                .any(|(name, _)| name == "word/styles.xml")
+        );
+        assert!(
+            zip_entries
+                .iter()
+                .any(|(name, _)| name == "word/document.xml")
         );
 
         let _ = fs::remove_dir_all(&dir);

@@ -1,6 +1,7 @@
 //! Pure-Rust bidirectional structured markup and document conversion engine covering
 //! `Markdown` (CommonMark/GFM), `HTML`, and `PlainText` (`FR-DOC-001`, `FR-FID-001`, `NFR-SEC-001`).
 
+use std::collections::HashMap;
 use std::fmt::Write as _;
 
 use file_core::{ErrorCode, FileFusionError, FileFusionResult, FormatId};
@@ -80,6 +81,8 @@ pub struct MarkupDocument {
     pub title: Option<String>,
     /// Ordered top-level semantic blocks.
     pub blocks: Vec<BlockNode>,
+    /// Embedded image and media assets indexed by URI/path or filename (`FR-DOC-002`).
+    pub images: HashMap<String, Vec<u8>>,
 }
 
 /// Converts text between `Markdown`, `Html`, and `PlainText`, enforcing active XSS sanitization
@@ -160,7 +163,11 @@ pub fn document_from_table(
         headers: hdr_nodes,
         rows: row_nodes,
     });
-    MarkupDocument { title, blocks }
+    MarkupDocument {
+        title,
+        blocks,
+        images: HashMap::new(),
+    }
 }
 
 fn parse_plain_text(input: &str) -> MarkupDocument {
@@ -189,6 +196,7 @@ fn parse_plain_text(input: &str) -> MarkupDocument {
     MarkupDocument {
         title: None,
         blocks,
+        images: HashMap::new(),
     }
 }
 
@@ -246,7 +254,11 @@ fn parse_markdown(input: &str) -> MarkupDocument {
         blocks.push(BlockNode::Paragraph(parse_md_inlines(&para.join(" "))));
     }
 
-    MarkupDocument { title, blocks }
+    MarkupDocument {
+        title,
+        blocks,
+        images: HashMap::new(),
+    }
 }
 
 fn try_parse_md_fenced_or_hr(
@@ -554,7 +566,11 @@ fn parse_html(input: &str) -> MarkupDocument {
         }
     }
 
-    MarkupDocument { title, blocks }
+    MarkupDocument {
+        title,
+        blocks,
+        images: HashMap::new(),
+    }
 }
 
 fn strip_html_danger_subtrees(input: &str) -> String {

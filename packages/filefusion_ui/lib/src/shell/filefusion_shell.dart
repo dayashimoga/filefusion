@@ -70,6 +70,7 @@ class _FileFusionShellState extends State<FileFusionShell> {
   int _threads = 4;
   bool _stripMetadata = true;
   bool _dryRun = false;
+  bool? _userCollapsedRail;
 
   @override
   void initState() {
@@ -135,44 +136,55 @@ class _FileFusionShellState extends State<FileFusionShell> {
         },
         child: Focus(
           autofocus: true,
-          child: Scaffold(
-            backgroundColor: theme.scaffoldBackgroundColor,
-            body: Row(
-              children: [
-                // 15-Studio Side Rail
-                StudioRail(
-                  selectedDestination: _currentDestination,
-                  badgeCounts: {
-                    if (widget.activeEvents.where((e) => !e.isComplete).isNotEmpty)
-                      StudioDestination.jobs: widget.activeEvents.where((e) => !e.isComplete).length,
-                  },
-                  onDestinationSelected: (dest) {
-                    setState(() => _currentDestination = dest);
-                    if (dest == StudioDestination.history || dest == StudioDestination.jobs) {
-                      widget.onRefreshHistory?.call();
-                    }
-                  },
-                ),
-                // Main Studio Canvas Area
-                Expanded(
-                  child: Column(
-                    children: [
-                      // Studio App Bar
-                      StudioAppBar(
-                        currentDestination: _currentDestination,
-                        onOpenCommandPalette: _openCommandPalette,
-                        onToggleTheme: widget.onToggleTheme,
-                        isCoreReady: widget.isCoreReady,
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final isMobile = constraints.maxWidth < 720;
+              final effectiveCollapsed = _userCollapsedRail ?? isMobile;
+
+              return Scaffold(
+                backgroundColor: theme.scaffoldBackgroundColor,
+                body: Row(
+                  children: [
+                    // Responsive Studio Side Rail
+                    StudioRail(
+                      selectedDestination: _currentDestination,
+                      isCollapsed: effectiveCollapsed,
+                      onToggleCollapse: () {
+                        setState(() => _userCollapsedRail = !effectiveCollapsed);
+                      },
+                      badgeCounts: {
+                        if (widget.activeEvents.where((e) => !e.isComplete).isNotEmpty)
+                          StudioDestination.jobs: widget.activeEvents.where((e) => !e.isComplete).length,
+                      },
+                      onDestinationSelected: (dest) {
+                        setState(() => _currentDestination = dest);
+                        if (dest == StudioDestination.history || dest == StudioDestination.jobs) {
+                          widget.onRefreshHistory?.call();
+                        }
+                      },
+                    ),
+                    // Main Studio Canvas Area
+                    Expanded(
+                      child: Column(
+                        children: [
+                          // Studio App Bar
+                          StudioAppBar(
+                            currentDestination: _currentDestination,
+                            onOpenCommandPalette: _openCommandPalette,
+                            onToggleTheme: widget.onToggleTheme,
+                            isCoreReady: widget.isCoreReady,
+                          ),
+                          // Studio Content Body
+                          Expanded(
+                            child: _buildStudioBody(context, isDark),
+                          ),
+                        ],
                       ),
-                      // Studio Content Body
-                      Expanded(
-                        child: _buildStudioBody(context, isDark),
-                      ),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
-              ],
-            ),
+              );
+            },
           ),
         ),
       ),

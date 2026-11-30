@@ -11,7 +11,7 @@ use compression_office::{
 use file_core::{
     ErrorCode, FileFusionError, FileFusionResult, FormatId, JobContext, ResourceLimits,
 };
-use lopdf::{Document, Object, Stream, dictionary};
+use lopdf::{Document, Object, ObjectId, Stream, dictionary};
 use serde_json::{Map, Value};
 
 use crate::markup::{
@@ -529,6 +529,18 @@ xmlns:text=\"urn:oasis:names:tc:opendocument:xmlns:text:1.0\" office:version=\"1
 // DOCX, ODT & EPUB Parsers / Builders
 // =========================================================================
 
+fn is_image_entry(name: &str) -> bool {
+    let path = std::path::Path::new(name);
+    path.extension().is_some_and(|ext| {
+        ext.eq_ignore_ascii_case("png")
+            || ext.eq_ignore_ascii_case("jpg")
+            || ext.eq_ignore_ascii_case("jpeg")
+            || ext.eq_ignore_ascii_case("gif")
+            || ext.eq_ignore_ascii_case("webp")
+            || ext.eq_ignore_ascii_case("svg")
+    })
+}
+
 fn parse_docx_document(
     raw_zip: &[u8],
     limits: &ResourceLimits,
@@ -562,7 +574,21 @@ fn parse_docx_document(
         }
     }
 
-    Ok(MarkupDocument { title, blocks })
+    let mut images = HashMap::new();
+    for (name, bytes) in &entries {
+        if name.to_ascii_lowercase().starts_with("word/media/") || is_image_entry(name) {
+            images.insert(name.clone(), bytes.clone());
+            if let Some(base) = name.rsplit_once('/').map(|(_, b)| b) {
+                images.insert(base.to_string(), bytes.clone());
+            }
+        }
+    }
+
+    Ok(MarkupDocument {
+        title,
+        blocks,
+        images,
+    })
 }
 
 fn parse_docx_paragraph(
@@ -728,7 +754,21 @@ fn parse_odt_document(
         }
     }
 
-    Ok(MarkupDocument { title, blocks })
+    let mut images = HashMap::new();
+    for (name, bytes) in &entries {
+        if name.to_ascii_lowercase().starts_with("pictures/") || is_image_entry(name) {
+            images.insert(name.clone(), bytes.clone());
+            if let Some(base) = name.rsplit_once('/').map(|(_, b)| b) {
+                images.insert(base.to_string(), bytes.clone());
+            }
+        }
+    }
+
+    Ok(MarkupDocument {
+        title,
+        blocks,
+        images,
+    })
 }
 
 fn parse_epub_document(
@@ -809,9 +849,86 @@ fn parse_epub_document(
         }
     }
 
-    Ok(MarkupDocument { title, blocks })
+    let mut images = HashMap::new();
+    for (name, bytes) in &entries {
+        if is_image_entry(name) {
+            images.insert(name.clone(), bytes.clone());
+            if let Some(base) = name.rsplit_once('/').map(|(_, b)| b) {
+                images.insert(base.to_string(), bytes.clone());
+            }
+        }
+    }
+
+    Ok(MarkupDocument {
+        title,
+        blocks,
+        images,
+    })
 }
 
+fn find_matching_image<'a>(
+    images: &'a HashMap<String, Vec<u8>>,
+    src: &str,
+) -> Option<(String, &'a [u8])> {
+    if let Some(bytes) = images.get(src) {
+        return Some((src.to_string(), bytes.as_slice()));
+    }
+    let base = src.rsplit_once('/').map_or(src, |(_, b)| b);
+    if let Some(bytes) = images.get(base) {
+        return Some((base.to_string(), bytes.as_slice()));
+    }
+    let clean = src.trim_start_matches('.').trim_start_matches('/');
+    if let Some(bytes) = images.get(clean) {
+        return Some((clean.to_string(), bytes.as_slice()));
+    }
+    let lower_base = base.to_ascii_lowercase();
+    for (k, v) in images {
+        let k_base = k.rsplit_once('/').map_or(k.as_str(), |(_, b)| b);
+        if k_base.to_ascii_lowercase() == lower_base {
+            return Some((k.clone(), v.as_slice()));
+        }
+    }
+    None
+}
+
+fn detect_image_extension(name: &str, bytes: &[u8]) -> &'static str {
+    if bytes.starts_with(b"\xFF\xD8\xFF") {
+        "jpeg"
+    } else if bytes.starts_with(b"\x89PNG") {
+        "png"
+    } else if bytes.starts_with(b"GIF8") {
+        "gif"
+    } else if bytes.len() > 12 && &bytes[0..4] == b"RIFF" && &bytes[8..12] == b"WEBP" {
+        "webp"
+    } else {
+        let path = std::path::Path::new(name);
+        if path
+            .extension()
+            .is_some_and(|e| e.eq_ignore_ascii_case("jpg") || e.eq_ignore_ascii_case("jpeg"))
+        {
+            "jpeg"
+        } else if path
+            .extension()
+            .is_some_and(|e| e.eq_ignore_ascii_case("png"))
+        {
+            "png"
+        } else if path
+            .extension()
+            .is_some_and(|e| e.eq_ignore_ascii_case("gif"))
+        {
+            "gif"
+        } else if path
+            .extension()
+            .is_some_and(|e| e.eq_ignore_ascii_case("webp"))
+        {
+            "webp"
+        } else {
+            "png"
+        }
+    }
+}
+
+#[allow(clippy::too_many_lines)]
 fn build_docx_container(
     doc: &MarkupDocument,
     strip_metadata: bool,
@@ -819,6 +936,8 @@ fn build_docx_container(
 ) -> FileFusionResult<Vec<u8>> {
     let mut body = String::new();
     let mut links: Vec<(String, String)> = Vec::new();
+    let mut media_entries: Vec<(String, Vec<u8>)> = Vec::new();
+    let mut image_rels: Vec<(String, String)> = Vec::new();
 
     for block in &doc.blocks {
         match block {
@@ -826,21 +945,46 @@ fn build_docx_container(
                 let lvl = (*level).clamp(1, 6);
                 let _ = write!(
                     body,
-                    "<w:p><w:pPr><w:pStyle w:val=\"Heading{lvl}\"/></w:pPr>{}</w:p>",
-                    render_docx_inlines(inlines, &mut links)
+                    "<w:p><w:pPr><w:pStyle w:val=\"Heading{lvl}\"/><w:spacing w:before=\"240\" w:after=\"120\"/></w:pPr>{}</w:p>",
+                    render_docx_inlines(
+                        inlines,
+                        &mut links,
+                        &doc.images,
+                        &mut media_entries,
+                        &mut image_rels
+                    )
                 );
             }
-            BlockNode::Paragraph(inlines) | BlockNode::BlockQuote(inlines) => {
+            BlockNode::Paragraph(inlines) => {
                 let _ = write!(
                     body,
-                    "<w:p>{}</w:p>",
-                    render_docx_inlines(inlines, &mut links)
+                    "<w:p><w:pPr><w:spacing w:after=\"140\" w:line=\"276\" w:lineRule=\"auto\"/></w:pPr>{}</w:p>",
+                    render_docx_inlines(
+                        inlines,
+                        &mut links,
+                        &doc.images,
+                        &mut media_entries,
+                        &mut image_rels
+                    )
+                );
+            }
+            BlockNode::BlockQuote(inlines) => {
+                let _ = write!(
+                    body,
+                    "<w:p><w:pPr><w:pBdr><w:left w:val=\"single\" w:sz=\"18\" w:space=\"12\" w:color=\"00D2B4\"/></w:pBdr><w:ind w:left=\"400\" w:right=\"400\"/><w:spacing w:before=\"120\" w:after=\"120\"/></w:pPr>{}</w:p>",
+                    render_docx_inlines(
+                        inlines,
+                        &mut links,
+                        &doc.images,
+                        &mut media_entries,
+                        &mut image_rels
+                    )
                 );
             }
             BlockNode::CodeBlock { code, .. } => {
                 let _ = write!(
                     body,
-                    "<w:p><w:r><w:t xml:space=\"preserve\">{}</w:t></w:r></w:p>",
+                    "<w:p><w:pPr><w:shd w:val=\"clear\" w:color=\"auto\" w:fill=\"F1F5F9\"/><w:spacing w:before=\"80\" w:after=\"80\"/><w:rPr><w:rFonts w:ascii=\"Consolas\" w:hAnsi=\"Consolas\"/><w:sz w:val=\"19\"/><w:color w:val=\"0F172A\"/></w:rPr></w:pPr><w:r><w:rPr><w:rFonts w:ascii=\"Consolas\" w:hAnsi=\"Consolas\"/><w:sz w:val=\"19\"/><w:color w:val=\"0F172A\"/></w:rPr><w:t xml:space=\"preserve\">{}</w:t></w:r></w:p>",
                     escape_html_text(code)
                 );
             }
@@ -848,21 +992,41 @@ fn build_docx_container(
                 for item in items {
                     let _ = write!(
                         body,
-                        "<w:p><w:pPr><w:numPr><w:ilvl w:val=\"0\"/><w:numId w:val=\"1\"/></w:numPr></w:pPr>{}</w:p>",
-                        render_docx_inlines(item, &mut links)
+                        "<w:p><w:pPr><w:numPr><w:ilvl w:val=\"0\"/><w:numId w:val=\"1\"/></w:numPr><w:spacing w:after=\"80\"/></w:pPr>{}</w:p>",
+                        render_docx_inlines(
+                            item,
+                            &mut links,
+                            &doc.images,
+                            &mut media_entries,
+                            &mut image_rels
+                        )
                     );
                 }
             }
             BlockNode::Table { headers, rows } => {
-                body.push_str("<w:tbl>");
-                append_docx_table_row(&mut body, headers, &mut links);
+                body.push_str("<w:tbl><w:tblPr><w:tblBorders><w:top w:val=\"single\" w:sz=\"4\" w:space=\"0\" w:color=\"CBD5E1\"/><w:bottom w:val=\"single\" w:sz=\"4\" w:space=\"0\" w:color=\"CBD5E1\"/><w:insideH w:val=\"single\" w:sz=\"4\" w:space=\"0\" w:color=\"E2E8F0\"/><w:insideV w:val=\"single\" w:sz=\"4\" w:space=\"0\" w:color=\"E2E8F0\"/></w:tblBorders><w:tblCellMar><w:top w:w=\"120\" w:type=\"dxa\"/><w:left w:w=\"160\" w:type=\"dxa\"/><w:bottom w:w=\"120\" w:type=\"dxa\"/><w:right w:w=\"160\" w:type=\"dxa\"/></w:tblCellMar></w:tblPr>");
+                append_docx_table_row(
+                    &mut body,
+                    headers,
+                    &mut links,
+                    &doc.images,
+                    &mut media_entries,
+                    &mut image_rels,
+                );
                 for row in rows {
-                    append_docx_table_row(&mut body, row, &mut links);
+                    append_docx_table_row(
+                        &mut body,
+                        row,
+                        &mut links,
+                        &doc.images,
+                        &mut media_entries,
+                        &mut image_rels,
+                    );
                 }
                 body.push_str("</w:tbl>");
             }
             BlockNode::ThematicBreak => {
-                body.push_str("<w:p><w:r><w:t>---</w:t></w:r></w:p>");
+                body.push_str("<w:p><w:pPr><w:pBdr><w:bottom w:val=\"single\" w:sz=\"6\" w:space=\"1\" w:color=\"CBD5E1\"/></w:pBdr><w:spacing w:before=\"200\" w:after=\"200\"/></w:pPr></w:p>");
             }
         }
     }
@@ -870,13 +1034,19 @@ fn build_docx_container(
     let document_xml = format!(
         "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\
 <w:document xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\" \
-xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\">\
-<w:body>{body}<w:sectPr/></w:body></w:document>"
+xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\" \
+xmlns:wp=\"http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing\" \
+xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\" \
+xmlns:pic=\"http://schemas.openxmlformats.org/drawingml/2006/picture\">\
+<w:body>{body}<w:sectPr><w:pgSz w:w=\"12240\" w:h=\"15840\"/>\
+<w:pgMar w:top=\"1440\" w:right=\"1440\" w:bottom=\"1440\" w:left=\"1440\" w:header=\"720\" w:footer=\"720\" w:gutter=\"0\"/>\
+</w:sectPr></w:body></w:document>"
     );
 
     let mut rels_xml = String::from(
         "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\
-<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\">",
+<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\">\
+<Relationship Id=\"rIdStyles\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles\" Target=\"styles.xml\"/>",
     );
     for (rid, href) in &links {
         let _ = write!(
@@ -885,14 +1055,42 @@ xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\">
             escape_html_text(href)
         );
     }
+    for (rid, target) in &image_rels {
+        let _ = write!(
+            rels_xml,
+            "<Relationship Id=\"{rid}\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/image\" Target=\"{target}\"/>"
+        );
+    }
     rels_xml.push_str("</Relationships>");
 
     let content_types = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\
 <Types xmlns=\"http://schemas.openxmlformats.org/package/2006/content-types\">\
 <Default Extension=\"rels\" ContentType=\"application/vnd.openxmlformats-package.relationships+xml\"/>\
 <Default Extension=\"xml\" ContentType=\"application/xml\"/>\
+<Default Extension=\"png\" ContentType=\"image/png\"/>\
+<Default Extension=\"jpeg\" ContentType=\"image/jpeg\"/>\
+<Default Extension=\"jpg\" ContentType=\"image/jpeg\"/>\
+<Default Extension=\"gif\" ContentType=\"image/gif\"/>\
+<Default Extension=\"webp\" ContentType=\"image/webp\"/>\
 <Override PartName=\"/word/document.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml\"/>\
+<Override PartName=\"/word/styles.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml\"/>\
 </Types>";
+
+    let styles_xml = "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\
+<w:styles xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\" xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\">\
+<w:docDefaults>\
+<w:rPrDefault><w:rPr><w:rFonts w:ascii=\"Calibri\" w:hAnsi=\"Calibri\" w:eastAsia=\"Calibri\" w:cs=\"Calibri\"/><w:sz w:val=\"22\"/><w:szCs w:val=\"22\"/><w:lang w:val=\"en-US\"/></w:rPr></w:rPrDefault>\
+<w:pPrDefault><w:pPr><w:spacing w:after=\"140\" w:line=\"276\" w:lineRule=\"auto\"/></w:pPr></w:pPrDefault>\
+</w:docDefaults>\
+<w:style w:type=\"paragraph\" w:default=\"1\" w:styleId=\"Normal\"><w:name w:val=\"Normal\"/><w:qFormat/></w:style>\
+<w:style w:type=\"paragraph\" w:styleId=\"Heading1\"><w:name w:val=\"heading 1\"/><w:basedOn w:val=\"Normal\"/><w:next w:val=\"Normal\"/><w:qFormat/>\
+<w:pPr><w:keepNext/><w:spacing w:before=\"240\" w:after=\"120\"/></w:pPr><w:rPr><w:b/><w:color w:val=\"0F4C81\"/><w:sz w:val=\"36\"/><w:szCs w:val=\"36\"/></w:rPr></w:style>\
+<w:style w:type=\"paragraph\" w:styleId=\"Heading2\"><w:name w:val=\"heading 2\"/><w:basedOn w:val=\"Normal\"/><w:next w:val=\"Normal\"/><w:qFormat/>\
+<w:pPr><w:keepNext/><w:spacing w:before=\"180\" w:after=\"80\"/></w:pPr><w:rPr><w:b/><w:color w:val=\"1E293B\"/><w:sz w:val=\"28\"/><w:szCs w:val=\"28\"/></w:rPr></w:style>\
+<w:style w:type=\"paragraph\" w:styleId=\"Heading3\"><w:name w:val=\"heading 3\"/><w:basedOn w:val=\"Normal\"/><w:next w:val=\"Normal\"/><w:qFormat/>\
+<w:pPr><w:keepNext/><w:spacing w:before=\"120\" w:after=\"60\"/></w:pPr><w:rPr><w:b/><w:color w:val=\"334155\"/><w:sz w:val=\"24\"/><w:szCs w:val=\"24\"/></w:rPr></w:style>\
+</w:styles>";
+
     let root_rels = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\
 <Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\">\
 <Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument\" Target=\"word/document.xml\"/>\
@@ -909,7 +1107,14 @@ xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\">
             String::from("word/_rels/document.xml.rels"),
             rels_xml.into_bytes(),
         ),
+        (
+            String::from("word/styles.xml"),
+            styles_xml.as_bytes().to_vec(),
+        ),
     ];
+    for (zip_path, img_bytes) in media_entries {
+        entries.push((zip_path, img_bytes));
+    }
     if !strip_metadata {
         entries.push((
             String::from("docProps/core.xml"),
@@ -923,19 +1128,28 @@ fn append_docx_table_row(
     body: &mut String,
     cells: &[Vec<InlineNode>],
     links: &mut Vec<(String, String)>,
+    images: &HashMap<String, Vec<u8>>,
+    media_entries: &mut Vec<(String, Vec<u8>)>,
+    image_rels: &mut Vec<(String, String)>,
 ) {
     body.push_str("<w:tr>");
     for cell in cells {
         let _ = write!(
             body,
             "<w:tc><w:p>{}</w:p></w:tc>",
-            render_docx_inlines(cell, links)
+            render_docx_inlines(cell, links, images, media_entries, image_rels)
         );
     }
     body.push_str("</w:tr>");
 }
 
-fn render_docx_inlines(inlines: &[InlineNode], links: &mut Vec<(String, String)>) -> String {
+fn render_docx_inlines(
+    inlines: &[InlineNode],
+    links: &mut Vec<(String, String)>,
+    images: &HashMap<String, Vec<u8>>,
+    media_entries: &mut Vec<(String, Vec<u8>)>,
+    image_rels: &mut Vec<(String, String)>,
+) -> String {
     let mut out = String::new();
     for node in inlines {
         match node {
@@ -969,12 +1183,41 @@ fn render_docx_inlines(inlines: &[InlineNode], links: &mut Vec<(String, String)>
                     escape_html_text(text)
                 );
             }
-            InlineNode::Image { alt, .. } => {
-                let _ = write!(
-                    out,
-                    "<w:r><w:t>[image: {}]</w:t></w:r>",
-                    escape_html_text(alt)
-                );
+            InlineNode::Image { alt, src } => {
+                if let Some((img_name, img_bytes)) = find_matching_image(images, src) {
+                    let ext = detect_image_extension(&img_name, img_bytes);
+                    let img_idx = media_entries.len() + 1;
+                    let rel_target = format!("media/image{img_idx}.{ext}");
+                    let zip_path = format!("word/{rel_target}");
+                    let rel_id = format!("rIdImg{img_idx}");
+                    media_entries.push((zip_path, img_bytes.to_vec()));
+                    image_rels.push((rel_id.clone(), rel_target));
+
+                    let alt_esc = escape_html_text(alt);
+                    let cx = 5_029_200;
+                    let cy = 3_352_800;
+                    let _ = write!(
+                        out,
+                        "<w:r><w:drawing><wp:inline distT=\"0\" distB=\"0\" distL=\"0\" distR=\"0\">\
+<wp:extent cx=\"{cx}\" cy=\"{cy}\"/>\
+<wp:effectExtent l=\"0\" t=\"0\" r=\"0\" b=\"0\"/>\
+<wp:docPr id=\"{img_idx}\" name=\"{alt_esc}\" descr=\"{alt_esc}\"/>\
+<wp:cNvGraphicFramePr><a:graphicFrameLocks xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\" noChangeAspect=\"1\"/></wp:cNvGraphicFramePr>\
+<a:graphic xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\">\
+<a:graphicData uri=\"http://schemas.openxmlformats.org/drawingml/2006/picture\">\
+<pic:pic xmlns:pic=\"http://schemas.openxmlformats.org/drawingml/2006/picture\">\
+<pic:nvPicPr><pic:cNvPr id=\"{img_idx}\" name=\"{alt_esc}\"/><pic:cNvPicPr/></pic:nvPicPr>\
+<pic:blipFill><a:blip r:embed=\"{rel_id}\"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill>\
+<pic:spPr><a:xfrm><a:off x=\"0\" y=\"0\"/><a:ext cx=\"{cx}\" cy=\"{cy}\"/></a:xfrm><a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom></pic:spPr>\
+</pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r>"
+                    );
+                } else {
+                    let _ = write!(
+                        out,
+                        "<w:r><w:rPr><w:i/><w:color w:val=\"64748B\"/></w:rPr><w:t xml:space=\"preserve\">[Figure: {}]</w:t></w:r>",
+                        escape_html_text(alt)
+                    );
+                }
             }
             InlineNode::LineBreak => out.push_str("<w:r><w:br/></w:r>"),
         }
@@ -1098,6 +1341,7 @@ fn render_odt_inlines(inlines: &[InlineNode]) -> String {
     out
 }
 
+#[allow(clippy::too_many_lines)]
 fn build_epub_container(
     doc: &MarkupDocument,
     strip_metadata: bool,
@@ -1109,7 +1353,7 @@ fn build_epub_container(
         "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n\
 <!DOCTYPE html>\n\
 <html xmlns=\"http://www.w3.org/1999/xhtml\" lang=\"en\">\n\
-<head><meta charset=\"utf-8\"/><title>{}</title></head>\n{}\n</html>\n",
+<head><meta charset=\"utf-8\"/><title>{}</title><link rel=\"stylesheet\" type=\"text/css\" href=\"stylesheet.css\"/></head>\n{}\n</html>\n",
         escape_html_text(title),
         extract_body_fragment(&body_html)
     );
@@ -1140,7 +1384,7 @@ fn build_epub_container(
         "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n\
 <!DOCTYPE html>\n\
 <html xmlns=\"http://www.w3.org/1999/xhtml\" xmlns:epub=\"http://www.idpf.org/2007/ops\">\n\
-<head><meta charset=\"utf-8\"/><title>Table of Contents</title></head>\n\
+<head><meta charset=\"utf-8\"/><title>Table of Contents</title><link rel=\"stylesheet\" type=\"text/css\" href=\"stylesheet.css\"/></head>\n\
 <body>\n  <nav epub:type=\"toc\" id=\"toc\">\n    <h1>Table of Contents</h1>\n    <ol>\n{toc_items}    </ol>\n  </nav>\n</body>\n</html>\n"
     );
 
@@ -1149,6 +1393,29 @@ fn build_epub_container(
     } else {
         String::from("\n    <dc:creator>FileFusion</dc:creator>")
     };
+
+    let mut manifest_items = String::from(
+        "    <item id=\"nav\" href=\"nav.xhtml\" media-type=\"application/xhtml+xml\" properties=\"nav\"/>\n\
+    <item id=\"chapter1\" href=\"chapter1.xhtml\" media-type=\"application/xhtml+xml\"/>\n\
+    <item id=\"css\" href=\"stylesheet.css\" media-type=\"text/css\"/>\n",
+    );
+
+    for (img_i, name) in (1usize..).zip(doc.images.keys()) {
+        let ext = name.rsplit_once('.').map_or("jpg", |(_, e)| e);
+        let mime = match ext {
+            "png" => "image/png",
+            "gif" => "image/gif",
+            "webp" => "image/webp",
+            "svg" => "image/svg+xml",
+            _ => "image/jpeg",
+        };
+        let rel_href = name.strip_prefix("OEBPS/").unwrap_or(name);
+        let _ = writeln!(
+            manifest_items,
+            "    <item id=\"img_{img_i}\" href=\"{}\" media-type=\"{mime}\"/>",
+            escape_html_text(rel_href)
+        );
+    }
 
     let opf = format!(
         "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n\
@@ -1159,8 +1426,7 @@ fn build_epub_container(
     <dc:language>en</dc:language>{creator_meta}\n\
   </metadata>\n\
   <manifest>\n\
-    <item id=\"nav\" href=\"nav.xhtml\" media-type=\"application/xhtml+xml\" properties=\"nav\"/>\n\
-    <item id=\"chapter1\" href=\"chapter1.xhtml\" media-type=\"application/xhtml+xml\"/>\n\
+{manifest_items}\
   </manifest>\n\
   <spine>\n\
     <itemref idref=\"chapter1\"/>\n\
@@ -1176,7 +1442,73 @@ fn build_epub_container(
   </rootfiles>\n\
 </container>\n";
 
-    let entries = vec![
+    let css = "body {\n\
+  font-family: -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif;\n\
+  line-height: 1.65;\n\
+  margin: 1.5rem auto;\n\
+  max-width: 48rem;\n\
+  padding: 0 1rem;\n\
+  color: #1a202c;\n\
+  background-color: #ffffff;\n\
+}\n\
+h1, h2, h3, h4, h5, h6 {\n\
+  color: #0f4c81;\n\
+  font-weight: 700;\n\
+  line-height: 1.3;\n\
+  margin-top: 1.75rem;\n\
+  margin-bottom: 0.75rem;\n\
+}\n\
+h1 { font-size: 2rem; border-bottom: 2px solid #e2e8f0; padding-bottom: 0.5rem; }\n\
+h2 { font-size: 1.5rem; }\n\
+h3 { font-size: 1.25rem; }\n\
+p { margin: 0.85rem 0; text-align: justify; }\n\
+img {\n\
+  max-width: 100%;\n\
+  height: auto;\n\
+  display: block;\n\
+  margin: 1.5rem auto;\n\
+  border-radius: 6px;\n\
+}\n\
+pre, code {\n\
+  font-family: Consolas, \"Courier New\", monospace;\n\
+  background-color: #f7fafc;\n\
+  border-radius: 4px;\n\
+}\n\
+pre {\n\
+  padding: 1rem;\n\
+  overflow-x: auto;\n\
+  border: 1px solid #e2e8f0;\n\
+  font-size: 0.9em;\n\
+}\n\
+blockquote {\n\
+  border-left: 4px solid #00d2b4;\n\
+  padding-left: 1rem;\n\
+  margin: 1rem 0;\n\
+  color: #4a5568;\n\
+  font-style: italic;\n\
+}\n\
+hr {\n\
+  border: 0;\n\
+  height: 1px;\n\
+  background: #e2e8f0;\n\
+  margin: 2rem 0;\n\
+}\n\
+table {\n\
+  width: 100%;\n\
+  border-collapse: collapse;\n\
+  margin: 1.5rem 0;\n\
+}\n\
+th, td {\n\
+  border: 1px solid #e2e8f0;\n\
+  padding: 0.75rem;\n\
+  text-align: left;\n\
+}\n\
+th {\n\
+  background-color: #f8fafc;\n\
+  font-weight: 600;\n\
+}\n";
+
+    let mut entries = vec![
         (String::from("mimetype"), b"application/epub+zip".to_vec()),
         (
             String::from("META-INF/container.xml"),
@@ -1185,10 +1517,18 @@ fn build_epub_container(
         (String::from("OEBPS/content.opf"), opf.into_bytes()),
         (String::from("OEBPS/nav.xhtml"), nav_xhtml.into_bytes()),
         (
+            String::from("OEBPS/stylesheet.css"),
+            css.as_bytes().to_vec(),
+        ),
+        (
             String::from("OEBPS/chapter1.xhtml"),
             chapter_xhtml.into_bytes(),
         ),
     ];
+    for (name, bytes) in &doc.images {
+        let rel_href = name.strip_prefix("OEBPS/").unwrap_or(name);
+        entries.push((format!("OEBPS/{rel_href}"), bytes.clone()));
+    }
     write_office_container_entries(&entries, FormatId::Epub, ctx)
 }
 
@@ -2355,6 +2695,7 @@ pub fn convert_pdf_to_epub_bytes_with_range(
         inlines: vec![InlineNode::Text(doc_title.clone())],
     });
 
+    let mut doc_images: HashMap<String, Vec<u8>> = HashMap::new();
     let mut page_num = 1;
     let page_keys: Vec<_> = pages.keys().copied().collect();
     for (idx, num) in page_keys.into_iter().enumerate() {
@@ -2362,19 +2703,83 @@ pub fn convert_pdf_to_epub_bytes_with_range(
             continue;
         }
         ctx.check_cancelled()?;
+
+        let mut page_has_images = false;
+        let page_id = pages[&num];
+        let page_img_ids = extract_page_image_ids(&doc, page_id);
+        for (img_i, img_id) in page_img_ids.into_iter().enumerate() {
+            if let Some(Object::Stream(stream)) = doc.objects.get(&img_id) {
+                if dict_has_name(&stream.dict, b"Subtype", b"Image") {
+                    let filter_name = extract_primary_filter(&stream.dict);
+                    if filter_name.as_deref() == Some(b"DCTDecode")
+                        && stream.content.starts_with(b"\xFF\xD8\xFF")
+                    {
+                        let img_rel = format!("images/page_{page_num}_img_{img_i}.jpg");
+                        doc_images.insert(img_rel.clone(), stream.content.clone());
+                        blocks.push(BlockNode::Paragraph(vec![InlineNode::Image {
+                            alt: format!("Figure on page {page_num}"),
+                            src: img_rel,
+                        }]));
+                        page_has_images = true;
+                    } else if filter_name.as_deref() == Some(b"FlateDecode") {
+                        if let Ok(decomp) = stream.decompressed_content() {
+                            let w = stream
+                                .dict
+                                .get(b"Width")
+                                .ok()
+                                .and_then(|o| o.as_i64().ok())
+                                .unwrap_or(0);
+                            let h = stream
+                                .dict
+                                .get(b"Height")
+                                .ok()
+                                .and_then(|o| o.as_i64().ok())
+                                .unwrap_or(0);
+                            if w > 0 && h > 0 {
+                                if let (Ok(u_w), Ok(u_h)) = (u32::try_from(w), u32::try_from(h)) {
+                                    if let Some(rgb_img) =
+                                        image::RgbImage::from_raw(u_w, u_h, decomp.clone())
+                                    {
+                                        let mut png_buf = Vec::new();
+                                        if rgb_img
+                                            .write_to(
+                                                &mut std::io::Cursor::new(&mut png_buf),
+                                                image::ImageFormat::Png,
+                                            )
+                                            .is_ok()
+                                        {
+                                            let img_rel =
+                                                format!("images/page_{page_num}_img_{img_i}.png");
+                                            doc_images.insert(img_rel.clone(), png_buf);
+                                            blocks.push(BlockNode::Paragraph(vec![
+                                                InlineNode::Image {
+                                                    alt: format!("Figure on page {page_num}"),
+                                                    src: img_rel,
+                                                },
+                                            ]));
+                                            page_has_images = true;
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
         let page_text = doc.extract_text(&[num]).unwrap_or_default();
         let trimmed_page = page_text.trim();
-        if trimmed_page.is_empty() {
+        if trimmed_page.is_empty() && !page_has_images {
             page_num += 1;
             continue;
         }
 
-        blocks.push(BlockNode::Heading {
-            level: 2,
-            inlines: vec![InlineNode::Text(format!("Page {page_num}"))],
-        });
+        if page_num > 1 {
+            blocks.push(BlockNode::ThematicBreak);
+        }
 
-        // Group lines into paragraphs and code blocks
+        // Group lines into paragraphs and code blocks, detecting headings
         let mut para_buffer = String::new();
         for raw_line in trimmed_page.lines() {
             let line = raw_line.trim();
@@ -2385,6 +2790,23 @@ pub fn convert_pdf_to_epub_bytes_with_range(
                     )]));
                     para_buffer.clear();
                 }
+            } else if line.starts_with("CHAPTER ")
+                || line.starts_with("Chapter ")
+                || line.starts_with("SECTION ")
+                || (line.len() <= 60
+                    && line.len() > 3
+                    && line.chars().all(|c| !c.is_alphabetic() || c.is_uppercase()))
+            {
+                if !para_buffer.is_empty() {
+                    blocks.push(BlockNode::Paragraph(vec![InlineNode::Text(
+                        para_buffer.clone(),
+                    )]));
+                    para_buffer.clear();
+                }
+                blocks.push(BlockNode::Heading {
+                    level: 2,
+                    inlines: vec![InlineNode::Text(line.to_string())],
+                });
             } else if line.starts_with("    ") || line.starts_with('\t') {
                 if !para_buffer.is_empty() {
                     blocks.push(BlockNode::Paragraph(vec![InlineNode::Text(
@@ -2414,10 +2836,64 @@ pub fn convert_pdf_to_epub_bytes_with_range(
     let markup_doc = MarkupDocument {
         title: Some(doc_title),
         blocks,
+        images: doc_images,
     };
 
     let epub_bytes = build_epub_container(&markup_doc, strip_metadata, ctx)?;
     Ok((epub_bytes, total_pages, pages_converted))
+}
+
+fn dict_has_name(dict: &lopdf::Dictionary, key: &[u8], expected: &[u8]) -> bool {
+    matches!(dict.get(key), Ok(Object::Name(val)) if val == expected)
+}
+
+fn extract_primary_filter(dict: &lopdf::Dictionary) -> Option<Vec<u8>> {
+    match dict.get(b"Filter") {
+        Ok(Object::Name(name)) => Some(name.clone()),
+        Ok(Object::Array(arr)) => arr.first().and_then(|obj| match obj {
+            Object::Name(name) => Some(name.clone()),
+            _ => None,
+        }),
+        _ => None,
+    }
+}
+
+fn extract_page_image_ids(doc: &Document, page_id: ObjectId) -> Vec<ObjectId> {
+    let mut out = Vec::new();
+    let Ok(page_obj) = doc.get_object(page_id) else {
+        return out;
+    };
+    let Ok(page_dict) = page_obj.as_dict() else {
+        return out;
+    };
+
+    let resources_obj = match page_dict.get(b"Resources") {
+        Ok(Object::Reference(r)) => doc.get_object(*r).ok(),
+        Ok(obj) => Some(obj),
+        _ => None,
+    };
+    let Some(res_obj) = resources_obj else {
+        return out;
+    };
+    let Ok(res_dict) = res_obj.as_dict() else {
+        return out;
+    };
+    let Ok(xobj) = res_dict.get(b"XObject") else {
+        return out;
+    };
+    let xobj_dict = match xobj {
+        Object::Reference(r) => doc.get_object(*r).ok().and_then(|o| o.as_dict().ok()),
+        Object::Dictionary(d) => Some(d),
+        _ => None,
+    };
+    if let Some(xdict) = xobj_dict {
+        for (_, val) in xdict {
+            if let Ok(id) = val.as_reference() {
+                out.push(id);
+            }
+        }
+    }
+    out
 }
 
 #[cfg(test)]

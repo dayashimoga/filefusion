@@ -777,6 +777,8 @@ dependencies = [
  "compression-office",
  "compression-video",
  "file-core",
+ "flate2",
+ "image",
  "lopdf",
  "quality-engine",
  "serde",
