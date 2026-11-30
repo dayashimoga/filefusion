@@ -572,6 +572,7 @@ fn process_batch_item(
             strip_metadata: args.strip_metadata,
             preserve_structure: true,
             fail_on_breaking_loss: !args.force_loss,
+            page_range: None,
         };
         return Ok(match mgr.convert_file(input, &dest, &req, policy, ctx) {
             Ok(rep) => BatchItemReceipt {

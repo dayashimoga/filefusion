@@ -10,6 +10,7 @@ import '../palette/command_item.dart';
 import '../palette/command_palette.dart';
 import '../progressive/preset_selector.dart';
 import '../progressive/progressive_disclosure_card.dart';
+import '../studios/jobs_studio_view.dart';
 import '../studios/preview_studio_view.dart';
 import '../studios/studio_views.dart';
 import '../theme/theme_tokens.dart';
@@ -29,11 +30,13 @@ class FileFusionShell extends StatefulWidget {
     this.customCommandItems = const [],
     this.activeStudioBody,
     this.history = const [],
+    this.activeEvents = const [],
     this.onOpenFile,
     this.onShowInFolder,
     this.onClearHistory,
     this.onPreviewFile,
     this.onRefreshHistory,
+    this.onCancelJob,
   });
 
   final StudioDestination initialDestination;
@@ -47,11 +50,13 @@ class FileFusionShell extends StatefulWidget {
   final List<CommandItem> customCommandItems;
   final Widget? activeStudioBody;
   final List<FrbJobSummary> history;
+  final List<FrbProgressEvent> activeEvents;
   final ValueChanged<String>? onOpenFile;
   final ValueChanged<String>? onShowInFolder;
   final VoidCallback? onClearHistory;
   final ValueChanged<String>? onPreviewFile;
   final VoidCallback? onRefreshHistory;
+  final ValueChanged<String>? onCancelJob;
 
   @override
   State<FileFusionShell> createState() => _FileFusionShellState();
@@ -134,12 +139,16 @@ class _FileFusionShellState extends State<FileFusionShell> {
             backgroundColor: theme.scaffoldBackgroundColor,
             body: Row(
               children: [
-                // 14-Studio Side Rail
+                // 15-Studio Side Rail
                 StudioRail(
                   selectedDestination: _currentDestination,
+                  badgeCounts: {
+                    if (widget.activeEvents.where((e) => !e.isComplete).isNotEmpty)
+                      StudioDestination.jobs: widget.activeEvents.where((e) => !e.isComplete).length,
+                  },
                   onDestinationSelected: (dest) {
                     setState(() => _currentDestination = dest);
-                    if (dest == StudioDestination.history) {
+                    if (dest == StudioDestination.history || dest == StudioDestination.jobs) {
                       widget.onRefreshHistory?.call();
                     }
                   },
@@ -185,6 +194,22 @@ class _FileFusionShellState extends State<FileFusionShell> {
           onBrowseFiles: widget.onBrowseFiles,
           onOpenFile: widget.onOpenFile,
           onShowInFolder: widget.onShowInFolder,
+          onNavigateStudio: (dest) {
+            setState(() => _currentDestination = dest);
+          },
+          onActionTriggered: widget.onActionTriggered,
+        );
+      case StudioDestination.jobs:
+        return JobsStudioView(
+          history: widget.history,
+          activeEvents: widget.activeEvents,
+          inspectedFiles: widget.inspectedFiles,
+          onOpenFile: widget.onOpenFile,
+          onShowInFolder: widget.onShowInFolder,
+          onPreviewFile: (path) => _openPreviewStudio(path),
+          onCancelJob: widget.onCancelJob,
+          onRefresh: widget.onRefreshHistory,
+          onBrowseFiles: widget.onBrowseFiles,
           onNavigateStudio: (dest) {
             setState(() => _currentDestination = dest);
           },

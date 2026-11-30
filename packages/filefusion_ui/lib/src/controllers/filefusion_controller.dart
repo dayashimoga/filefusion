@@ -33,6 +33,7 @@ class FileFusionCoreController extends ChangeNotifier {
     try {
       await bridge.initCore(dbPath: dbPath, limits: limits);
       _isInitialized = true;
+      await refreshHistory();
     } catch (e) {
       _lastError = e.toString();
       rethrow;
@@ -79,7 +80,7 @@ class FileFusionCoreController extends ChangeNotifier {
   Stream<FrbProgressEvent> submitBatch(FrbBatchRequest request) {
     _activeEvents.clear();
     final stream = bridge.submitBatchJob(request);
-    // Refresh history so the newly submitted 'Processing' task is visible immediately
+    // Refresh history so the newly submitted task is visible immediately
     refreshHistory();
     return stream.transform(
       StreamTransformer<FrbProgressEvent, FrbProgressEvent>.fromHandlers(
@@ -114,13 +115,16 @@ class FileFusionCoreController extends ChangeNotifier {
   /// Clears transaction history.
   Future<void> clearHistory() async {
     _history = [];
+    _activeEvents.clear();
     notifyListeners();
   }
 
   /// Requests cooperative cancellation of an active job.
   Future<bool> cancelActiveJob(String jobId) async {
     final result = await bridge.cancelJob(jobId);
+    _activeEvents.removeWhere((e) => e.jobId == jobId);
     await refreshHistory();
+    notifyListeners();
     return result;
   }
 

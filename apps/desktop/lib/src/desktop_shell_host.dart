@@ -136,17 +136,20 @@ class _FileFusionDesktopHomeState extends State<FileFusionDesktopHome> {
     );
   }
 
-  Future<void> _handleCancelJob() async {
-    if (_activeJobId != null) {
-      await widget.coreController.cancelActiveJob(_activeJobId!);
-      await _batchSub?.cancel();
-      setState(() {
-        _activeJobId = null;
-        _isJobComplete = false;
-        _lastOutputPath = null;
-        _activeError = null;
-        _isNoOp = false;
-      });
+  Future<void> _handleCancelJob([String? specificJobId]) async {
+    final targetId = specificJobId ?? _activeJobId;
+    if (targetId != null) {
+      await widget.coreController.cancelActiveJob(targetId);
+      if (targetId == _activeJobId) {
+        await _batchSub?.cancel();
+        setState(() {
+          _activeJobId = null;
+          _isJobComplete = false;
+          _lastOutputPath = null;
+          _activeError = null;
+          _isNoOp = false;
+        });
+      }
     }
   }
 
@@ -250,6 +253,8 @@ class _FileFusionDesktopHomeState extends State<FileFusionDesktopHome> {
               onToggleTheme: widget.themeController.toggleTheme,
               customCommandItems: desktopCommands,
               history: widget.coreController.history,
+              activeEvents: widget.coreController.activeEvents,
+              onCancelJob: _handleCancelJob,
               onOpenFile: _handleOpenFile,
               onShowInFolder: _handleShowInFolder,
               onClearHistory: widget.coreController.clearHistory,

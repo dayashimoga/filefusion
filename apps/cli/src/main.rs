@@ -315,6 +315,9 @@ enum Commands {
         /// Strip non-essential author/generator/EXIF metadata (`FR-MET-002`).
         #[arg(long)]
         strip_metadata: bool,
+        /// Optional page or chapter range filter (e.g. "1-5", "2,4,7-10", "all").
+        #[arg(long, value_name = "PAGES")]
+        page_range: Option<String>,
         /// Input root directory for preserving mirrored subdirs when `-o` is a directory (`FR-BAT-002`).
         #[arg(long, value_name = "DIR")]
         mirror_root: Option<PathBuf>,
@@ -1143,6 +1146,12 @@ fn format_convert_human(report: &ConvertFileReport) -> String {
             "\nFidelity:  headings={h}, tables={t}, links={l}, images={i}"
         );
     }
+    if let (Some(avail), Some(conv)) = (
+        report.fidelity.total_pages_available,
+        report.fidelity.pages_converted,
+    ) {
+        let _ = write!(out, "\nPages:     {conv} of {avail} converted");
+    }
     out
 }
 
@@ -1159,6 +1168,7 @@ fn handle_convert_command(
         force_loss,
         no_preserve_structure,
         strip_metadata,
+        page_range,
         mirror_root,
         template,
         overwrite,
@@ -1223,6 +1233,7 @@ fn handle_convert_command(
         strip_metadata: *strip_metadata,
         preserve_structure: !*no_preserve_structure,
         fail_on_breaking_loss: !*force_loss,
+        page_range: page_range.clone(),
     };
     match mgr.convert_file(input, &dest, &req, policy, &ctx) {
         Ok(report) => {

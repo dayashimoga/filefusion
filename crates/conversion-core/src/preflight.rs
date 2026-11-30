@@ -294,6 +294,8 @@ pub fn build_fidelity_report(
         tables_preserved,
         links_preserved,
         images_preserved,
+        total_pages_available: None,
+        pages_converted: None,
         quality,
     }
 }

@@ -58,7 +58,7 @@ class _PreviewStudioViewState extends State<PreviewStudioView> {
   List<_PreviewEpubChapter> _epubChapters = [];
   int _currentEpubChapter = 0;
   double _epubFontSize = 16.0;
-  String _epubTheme = 'dark'; // 'light', 'sepia', 'dark', 'black'
+  String? _userExplicitEpubTheme; // null = follow system/app brightness
   bool _showToc = false;
 
   // PDF Inspector state
@@ -66,6 +66,8 @@ class _PreviewStudioViewState extends State<PreviewStudioView> {
   bool _isLinearized = false;
   bool _isEncrypted = false;
   int _pdfEstimatedPages = 1;
+  int _currentPdfPage = 0;
+  List<String> _pdfPages = [];
   String _pdfExtractedText = '';
   int _pdfImageCount = 0;
 
@@ -196,7 +198,7 @@ class _PreviewStudioViewState extends State<PreviewStudioView> {
   }
 
   void _parsePdf(File file) {
-    final maxBytes = math.min(_byteSize, 4 * 1024 * 1024);
+    final maxBytes = math.min(_byteSize, 8 * 1024 * 1024);
     final raf = file.openSync(mode: FileMode.read);
     final Uint8List bytes;
     try {
@@ -215,37 +217,67 @@ class _PreviewStudioViewState extends State<PreviewStudioView> {
     _isLinearized = rawStr.contains('/Linearized');
     _isEncrypted = rawStr.contains('/Encrypt');
 
+    final countMatch = RegExp(r'/Count\s+(\d+)').firstMatch(rawStr);
     final pageMatches = RegExp(r'/Type\s*/Page\b').allMatches(rawStr);
-    _pdfEstimatedPages = math.max(1, pageMatches.length);
+    if (countMatch != null) {
+      _pdfEstimatedPages = math.max(1, int.tryParse(countMatch.group(1)!) ?? pageMatches.length);
+    } else {
+      _pdfEstimatedPages = math.max(1, pageMatches.length);
+    }
 
     final imageMatches = RegExp(r'/Subtype\s*/Image\b').allMatches(rawStr);
     _pdfImageCount = imageMatches.length;
 
-    final textBuffer = StringBuffer();
+    final extractedPages = <String>[];
     final streamRegex = RegExp(r'stream\r?\n([\s\S]*?)\r?\nendstream');
-    for (final match in streamRegex.allMatches(rawStr).take(15)) {
+    final textBuffer = StringBuffer();
+    for (final match in streamRegex.allMatches(rawStr).take(50)) {
       final streamBody = match.group(1) ?? '';
+      String decoded = '';
       try {
-        final decomp = zlib.decode(streamBody.codeUnits);
-        final decoded = String.fromCharCodes(decomp);
-        final textRuns = RegExp(r'\((.*?)\)\s*Tj').allMatches(decoded);
-        for (final run in textRuns.take(20)) {
-          final t = run.group(1);
-          if (t != null && t.trim().isNotEmpty) {
-            textBuffer.writeln(t.trim());
-          }
-        }
+        final decomp = ZLibCodec(raw: true).decode(streamBody.codeUnits);
+        decoded = String.fromCharCodes(decomp);
       } catch (_) {
-        final textRuns = RegExp(r'\((.*?)\)\s*Tj').allMatches(streamBody);
-        for (final run in textRuns.take(20)) {
-          final t = run.group(1);
-          if (t != null && t.trim().isNotEmpty) {
-            textBuffer.writeln(t.trim());
-          }
+        try {
+          final decomp = zlib.decode(streamBody.codeUnits);
+          decoded = String.fromCharCodes(decomp);
+        } catch (_) {
+          decoded = streamBody;
         }
       }
+
+      final pageBuffer = StringBuffer();
+      final tjMatches = RegExp(r'\((.*?)\)\s*Tj').allMatches(decoded);
+      for (final run in tjMatches) {
+        final t = run.group(1);
+        if (t != null && t.trim().isNotEmpty) {
+          pageBuffer.writeln(t.trim());
+        }
+      }
+      final bigTjMatches = RegExp(r'\[(.*?)\]\s*TJ').allMatches(decoded);
+      for (final run in bigTjMatches) {
+        final inner = run.group(1) ?? '';
+        final parts = RegExp(r'\((.*?)\)').allMatches(inner);
+        for (final p in parts) {
+          final t = p.group(1);
+          if (t != null && t.trim().isNotEmpty) {
+            pageBuffer.write('${t.trim()} ');
+          }
+        }
+        if (parts.isNotEmpty) pageBuffer.writeln();
+      }
+
+      final pageText = pageBuffer.toString().trim();
+      if (pageText.isNotEmpty) {
+        extractedPages.add(pageText);
+        textBuffer.writeln(pageText);
+        textBuffer.writeln();
+      }
     }
+
+    _pdfPages = extractedPages;
     _pdfExtractedText = textBuffer.toString().trim();
+    _currentPdfPage = 0;
   }
 
   void _parseEpub(File file) {
@@ -280,8 +312,12 @@ class _PreviewStudioViewState extends State<PreviewStudioView> {
                 fileEntries[entryName] = rawData;
               } else if (method == 8) {
                 try {
-                  fileEntries[entryName] = Uint8List.fromList(zlib.decode(rawData));
-                } catch (_) {}
+                  fileEntries[entryName] = Uint8List.fromList(ZLibCodec(raw: true).decode(rawData));
+                } catch (_) {
+                  try {
+                    fileEntries[entryName] = Uint8List.fromList(zlib.decode(rawData));
+                  } catch (_) {}
+                }
               }
             }
           }
@@ -291,26 +327,85 @@ class _PreviewStudioViewState extends State<PreviewStudioView> {
         }
       }
 
-      final xhtmlEntries = fileEntries.keys
-          .where((k) => k.endsWith('.xhtml') || k.endsWith('.html') || k.endsWith('.htm'))
-          .toList()
-        ..sort();
-
-      for (var i = 0; i < xhtmlEntries.length; i++) {
-        final key = xhtmlEntries[i];
-        final rawBytes = fileEntries[key]!;
-        final html = utf8.decode(rawBytes, allowMalformed: true);
-
-        var title = 'Chapter ${i + 1}';
-        final titleMatch = RegExp(r'<title>(.*?)</title>', caseSensitive: false).firstMatch(html);
-        if (titleMatch != null && titleMatch.group(1)?.trim().isNotEmpty == true) {
-          title = titleMatch.group(1)!.trim();
-        } else {
-          final h1Match = RegExp(r'<h[1-2][^>]*>(.*?)</h[1-2]>', caseSensitive: false).firstMatch(html);
-          if (h1Match != null && h1Match.group(1)?.trim().isNotEmpty == true) {
-            title = _stripTags(h1Match.group(1)!.trim());
+      Uint8List? findEntry(String targetPath) {
+        if (fileEntries.containsKey(targetPath)) return fileEntries[targetPath];
+        final clean = Uri.decodeComponent(targetPath).replaceAll(r'\', '/');
+        if (fileEntries.containsKey(clean)) return fileEntries[clean];
+        for (final entry in fileEntries.entries) {
+          final k = entry.key.replaceAll(r'\', '/');
+          if (k.toLowerCase() == clean.toLowerCase() ||
+              k.toLowerCase().endsWith(clean.toLowerCase()) ||
+              clean.toLowerCase().endsWith(k.toLowerCase())) {
+            return entry.value;
           }
         }
+        return null;
+      }
+
+      // Discover OPF package
+      String? opfPath;
+      final containerEntry = findEntry('META-INF/container.xml');
+      if (containerEntry != null) {
+        final containerStr = utf8.decode(containerEntry, allowMalformed: true);
+        final m = RegExp(r'full-path=["\x27]([^\x27"]+)["\x27]').firstMatch(containerStr);
+        if (m != null) opfPath = m.group(1);
+      }
+
+      final spineOrder = <String>[];
+      final opfEntry = opfPath != null ? findEntry(opfPath) : null;
+      if (opfEntry != null) {
+        final opfStr = utf8.decode(opfEntry, allowMalformed: true);
+        final opfDir = opfPath!.contains('/') ? opfPath.substring(0, opfPath.lastIndexOf('/') + 1) : '';
+        final manifest = <String, String>{};
+        for (final match in RegExp(r'<item\b[^>]*>', caseSensitive: false).allMatches(opfStr)) {
+          final tag = match.group(0)!;
+          final idMatch = RegExp(r'id=["\x27]([^\x27"]+)["\x27]').firstMatch(tag);
+          final hrefMatch = RegExp(r'href=["\x27]([^\x27"]+)["\x27]').firstMatch(tag);
+          if (idMatch != null && hrefMatch != null) {
+            manifest[idMatch.group(1)!] = opfDir + hrefMatch.group(1)!;
+          }
+        }
+        for (final match in RegExp(r'<itemref\b[^>]*>', caseSensitive: false).allMatches(opfStr)) {
+          final tag = match.group(0)!;
+          final idrefMatch = RegExp(r'idref=["\x27]([^\x27"]+)["\x27]').firstMatch(tag);
+          if (idrefMatch != null && manifest.containsKey(idrefMatch.group(1)!)) {
+            spineOrder.add(manifest[idrefMatch.group(1)!]!);
+          }
+        }
+      }
+
+      final chapterKeys = spineOrder.isNotEmpty
+          ? spineOrder
+          : (fileEntries.keys.where((k) => k.endsWith('.xhtml') || k.endsWith('.html') || k.endsWith('.htm')).toList()
+            ..sort());
+
+      for (var i = 0; i < chapterKeys.length; i++) {
+        final key = chapterKeys[i];
+        final rawBytes = findEntry(key);
+        if (rawBytes == null) continue;
+        final html = utf8.decode(rawBytes, allowMalformed: true);
+
+        var title = '';
+        final hMatch = RegExp(r'<h[1-3][^>]*>(.*?)</h[1-3]>', caseSensitive: false).firstMatch(html);
+        if (hMatch != null && hMatch.group(1)?.trim().isNotEmpty == true) {
+          title = _stripTags(hMatch.group(1)!);
+        } else {
+          final titleMatch = RegExp(r'<title>(.*?)</title>', caseSensitive: false).firstMatch(html);
+          if (titleMatch != null &&
+              titleMatch.group(1)?.trim().isNotEmpty == true &&
+              titleMatch.group(1) != 'book title') {
+            title = _stripTags(titleMatch.group(1)!);
+          } else {
+            final pMatch =
+                RegExp(r'<(?:p|div|span)[^>]*>(.*?)</(?:p|div|span)>', caseSensitive: false).firstMatch(html);
+            if (pMatch != null) {
+              final t = _stripTags(pMatch.group(1)!);
+              if (t.length > 3 && t.length < 80) title = t;
+            }
+          }
+        }
+
+        if (title.isEmpty) title = 'Chapter ${i + 1}';
 
         final plainText = _cleanEpubHtml(html);
         final words = plainText.split(RegExp(r'\s+')).where((w) => w.isNotEmpty).length;
@@ -318,7 +413,7 @@ class _PreviewStudioViewState extends State<PreviewStudioView> {
         chapters.add(
           _PreviewEpubChapter(
             id: key,
-            title: title.length > 40 ? '${title.substring(0, 37)}...' : title,
+            title: title.length > 50 ? '${title.substring(0, 47)}...' : title,
             content: plainText,
             wordCount: words,
           ),
@@ -768,26 +863,32 @@ class _PreviewStudioViewState extends State<PreviewStudioView> {
     }
 
     final chapter = _epubChapters[_currentEpubChapter];
+    final effectiveTheme = _userExplicitEpubTheme ?? (isDark ? 'dark' : 'light');
 
-    Color bgColor;
+    Color pageBgColor;
     Color textColor;
-    switch (_epubTheme) {
+    Color canvasBgColor;
+    switch (effectiveTheme) {
       case 'sepia':
-        bgColor = const Color(0xFFFBF0D9);
-        textColor = const Color(0xFF5F4B32);
+        pageBgColor = const Color(0xFFFBF0D9);
+        textColor = const Color(0xFF453018);
+        canvasBgColor = isDark ? const Color(0xFF19140E) : const Color(0xFFF2E6CE);
         break;
       case 'light':
-        bgColor = const Color(0xFFFFFFFF);
-        textColor = const Color(0xFF222222);
+        pageBgColor = const Color(0xFFFFFFFF);
+        textColor = const Color(0xFF1E293B);
+        canvasBgColor = const Color(0xFFF1F5F9);
         break;
       case 'black':
-        bgColor = const Color(0xFF000000);
-        textColor = const Color(0xFFCCCCCC);
+        pageBgColor = const Color(0xFF000000);
+        textColor = const Color(0xFFD4D4D4);
+        canvasBgColor = const Color(0xFF0A0A0A);
         break;
       case 'dark':
       default:
-        bgColor = const Color(0xFF141923);
-        textColor = const Color(0xFFD6DFEB);
+        pageBgColor = const Color(0xFF141C2B);
+        textColor = const Color(0xFFE2E8F0);
+        canvasBgColor = const Color(0xFF0C101A);
         break;
     }
 
@@ -875,10 +976,11 @@ class _PreviewStudioViewState extends State<PreviewStudioView> {
                     const Spacer(),
                     // Theme selector
                     ...['dark', 'sepia', 'light', 'black'].map((t) {
+                      final isSelected = effectiveTheme == t;
                       return Padding(
                         padding: const EdgeInsets.symmetric(horizontal: 2),
                         child: InkWell(
-                          onTap: () => setState(() => _epubTheme = t),
+                          onTap: () => setState(() => _userExplicitEpubTheme = t),
                           child: Container(
                             width: 22,
                             height: 22,
@@ -890,8 +992,8 @@ class _PreviewStudioViewState extends State<PreviewStudioView> {
                                       ? Colors.white
                                       : (t == 'black' ? Colors.black : const Color(0xFF141923))),
                               border: Border.all(
-                                color: _epubTheme == t ? primaryColor : Colors.grey.shade600,
-                                width: _epubTheme == t ? 2 : 1,
+                                color: isSelected ? primaryColor : Colors.grey.shade500,
+                                width: isSelected ? 2.5 : 1,
                               ),
                             ),
                           ),
@@ -923,12 +1025,27 @@ class _PreviewStudioViewState extends State<PreviewStudioView> {
               // Reader Content
               Expanded(
                 child: Container(
-                  color: bgColor,
+                  color: canvasBgColor,
                   child: SingleChildScrollView(
-                    padding: const EdgeInsets.symmetric(horizontal: 48, vertical: 32),
+                    padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 24),
                     child: Center(
-                      child: ConstrainedBox(
-                        constraints: const BoxConstraints(maxWidth: 720),
+                      child: Container(
+                        constraints: const BoxConstraints(maxWidth: 780),
+                        padding: const EdgeInsets.symmetric(horizontal: 48, vertical: 40),
+                        decoration: BoxDecoration(
+                          color: pageBgColor,
+                          borderRadius: BorderRadius.circular(FileFusionRadii.md),
+                          boxShadow: [
+                            BoxShadow(
+                              color: Colors.black.withValues(alpha: isDark ? 0.35 : 0.08),
+                              blurRadius: 16,
+                              offset: const Offset(0, 4),
+                            ),
+                          ],
+                          border: Border.all(
+                            color: isDark ? const Color(0xFF243245) : const Color(0xFFE2E8F0),
+                          ),
+                        ),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
@@ -945,7 +1062,7 @@ class _PreviewStudioViewState extends State<PreviewStudioView> {
                               chapter.content,
                               style: TextStyle(
                                 fontSize: _epubFontSize,
-                                height: 1.7,
+                                height: 1.75,
                                 color: textColor,
                               ),
                             ),
@@ -989,7 +1106,7 @@ class _PreviewStudioViewState extends State<PreviewStudioView> {
   }
 
   // ==========================================================================
-  // PDF INSPECTOR
+  // PDF INSPECTOR & READER
   // ==========================================================================
   Widget _buildPdfInspector(BuildContext context, bool isDark, Color primaryColor) {
     return SingleChildScrollView(
@@ -999,7 +1116,7 @@ class _PreviewStudioViewState extends State<PreviewStudioView> {
         children: [
           Row(
             children: [
-              _buildStatCard('Estimated Pages', '$_pdfEstimatedPages', Icons.pages_rounded, primaryColor, isDark),
+              _buildStatCard('Pages Available', '$_pdfEstimatedPages', Icons.pages_rounded, primaryColor, isDark),
               const SizedBox(width: FileFusionSpacing.md),
               _buildStatCard('PDF Version', 'v$_pdfVersion', Icons.picture_as_pdf_rounded, Colors.orangeAccent, isDark),
               const SizedBox(width: FileFusionSpacing.md),
@@ -1014,7 +1131,102 @@ class _PreviewStudioViewState extends State<PreviewStudioView> {
               ),
             ],
           ),
+          const SizedBox(height: FileFusionSpacing.lg),
+          // Action Bar for PDF
+          Container(
+            padding: const EdgeInsets.all(FileFusionSpacing.md),
+            decoration: BoxDecoration(
+              color: isDark ? const Color(0xFF131B26) : const Color(0xFFF1F5F9),
+              borderRadius: BorderRadius.circular(FileFusionRadii.md),
+              border: Border.all(color: isDark ? const Color(0xFF233246) : const Color(0xFFD6DFEA)),
+            ),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Visual Rendering & Page Actions',
+                        style: Theme.of(context).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.bold),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        'Open in your preferred desktop PDF reader for full layout or process in PDF Studio.',
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: isDark ? FileFusionColors.darkTextSecondary : FileFusionColors.lightTextSecondary,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                if (_activePath != null && widget.onOpenFile != null)
+                  ElevatedButton.icon(
+                    icon: const Icon(Icons.open_in_new_rounded, size: 16),
+                    label: const Text('Open System PDF Reader'),
+                    onPressed: () => widget.onOpenFile?.call(_activePath!),
+                  ),
+                const SizedBox(width: FileFusionSpacing.sm),
+                OutlinedButton.icon(
+                  icon: const Icon(Icons.picture_as_pdf_rounded, size: 16),
+                  label: const Text('PDF Studio (Resize/DPI)'),
+                  onPressed: () => widget.onNavigateStudio?.call(StudioDestination.pdf),
+                ),
+              ],
+            ),
+          ),
           const SizedBox(height: FileFusionSpacing.xl),
+          // If we have extracted page content
+          if (_pdfPages.isNotEmpty) ...[
+            Row(
+              children: [
+                Text(
+                  'Extracted Page Content',
+                  style: Theme.of(context).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.bold),
+                ),
+                const Spacer(),
+                IconButton(
+                  icon: const Icon(Icons.arrow_back_rounded, size: 16),
+                  onPressed: _currentPdfPage > 0 ? () => setState(() => _currentPdfPage--) : null,
+                ),
+                Text(
+                  'Page ${_currentPdfPage + 1} of ${_pdfPages.length}',
+                  style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                ),
+                IconButton(
+                  icon: const Icon(Icons.arrow_forward_rounded, size: 16),
+                  onPressed: _currentPdfPage + 1 < _pdfPages.length ? () => setState(() => _currentPdfPage++) : null,
+                ),
+              ],
+            ),
+            const SizedBox(height: FileFusionSpacing.sm),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(FileFusionSpacing.lg),
+              decoration: BoxDecoration(
+                color: isDark ? const Color(0xFF141C2B) : Colors.white,
+                borderRadius: BorderRadius.circular(FileFusionRadii.md),
+                border: Border.all(color: isDark ? const Color(0xFF243245) : const Color(0xFFE2E8F0)),
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: isDark ? 0.3 : 0.05),
+                    blurRadius: 12,
+                    offset: const Offset(0, 4),
+                  ),
+                ],
+              ),
+              child: SelectableText(
+                _pdfPages[_currentPdfPage],
+                style: TextStyle(
+                  fontSize: 14,
+                  height: 1.6,
+                  color: isDark ? const Color(0xFFE2E8F0) : const Color(0xFF1E293B),
+                ),
+              ),
+            ),
+            const SizedBox(height: FileFusionSpacing.xl),
+          ],
           Text(
             'PDF Document Health & Structure',
             style: Theme.of(context).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.bold),
@@ -1040,7 +1252,7 @@ class _PreviewStudioViewState extends State<PreviewStudioView> {
           ),
           const SizedBox(height: FileFusionSpacing.xl),
           Text(
-            'Extracted Text Stream Preview',
+            'Extracted Raw Text Stream',
             style: Theme.of(context).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.bold),
           ),
           const SizedBox(height: FileFusionSpacing.sm),

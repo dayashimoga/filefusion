@@ -330,7 +330,7 @@ impl UniversalConversionEngine {
     fn convert_epub_or_html_to_pdf_high_fidelity(
         input: &ValidatedSource,
         staged_output: &StagedPath,
-        _req: &ConversionRequest,
+        req: &ConversionRequest,
         assessment: &PreflightAssessment,
         chromium_bin: &std::path::Path,
         runner: &dyn IsolatedProcessRunner,
@@ -363,13 +363,17 @@ impl UniversalConversionEngine {
                 .join(format!("epub_hf_{}", std::process::id()));
             std::fs::create_dir_all(&temp_dir)?;
 
+            let mut page_stats = (0usize, 0usize);
             let run_res = (|| -> FileFusionResult<()> {
-                let html_path = office_epub::unpack_epub_to_printable_html(
-                    &raw_bytes,
-                    &temp_dir,
-                    &ctx.limits,
-                    ctx,
-                )?;
+                let (html_path, total_avail, converted) =
+                    office_epub::unpack_epub_to_printable_html_with_range(
+                        &raw_bytes,
+                        &temp_dir,
+                        req.page_range.as_deref(),
+                        &ctx.limits,
+                        ctx,
+                    )?;
+                page_stats = (total_avail, converted);
                 let inv = adapter.build_invocation(&html_path, staged_output.staged_path());
                 tier2_adapters::execute_tier2_document_tool(
                     runner,
@@ -389,6 +393,20 @@ impl UniversalConversionEngine {
 
             let _ = std::fs::remove_dir_all(&temp_dir);
             run_res?;
+            let mut report = build_fidelity_report(
+                source,
+                FormatId::Pdf,
+                assessment.warnings.clone(),
+                None,
+                None,
+                None,
+            );
+            if page_stats.0 > 0 {
+                report.total_pages_available =
+                    Some(u32::try_from(page_stats.0).unwrap_or(u32::MAX));
+                report.pages_converted = Some(u32::try_from(page_stats.1).unwrap_or(u32::MAX));
+            }
+            return Ok(report);
         }
 
         Ok(build_fidelity_report(
@@ -603,26 +621,31 @@ impl UniversalConversionEngine {
 
         if source == FormatId::Pdf && target == FormatId::Epub {
             let raw_bytes = read_bytes_bounded(&input.path, ctx.limits.max_uncompressed_bytes)?;
-            let epub_bytes = office_epub::convert_pdf_to_epub_bytes(
-                &raw_bytes,
-                req.strip_metadata,
-                &ctx.limits,
-                ctx,
-            )?;
+            let (epub_bytes, total_avail, converted) =
+                office_epub::convert_pdf_to_epub_bytes_with_range(
+                    &raw_bytes,
+                    req.strip_metadata,
+                    req.page_range.as_deref(),
+                    &ctx.limits,
+                    ctx,
+                )?;
             write_and_validate_binary_staged(
                 staged_output.staged_path(),
                 target,
                 &epub_bytes,
                 &ctx.limits,
             )?;
-            return Ok(build_fidelity_report(
+            let mut report = build_fidelity_report(
                 source,
                 target,
                 assessment.warnings.clone(),
                 None,
                 None,
                 None,
-            ));
+            );
+            report.total_pages_available = Some(u32::try_from(total_avail).unwrap_or(u32::MAX));
+            report.pages_converted = Some(u32::try_from(converted).unwrap_or(u32::MAX));
+            return Ok(report);
         }
 
         if is_markup_format(source) && is_markup_format(target) {
@@ -1314,6 +1337,7 @@ mod tests {
             strip_metadata: true,
             preserve_structure: true,
             fail_on_breaking_loss: false,
+            page_range: None,
         };
 
         let fidelity = engine.convert(&source, &staged, &req, &ctx)?;
@@ -1355,6 +1379,7 @@ mod tests {
             strip_metadata: false,
             preserve_structure: true,
             fail_on_breaking_loss: true,
+            page_range: None,
         };
         let arc_fid = engine.convert(&arc_src, &staged_zst, &arc_req, &ctx_arc)?;
         assert_eq!(
@@ -1407,6 +1432,7 @@ mod tests {
             strip_metadata: true,
             preserve_structure: true,
             fail_on_breaking_loss: true,
+            page_range: None,
         };
         let fid = engine.convert(&source, &staged, &req, &ctx)?;
         assert_eq!(fid.source_format, FormatId::Wav);
@@ -1443,6 +1469,7 @@ mod tests {
             strip_metadata: true,
             preserve_structure: true,
             fail_on_breaking_loss: true,
+            page_range: None,
         };
         let fid_html = engine.convert(&src_md, &staged_html, &req_html, &ctx)?;
         assert_eq!(fid_html.headings_preserved, Some(1));
@@ -1468,6 +1495,7 @@ mod tests {
             strip_metadata: false,
             preserve_structure: true,
             fail_on_breaking_loss: true,
+            page_range: None,
         };
         let fid_rt = engine.convert(&src_dirty, &staged_rt, &req_md, &ctx)?;
         assert_eq!(fid_rt.headings_preserved, Some(1));
@@ -1485,6 +1513,7 @@ mod tests {
             strip_metadata: true,
             preserve_structure: false,
             fail_on_breaking_loss: true,
+            page_range: None,
         };
         let fid_txt = engine.convert(&src_md, &staged_txt, &req_txt, &ctx)?;
         assert!(
@@ -1534,6 +1563,7 @@ mod tests {
                     strip_metadata: false,
                     preserve_structure: true,
                     fail_on_breaking_loss: true,
+                    page_range: None,
                 };
                 let fid = engine.convert(&src, &staged, &req, &ctx)?;
                 Ok((staged.promote(CollisionPolicy::OverwriteWithBackup)?, fid))
@@ -1593,6 +1623,7 @@ mod tests {
                     strip_metadata: true,
                     preserve_structure: true,
                     fail_on_breaking_loss: fail_loss,
+                    page_range: None,
                 };
                 let fid = engine.convert(&src, &staged, &req, &ctx)?;
                 Ok((staged.promote(CollisionPolicy::OverwriteWithBackup)?, fid))
@@ -1755,6 +1786,7 @@ mod tests {
             strip_metadata: true,
             preserve_structure: true,
             fail_on_breaking_loss: false,
+            page_range: None,
         };
         assert_eq!(
             UniversalConversionEngine::new_tier1()
@@ -1786,6 +1818,7 @@ mod tests {
                 strip_metadata: true,
                 preserve_structure: true,
                 fail_on_breaking_loss: false,
+                page_range: None,
             };
             let _ = with_tools.convert_with_optional_runner(
                 &v_src,
@@ -1842,6 +1875,7 @@ mod tests {
             strip_metadata: false,
             preserve_structure: true,
             fail_on_breaking_loss: false,
+            page_range: None,
         };
         let outcome = engine.convert(&src, &staged, &req, &ctx)?;
         assert_eq!(outcome.source_format, FormatId::Epub);

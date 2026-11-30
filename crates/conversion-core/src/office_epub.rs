@@ -1940,18 +1940,77 @@ fn sanitize_chapter_style(style_css: &str) -> String {
         .replace("html{", ".epub-chapter{")
 }
 
+/// Parses a 1-based page or chapter range string (e.g. "1-5", "2, 4, 7-10", "all") into 0-based unique sorted indices.
+#[must_use]
+pub fn parse_page_range(range_str: &str, total_items: usize) -> Vec<usize> {
+    if total_items == 0 {
+        return Vec::new();
+    }
+    let trimmed = range_str.trim();
+    if trimmed.is_empty() || trimmed.eq_ignore_ascii_case("all") {
+        return (0..total_items).collect();
+    }
+
+    let mut indices = Vec::new();
+    for part in trimmed.split(',') {
+        let p = part.trim();
+        if p.is_empty() {
+            continue;
+        }
+        if let Some((start_s, end_s)) = p.split_once('-') {
+            let start = start_s.trim().parse::<usize>().unwrap_or(1);
+            let end = end_s.trim().parse::<usize>().unwrap_or(total_items);
+            let s_idx = start.saturating_sub(1).min(total_items);
+            let e_idx = end.min(total_items);
+            if s_idx < e_idx {
+                for i in s_idx..e_idx {
+                    indices.push(i);
+                }
+            }
+        } else if let Ok(num) = p.parse::<usize>() {
+            if num >= 1 && num <= total_items {
+                indices.push(num - 1);
+            }
+        }
+    }
+
+    if indices.is_empty() {
+        return (0..total_items).collect();
+    }
+
+    indices.sort_unstable();
+    indices.dedup();
+    indices
+}
+
 /// Unpacks an EPUB container into a temporary directory and produces a single, combined,
 /// print-ready HTML file referencing unpacked CSS and images with publication print styles.
 ///
 /// # Errors
 /// Returns [`FileFusionError`] on ZIP corruption, security violations, or missing OPF manifests.
-#[allow(clippy::too_many_lines)]
 pub fn unpack_epub_to_printable_html(
     raw_zip: &[u8],
     work_dir: &std::path::Path,
     limits: &ResourceLimits,
     ctx: &JobContext,
 ) -> FileFusionResult<std::path::PathBuf> {
+    unpack_epub_to_printable_html_with_range(raw_zip, work_dir, None, limits, ctx)
+        .map(|(p, _, _)| p)
+}
+
+/// Unpacks an EPUB container with an optional chapter range filter and produces a single, combined,
+/// print-ready HTML file returning `(html_path, total_chapters_available, chapters_converted)`.
+///
+/// # Errors
+/// Returns [`FileFusionError`] on ZIP corruption, security violations, or missing OPF manifests.
+#[allow(clippy::too_many_lines)]
+pub fn unpack_epub_to_printable_html_with_range(
+    raw_zip: &[u8],
+    work_dir: &std::path::Path,
+    page_range: Option<&str>,
+    limits: &ResourceLimits,
+    ctx: &JobContext,
+) -> FileFusionResult<(std::path::PathBuf, usize, usize)> {
     ctx.check_cancelled()?;
     let entries = read_validated_zip_entries(raw_zip, limits, ctx)?;
     reject_xml_entity_bombs(&entries)?;
@@ -2028,11 +2087,21 @@ pub fn unpack_epub_to_printable_html(
         }
     }
 
+    let total_chapters_available = spine_ids.len();
+    let selected_indices = page_range.map_or_else(
+        || (0..total_chapters_available).collect(),
+        |r| parse_page_range(r, total_chapters_available),
+    );
+    let chapters_converted = selected_indices.len();
+
     // 3. Assemble chapters in spine order into a unified HTML document
     let mut css_links = String::new();
     let mut body_sections = String::new();
 
-    for idref in spine_ids {
+    for (idx, idref) in spine_ids.into_iter().enumerate() {
+        if !selected_indices.contains(&idx) {
+            continue;
+        }
         let Some(path) = manifest.get(&idref) else {
             continue;
         };
@@ -2114,6 +2183,9 @@ pub fn unpack_epub_to_printable_html(
             size: letter;
             margin: 15mm 15mm 15mm 15mm;
         }}
+        * {{
+            box-sizing: border-box !important;
+        }}
         html, body {{
             margin: 0 !important;
             padding: 0 !important;
@@ -2127,6 +2199,10 @@ pub fn unpack_epub_to_printable_html(
             font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
             line-height: 1.5;
             color: #111;
+        }}
+        div, p, section, article {{
+            break-inside: auto !important;
+            page-break-inside: auto !important;
         }}
         .epub-chapter {{
             page-break-before: always !important;
@@ -2153,8 +2229,10 @@ pub fn unpack_epub_to_printable_html(
         }}
         img {{
             max-width: 100% !important;
-            height: auto !important;
+            max-height: 85vh !important;
+            object-fit: contain !important;
             page-break-inside: avoid;
+            break-inside: avoid;
         }}
         .epub-chapter:first-child img {{
             max-height: 85vh !important;
@@ -2195,20 +2273,35 @@ pub fn unpack_epub_to_printable_html(
     let html_path = opf_disk_dir.join("full_book.html");
     std::fs::write(&html_path, full_html.as_bytes())?;
 
-    Ok(html_path)
+    Ok((html_path, total_chapters_available, chapters_converted))
 }
 
 /// Converts PDF bytes into an EPUB 3 archive using `lopdf` page and text extraction (`FR-DOC-003`).
 ///
 /// # Errors
 /// Returns [`FileFusionError`] if the PDF is corrupt, encrypted, or empty.
-#[allow(clippy::too_many_lines)]
 pub fn convert_pdf_to_epub_bytes(
     raw_pdf: &[u8],
     strip_metadata: bool,
-    _limits: &ResourceLimits,
+    limits: &ResourceLimits,
     ctx: &JobContext,
 ) -> FileFusionResult<Vec<u8>> {
+    convert_pdf_to_epub_bytes_with_range(raw_pdf, strip_metadata, None, limits, ctx)
+        .map(|(b, _, _)| b)
+}
+
+/// Converts PDF bytes with an optional page range filter into an EPUB 3 archive returning `(epub_bytes, total_pages, pages_converted)`.
+///
+/// # Errors
+/// Returns [`FileFusionError`] if the PDF is corrupt, encrypted, or empty.
+#[allow(clippy::too_many_lines)]
+pub fn convert_pdf_to_epub_bytes_with_range(
+    raw_pdf: &[u8],
+    strip_metadata: bool,
+    page_range: Option<&str>,
+    _limits: &ResourceLimits,
+    ctx: &JobContext,
+) -> FileFusionResult<(Vec<u8>, usize, usize)> {
     ctx.check_cancelled()?;
     if raw_pdf.is_empty() {
         return Err(FileFusionError::new(
@@ -2231,6 +2324,13 @@ pub fn convert_pdf_to_epub_bytes(
             "PDF document contains zero readable pages",
         ));
     }
+
+    let total_pages = pages.len();
+    let selected_indices = page_range.map_or_else(
+        || (0..total_pages).collect(),
+        |r| parse_page_range(r, total_pages),
+    );
+    let pages_converted = selected_indices.len();
 
     let mut blocks = Vec::new();
 
@@ -2256,9 +2356,13 @@ pub fn convert_pdf_to_epub_bytes(
     });
 
     let mut page_num = 1;
-    for num in pages.keys() {
+    let page_keys: Vec<_> = pages.keys().copied().collect();
+    for (idx, num) in page_keys.into_iter().enumerate() {
+        if !selected_indices.contains(&idx) {
+            continue;
+        }
         ctx.check_cancelled()?;
-        let page_text = doc.extract_text(&[*num]).unwrap_or_default();
+        let page_text = doc.extract_text(&[num]).unwrap_or_default();
         let trimmed_page = page_text.trim();
         if trimmed_page.is_empty() {
             page_num += 1;
@@ -2312,5 +2416,21 @@ pub fn convert_pdf_to_epub_bytes(
         blocks,
     };
 
-    build_epub_container(&markup_doc, strip_metadata, ctx)
+    let epub_bytes = build_epub_container(&markup_doc, strip_metadata, ctx)?;
+    Ok((epub_bytes, total_pages, pages_converted))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_parse_page_range_scenarios() {
+        assert_eq!(parse_page_range("", 10), (0..10).collect::<Vec<_>>());
+        assert_eq!(parse_page_range("all", 5), vec![0, 1, 2, 3, 4]);
+        assert_eq!(parse_page_range("1-3, 5", 8), vec![0, 1, 2, 4]);
+        assert_eq!(parse_page_range("2, 4, 6", 6), vec![1, 3, 5]);
+        assert_eq!(parse_page_range("5-20", 8), vec![4, 5, 6, 7]);
+        assert_eq!(parse_page_range("invalid", 4), vec![0, 1, 2, 3]);
+    }
 }

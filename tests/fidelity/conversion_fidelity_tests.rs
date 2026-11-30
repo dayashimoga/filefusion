@@ -116,6 +116,7 @@ fn test_fidelity_markup_hierarchy_and_element_preservation() {
         strip_metadata: false,
         preserve_structure: true,
         fail_on_breaking_loss: false,
+        page_range: None,
     };
 
     let report = manager
@@ -292,6 +293,7 @@ fn test_fidelity_breaking_loss_gate_enforcement() {
         strip_metadata: false,
         preserve_structure: true,
         fail_on_breaking_loss: false,
+        page_range: None,
     };
     manager
         .convert_file(
@@ -312,6 +314,7 @@ fn test_fidelity_breaking_loss_gate_enforcement() {
         strip_metadata: false,
         preserve_structure: true,
         fail_on_breaking_loss: true,
+        page_range: None,
     };
 
     let result = manager.convert_file(
@@ -347,6 +350,7 @@ fn test_fidelity_breaking_loss_gate_enforcement() {
         strip_metadata: false,
         preserve_structure: true,
         fail_on_breaking_loss: false,
+        page_range: None,
     };
 
     let report = manager
@@ -406,6 +410,7 @@ fn test_fidelity_tabular_rfc4180_and_json_yaml_roundtrip() {
         strip_metadata: false,
         preserve_structure: true,
         fail_on_breaking_loss: false,
+        page_range: None,
     };
     manager
         .convert_file(
@@ -431,6 +436,7 @@ fn test_fidelity_tabular_rfc4180_and_json_yaml_roundtrip() {
         strip_metadata: false,
         preserve_structure: true,
         fail_on_breaking_loss: false,
+        page_range: None,
     };
     manager
         .convert_file(
@@ -452,6 +458,7 @@ fn test_fidelity_tabular_rfc4180_and_json_yaml_roundtrip() {
         strip_metadata: false,
         preserve_structure: true,
         fail_on_breaking_loss: false,
+        page_range: None,
     };
     manager
         .convert_file(
@@ -574,6 +581,8 @@ fn test_cross_platform_fidelity_and_preflight_schema_stability() {
         tables_preserved: Some(2),
         links_preserved: Some(6),
         images_preserved: Some(1),
+        total_pages_available: None,
+        pages_converted: None,
         quality: Some(QualityMetrics {
             ssim: Some(0.998),
             psnr_db: Some(48.5),

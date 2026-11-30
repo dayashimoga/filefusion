@@ -4,8 +4,8 @@ import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   group('StudioDestination Enum Tests', () {
-    test('All 15 studios exist with valid metadata', () {
-      expect(StudioDestination.values.length, equals(15));
+    test('All 16 studios exist with valid metadata', () {
+      expect(StudioDestination.values.length, equals(16));
 
       final ids = <String>{};
       for (final dest in StudioDestination.values) {

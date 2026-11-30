@@ -95,6 +95,43 @@ abstract class FileFusionTheme {
           vertical: FileFusionSpacing.sm,
         ),
       ),
+      chipTheme: ChipThemeData(
+        backgroundColor: FileFusionColors.darkSurfaceCard,
+        selectedColor: FileFusionColors.darkPrimary,
+        disabledColor: FileFusionColors.darkSurface,
+        labelStyle: textTheme.bodySmall?.copyWith(color: FileFusionColors.darkTextPrimary, fontWeight: FontWeight.w500),
+        secondaryLabelStyle: textTheme.bodySmall?.copyWith(color: Colors.black, fontWeight: FontWeight.w600),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+        shape: const RoundedRectangleBorder(
+          borderRadius: FileFusionRadii.radiusSm,
+          side: BorderSide(color: FileFusionColors.darkBorder),
+        ),
+      ),
+      switchTheme: SwitchThemeData(
+        thumbColor: WidgetStateProperty.resolveWith((states) {
+          if (states.contains(WidgetState.selected)) return FileFusionColors.darkPrimary;
+          return FileFusionColors.darkTextSecondary;
+        }),
+        trackColor: WidgetStateProperty.resolveWith((states) {
+          if (states.contains(WidgetState.selected)) return FileFusionColors.darkPrimary.withValues(alpha: 0.35);
+          return FileFusionColors.darkSurfaceCard;
+        }),
+      ),
+      segmentedButtonTheme: SegmentedButtonThemeData(
+        style: ButtonStyle(
+          backgroundColor: WidgetStateProperty.resolveWith((states) {
+            if (states.contains(WidgetState.selected)) {
+              return FileFusionColors.darkPrimary.withValues(alpha: 0.2);
+            }
+            return FileFusionColors.darkSurfaceCard;
+          }),
+          foregroundColor: WidgetStateProperty.resolveWith((states) {
+            if (states.contains(WidgetState.selected)) return FileFusionColors.darkPrimary;
+            return FileFusionColors.darkTextSecondary;
+          }),
+          side: WidgetStateProperty.all(const BorderSide(color: FileFusionColors.darkBorder)),
+        ),
+      ),
     );
   }
 
@@ -186,6 +223,44 @@ abstract class FileFusionTheme {
         contentPadding: EdgeInsets.symmetric(
           horizontal: FileFusionSpacing.md,
           vertical: FileFusionSpacing.sm,
+        ),
+      ),
+      chipTheme: ChipThemeData(
+        backgroundColor: FileFusionColors.lightSurfaceCard,
+        selectedColor: FileFusionColors.lightPrimary,
+        disabledColor: FileFusionColors.lightSurface,
+        labelStyle:
+            textTheme.bodySmall?.copyWith(color: FileFusionColors.lightTextPrimary, fontWeight: FontWeight.w500),
+        secondaryLabelStyle: textTheme.bodySmall?.copyWith(color: Colors.white, fontWeight: FontWeight.w600),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+        shape: const RoundedRectangleBorder(
+          borderRadius: FileFusionRadii.radiusSm,
+          side: BorderSide(color: FileFusionColors.lightBorder),
+        ),
+      ),
+      switchTheme: SwitchThemeData(
+        thumbColor: WidgetStateProperty.resolveWith((states) {
+          if (states.contains(WidgetState.selected)) return FileFusionColors.lightPrimary;
+          return FileFusionColors.lightTextSecondary;
+        }),
+        trackColor: WidgetStateProperty.resolveWith((states) {
+          if (states.contains(WidgetState.selected)) return FileFusionColors.lightPrimary.withValues(alpha: 0.35);
+          return FileFusionColors.lightSurfaceCard;
+        }),
+      ),
+      segmentedButtonTheme: SegmentedButtonThemeData(
+        style: ButtonStyle(
+          backgroundColor: WidgetStateProperty.resolveWith((states) {
+            if (states.contains(WidgetState.selected)) {
+              return FileFusionColors.lightPrimary.withValues(alpha: 0.15);
+            }
+            return FileFusionColors.lightSurfaceCard;
+          }),
+          foregroundColor: WidgetStateProperty.resolveWith((states) {
+            if (states.contains(WidgetState.selected)) return FileFusionColors.lightPrimary;
+            return FileFusionColors.lightTextSecondary;
+          }),
+          side: WidgetStateProperty.all(const BorderSide(color: FileFusionColors.lightBorder)),
         ),
       ),
     );

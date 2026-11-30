@@ -122,6 +122,23 @@ pub struct ConversionRequest {
     pub preserve_structure: bool,
     /// Abort before conversion if any [`FidelitySeverity::BreakingLoss`] warning arises.
     pub fail_on_breaking_loss: bool,
+    /// Optional page range filter (e.g. "1-5", "2,4,7-10") for multi-page documents or chapters.
+    #[serde(default)]
+    pub page_range: Option<String>,
+}
+
+impl ConversionRequest {
+    /// Creates a baseline conversion request targeting `target_format`.
+    #[must_use]
+    pub const fn new(target_format: FormatId) -> Self {
+        Self {
+            target_format,
+            strip_metadata: false,
+            preserve_structure: true,
+            fail_on_breaking_loss: false,
+            page_range: None,
+        }
+    }
 }
 
 /// Quantitative post-conversion structural and visual preservation report (`FR-FID-001`).
@@ -143,6 +160,12 @@ pub struct ConversionFidelityReport {
     pub links_preserved: Option<u32>,
     /// Embedded image count preserved.
     pub images_preserved: Option<u32>,
+    /// Total pages or chapters available in source document.
+    #[serde(default)]
+    pub total_pages_available: Option<u32>,
+    /// Total pages or chapters converted into target document.
+    #[serde(default)]
+    pub pages_converted: Option<u32>,
     /// Optional perceptual/lossless quality score.
     pub quality: Option<QualityMetrics>,
 }

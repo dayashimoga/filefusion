@@ -16,6 +16,13 @@ enum StudioDestination {
     description: 'Interactive viewer and reader for EPUB, PDF, images, code, and documents',
     icon: Icons.preview_rounded,
   ),
+  jobs(
+    id: 'jobs',
+    title: 'Jobs & Queue',
+    shortName: 'Jobs',
+    description: 'Active conversion queue, real-time job progress, batch tracking, cancellation',
+    icon: Icons.task_alt_rounded,
+  ),
   convert(
     id: 'convert',
     title: 'Convert',

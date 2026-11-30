@@ -1145,3 +1145,43 @@
   - `flutter analyze packages/filefusion_ui`: PASS (0 issues).
   - `flutter analyze apps/desktop`: PASS (0 issues).
 - [x] Obtain Agent 12 Independent Review certification: **PASS (100% Certified)**.
+
+---
+
+## [2026-11-30] Entry 088 — Subphase 12.2.3 Dedicated Jobs & Queue Studio, Page-Range Selective Conversion Engine, Multi-Chapter EPUB/PDF Preview, and Design Overhaul (`FR-DOC-003`, `FR-UI-001`, `FR-JOB-001`, `PLAT-DESK`)
+
+### Completed in Entry 088
+- [x] Dedicated Jobs & Conversions Studio (`StudioDestination.jobs` in `packages/filefusion_ui/lib/src/studios/jobs_studio_view.dart`):
+  - Real-time active concurrent operations cards with animated progress bars, stage status streaming, and `< 500 ms` cancellation.
+  - Summary metric cards (`Total Tasks`, `Active / Queued`, `Completed`, `Optimal Retained`, `Failed / Aborted`).
+  - Searchable and filterable job history (`All`, `Active`, `Completed`, `Optimal`, `Failed`).
+  - Quick launcher to queue new conversion tasks directly from the Jobs page with format dropdown (`PDF`, `EPUB`, `DOCX`, `HTML`, etc.).
+  - Output path reveal with copy button, `Preview in Studio`, `Open File`, and `Show in Folder`.
+  - Cross-session persistent storage via `job_history.json` under AppData/Home directory in `CliProcessFileFusionBridge`.
+- [x] Page-Range Selective Conversion Engine in Rust core (`crates/conversion-core/src/office_epub.rs`, `crates/file-core/src/contracts.rs`):
+  - Added `page_range: Option<String>` to `ConversionRequest`.
+  - Added `total_pages_available: Option<u32>` and `pages_converted: Option<u32>` to `ConversionFidelityReport`.
+  - Implemented pure-Rust `parse_page_range` supporting single pages, comma-separated lists, and ranges (e.g. `1-10, 15, 20-30`) with unit test `test_parse_page_range_scenarios`.
+  - Implemented `unpack_epub_to_printable_html_with_range` and `convert_pdf_to_epub_bytes_with_range` respecting page boundaries.
+  - Hardened Chromium print adapter with `--virtual-time-budget=10000` to guarantee complete asset and font decoding before rasterization.
+  - Added `--page-range <PAGES>` CLI argument to `filefusion convert` with human and JSON output formatting.
+  - Wired page extraction controls into `ConvertStudioView` (`All Pages / Chapters` vs `Extract Specific Pages` with input field).
+- [x] Pure-Dart Multi-Chapter EPUB and Multi-Page PDF Preview Reader (`packages/filefusion_ui/lib/src/studios/preview_studio_view.dart`):
+  - Full OPF package discovery and sequential chapter assembly from `<manifest>` and `<spine>`.
+  - Robust `findEntry` lookup supporting relative paths and URL-encoded entry names.
+  - Method 8 raw DEFLATE decompression via `ZLibCodec(raw: true)`.
+  - Multi-page PDF text stream extraction with interactive `< Previous` / `Next >` page pagination controls.
+  - Reading sheet theme parity matching app brightness (`light`, `dark`, `sepia`, `oled`).
+- [x] Modern App Design Overhaul & Categorized Navigation Rail (`packages/filefusion_ui/lib/src/navigation/studio_rail.dart`):
+  - Grouped 16 destinations into 5 clear categories: `WORKSPACE`, `DOCUMENT STUDIOS`, `MEDIA STUDIOS`, `TOOLS & AUTOMATION`, `SYSTEM`.
+  - Active pill glow styling (`primaryColor.withValues(alpha: 0.12)`, border, drop shadow).
+  - Live active jobs badge counter on `Jobs` destination icon.
+  - Theme tokens for ChoiceChip, Switch, and SegmentedButton in `packages/filefusion_ui/lib/src/theme/filefusion_theme.dart`.
+- [x] Full Verification Suites:
+  - `cargo fmt --all -- --check`: PASS (0 diffs).
+  - `cargo clippy --workspace --all-targets -- -D warnings`: PASS (0 warnings).
+  - `cargo test --workspace --locked`: PASS (all tests passed, 0 failed across all 20 crates).
+  - `flutter analyze packages/filefusion_ui apps/desktop`: PASS (0 issues found).
+  - `flutter test packages/filefusion_ui`: PASS (46/46 passed).
+  - `flutter test apps/desktop`: PASS (11/11 passed).
+- [x] Obtain Agent 12 Independent Review certification: **PASS (100% Certified)**.

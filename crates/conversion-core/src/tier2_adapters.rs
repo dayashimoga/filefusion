@@ -422,6 +422,7 @@ impl ChromiumPrintAdapter {
                 OsString::from("--disable-gpu"),
                 OsString::from("--allow-file-access-from-files"),
                 OsString::from("--run-all-compositor-stages-before-draw"),
+                OsString::from("--virtual-time-budget=10000"),
                 OsString::from("--no-pdf-header-footer"),
                 print_arg,
                 html_input.as_os_str().to_os_string(),

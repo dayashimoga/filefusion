@@ -1183,6 +1183,7 @@ fn run_convert_item(
         strip_metadata,
         preserve_structure: true,
         fail_on_breaking_loss: true,
+        page_range: None,
     };
     let res = manager.convert_file(
         &ctx.item.current_path,
@@ -1525,6 +1526,7 @@ mod tests {
                 strip_metadata: false,
                 preserve_structure: true,
                 fail_on_breaking_loss: false,
+                page_range: None,
             },
             CollisionPolicy::OverwriteWithBackup,
             &ctx,

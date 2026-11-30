@@ -232,8 +232,16 @@ class _ConvertStudioViewState extends State<ConvertStudioView> {
   bool _embedFonts = true;
   bool _ocrFallback = false;
   bool _linearize = true;
+  bool _customPageRange = false;
+  final TextEditingController _pageRangeController = TextEditingController();
 
   final _formats = ['PDF', 'DOCX', 'XLSX', 'PPTX', 'EPUB', 'HTML', 'Markdown', 'TXT', 'CSV'];
+
+  @override
+  void dispose() {
+    _pageRangeController.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -317,6 +325,81 @@ class _ConvertStudioViewState extends State<ConvertStudioView> {
             ),
           ),
           const SizedBox(height: FileFusionSpacing.lg),
+          // Page & Chapter Extraction Range
+          Container(
+            padding: const EdgeInsets.all(FileFusionSpacing.md),
+            decoration: BoxDecoration(
+              color: isDark ? FileFusionColors.darkSurfaceCard : FileFusionColors.lightSurfaceCard,
+              borderRadius: FileFusionRadii.radiusSm,
+              border: Border.all(
+                color: isDark ? FileFusionColors.darkBorder : FileFusionColors.lightBorder,
+              ),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    const Icon(Icons.auto_stories_rounded, size: 18),
+                    const SizedBox(width: FileFusionSpacing.xs),
+                    Expanded(
+                      child: Text(
+                        'Document Scope & Page Extraction',
+                        style: theme.textTheme.titleSmall,
+                      ),
+                    ),
+                    Text(
+                      _customPageRange ? 'Custom Selection' : 'Entire Document',
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w600,
+                        color: isDark ? FileFusionColors.darkPrimary : FileFusionColors.lightPrimary,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: FileFusionSpacing.xs),
+                Text(
+                  'Convert the complete document or extract only specific page numbers / chapters.',
+                  style: theme.textTheme.bodySmall,
+                ),
+                const SizedBox(height: FileFusionSpacing.md),
+                Row(
+                  children: [
+                    ChoiceChip(
+                      label: const Text('All Pages / Chapters'),
+                      selected: !_customPageRange,
+                      onSelected: (val) {
+                        if (val) setState(() => _customPageRange = false);
+                      },
+                    ),
+                    const SizedBox(width: FileFusionSpacing.sm),
+                    ChoiceChip(
+                      label: const Text('Extract Specific Pages'),
+                      selected: _customPageRange,
+                      onSelected: (val) {
+                        if (val) setState(() => _customPageRange = true);
+                      },
+                    ),
+                  ],
+                ),
+                if (_customPageRange) ...[
+                  const SizedBox(height: FileFusionSpacing.md),
+                  TextField(
+                    controller: _pageRangeController,
+                    decoration: const InputDecoration(
+                      labelText: 'Page or Chapter Numbers',
+                      hintText: 'e.g. 1-10, 15, 20-30',
+                      helperText:
+                          'Extracts and compiles only the selected pages or chapters into the destination file.',
+                      prefixIcon: Icon(Icons.filter_list_rounded, size: 18),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          const SizedBox(height: FileFusionSpacing.lg),
           // Options
           SwitchListTile(
             title: const Text('Embed Fonts & Vector Assets'),
@@ -339,7 +422,9 @@ class _ConvertStudioViewState extends State<ConvertStudioView> {
           const SizedBox(height: FileFusionSpacing.xl),
           ElevatedButton.icon(
             onPressed: () {
-              widget.onActionTriggered?.call('convert_to_${_targetFormat.toLowerCase()}');
+              final range = _customPageRange ? _pageRangeController.text.trim() : '';
+              final query = range.isNotEmpty ? '?page_range=${Uri.encodeComponent(range)}' : '';
+              widget.onActionTriggered?.call('convert_to_${_targetFormat.toLowerCase()}$query');
             },
             icon: const Icon(Icons.play_arrow_rounded),
             label: Text('Convert ${widget.inspectedFiles.length} File(s) to $_targetFormat'),

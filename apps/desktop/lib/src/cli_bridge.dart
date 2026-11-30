@@ -62,7 +62,51 @@ class CliProcessFileFusionBridge implements FileFusionBridge {
   @override
   Future<void> initCore({String? dbPath, FrbResourceLimits? limits}) async {
     _limits = limits ?? const FrbResourceLimits();
+    _loadHistoryFromDisk();
     _isInitialized = true;
+  }
+
+  File? _resolveHistoryFile() {
+    try {
+      String? baseDir;
+      if (Platform.isWindows) {
+        baseDir = Platform.environment['APPDATA'] ?? Platform.environment['LOCALAPPDATA'];
+      } else {
+        baseDir = Platform.environment['HOME'];
+      }
+      if (baseDir != null && baseDir.isNotEmpty) {
+        final folder = Directory('$baseDir/FileFusion');
+        if (!folder.existsSync()) {
+          folder.createSync(recursive: true);
+        }
+        return File('${folder.path}/job_history.json');
+      }
+    } catch (_) {}
+    return null;
+  }
+
+  void _loadHistoryFromDisk() {
+    try {
+      final f = _resolveHistoryFile();
+      if (f != null && f.existsSync()) {
+        final content = f.readAsStringSync();
+        final list = jsonDecode(content) as List<dynamic>;
+        _history.clear();
+        for (final item in list) {
+          _history.add(FrbJobSummary.fromJson(item as Map<String, dynamic>));
+        }
+      }
+    } catch (_) {}
+  }
+
+  void _saveHistoryToDisk() {
+    try {
+      final f = _resolveHistoryFile();
+      if (f != null) {
+        final data = jsonEncode(_history.map((j) => j.toJson()).toList());
+        f.writeAsStringSync(data);
+      }
+    } catch (_) {}
   }
 
   @override
@@ -232,6 +276,7 @@ class CliProcessFileFusionBridge implements FileFusionBridge {
         errorMessage: null,
       ),
     );
+    _saveHistoryToDisk();
 
     var successCount = 0;
     String? lastOutputPath;
@@ -368,6 +413,7 @@ class CliProcessFileFusionBridge implements FileFusionBridge {
         } else {
           _history.insert(0, finalSummary);
         }
+        _saveHistoryToDisk();
       }
 
       yield FrbProgressEvent(
@@ -402,6 +448,7 @@ class CliProcessFileFusionBridge implements FileFusionBridge {
         outputPath: cur.outputPath,
         errorMessage: 'Operation cancelled by user',
       );
+      _saveHistoryToDisk();
     }
     if (proc != null) {
       return proc.kill(ProcessSignal.sigterm);
@@ -493,7 +540,11 @@ class CliProcessFileFusionBridge implements FileFusionBridge {
     // 3. Format Conversion
     if (baseAction.startsWith('convert_to_')) {
       final target = baseAction.replaceFirst('convert_to_', '');
-      return ['convert', inputPath, '--to', target, '--json'];
+      final args = ['convert', inputPath, '--to', target, '--json'];
+      if (queryParams.containsKey('page_range') && queryParams['page_range']!.trim().isNotEmpty) {
+        args.addAll(['--page-range', queryParams['page_range']!.trim()]);
+      }
+      return args;
     }
 
     // 4. Archive Operations

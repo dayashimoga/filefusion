@@ -16,6 +16,23 @@
 
 ## Subphase Execution Log
 
+### Subphase 12.2.3 — Dedicated Jobs & Queue Studio, Page-Range Selective Conversion Engine, Multi-Chapter EPUB/PDF Preview, and Design Overhaul (`FR-DOC-003`, `FR-UI-001`, `FR-JOB-001`, `PLAT-DESK`)
+
+| **Field** | **Detail** |
+| :--- | :--- |
+| **Stage** | Stage 12 — Release & Distribution (`v1.0-GA`) |
+| **Phase** | Phase 12.2 — Post-GA Production Hardening & High-Fidelity Studio Overhaul |
+| **Subphase** | `12.2.3` — Dedicated Jobs & Queue Studio, Page-Range Selective Conversion Engine, Multi-Chapter EPUB/PDF Preview, and Design Overhaul (`FR-DOC-003`, `FR-UI-001`, `FR-JOB-001`, `PLAT-DESK`) |
+| **Status** | `COMPLETE` (Certified Production Ready) |
+| **Assigned Agents** | Agent 4 (Document & Conversion Engineer), Agent 5 (Flutter Engineer), Agent 7 (UI/UX Designer), Agent 8 (QA & Automation Engineer), Agent 12 (Independent Reviewer) |
+| **Planned Maximum Duration** | 4 hours |
+| **Actual Duration** | ~45 minutes |
+| **Acceptance Criteria** | 1. Implement dedicated `JobsStudioView` (`StudioDestination.jobs`) in UI Kit with real-time concurrent job tracking, animated progress bars, stage status streaming, cooperative cancellation (< 500 ms), and persistent disk storage in `job_history.json` across app reloads.<br>2. Implement page-range selective conversion engine in Rust core (`office_epub.rs`, `contracts.rs`, `lib.rs`): `parse_page_range`, `--page-range` CLI argument, Chromium budget expansion (`--virtual-time-budget=10000`), breaking-avoid CSS rules, and page telemetry in `ConversionFidelityReport` (`total_pages_available`, `pages_converted`).<br>3. Fix EPUB & PDF preview reading: OPF container/manifest/spine chapter extraction, Method 8 raw DEFLATE decompression, multi-page PDF navigation, and light/dark reading sheet theme parity.<br>4. App design overhaul: Categorized navigation rail (`WORKSPACE`, `DOCUMENT STUDIOS`, `MEDIA STUDIOS`, `TOOLS & AUTOMATION`, `SYSTEM`), active pill glow indicators, live badge counter on Jobs destination, and high-contrast styling.<br>5. Full verification suite: Rust workspace tests (100% passed across all 20 crates), 0 clippy warnings (`-D warnings`), 0 cargo fmt differences, Flutter UI kit (all 46 passed), Flutter Desktop (all 11 passed), Dart analyze (0 issues). |
+| **Test Results** | `cargo fmt --all -- --check`: PASS (0 diffs); `cargo clippy --workspace --all-targets -- -D warnings`: PASS (0 warnings across workspace); `cargo test --workspace --locked`: PASS (all tests passed, 0 failed); `flutter analyze packages/filefusion_ui apps/desktop`: PASS (0 issues found); `packages/filefusion_ui` tests: PASS (46 passed, 0 failed); `apps/desktop` tests: PASS (11 passed, 0 failed); Agent 12 Independent Review: **PASS** (100% compliant, 0 blocking defects, 0 fake implementations, contract verified). |
+| **Files Changed** | `crates/file-core/src/contracts.rs`, `crates/conversion-core/src/{lib.rs,office_epub.rs,preflight.rs,tier2_adapters.rs}`, `crates/job-manager/src/{lib.rs,workflow_executor.rs}`, `apps/cli/src/{main.rs,stage6_cmds.rs}`, `tests/fidelity/conversion_fidelity_tests.rs`, `packages/filefusion_ui/lib/{filefusion_ui.dart,src/navigation/studio_destination.dart,src/navigation/studio_rail.dart,src/shell/filefusion_shell.dart,src/studios/jobs_studio_view.dart,src/studios/preview_studio_view.dart,src/studios/studio_views.dart,src/theme/filefusion_theme.dart,src/controllers/filefusion_controller.dart}`, `apps/desktop/lib/src/{cli_bridge.dart,desktop_shell_host.dart}`, `packages/filefusion_ui/test/{navigation_test.dart,core_controller_test.dart}`, `docs/PROGRESS.md`, `TODO.md`, `CHANGELOG.md` |
+| **Commit Reference** | Pending commit |
+| **Outstanding Issues** | None |
+
 ### Subphase 12.1.2 — High-Fidelity EPUB/HTML-to-PDF Engine, Integrated Preview & Reader Modal, and Real-Time History & Jobs Hub (`FR-DOC-003`, `FR-UI-001`, `FR-JOB-001`, `PLAT-DESK`)
 
 | **Field** | **Detail** |
