@@ -18,6 +18,7 @@ class DesktopProgressBanner extends StatelessWidget {
     this.onDismiss,
     this.onOpenFile,
     this.onShowInFolder,
+    this.onPreview,
   });
 
   final String jobId;
@@ -32,6 +33,7 @@ class DesktopProgressBanner extends StatelessWidget {
   final VoidCallback? onDismiss;
   final VoidCallback? onOpenFile;
   final VoidCallback? onShowInFolder;
+  final VoidCallback? onPreview;
 
   @override
   Widget build(BuildContext context) {
@@ -162,6 +164,19 @@ class DesktopProgressBanner extends StatelessWidget {
                   ),
                 ),
               ] else ...[
+                if (onPreview != null && !hasError) ...[
+                  ElevatedButton.icon(
+                    onPressed: onPreview,
+                    icon: const Icon(Icons.preview_rounded, size: 14),
+                    label: const Text('Preview', style: TextStyle(fontSize: 11)),
+                    style: ElevatedButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                      minimumSize: Size.zero,
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    ),
+                  ),
+                  const SizedBox(width: FileFusionSpacing.xs),
+                ],
                 if (onOpenFile != null && !hasError)
                   TextButton.icon(
                     onPressed: onOpenFile,

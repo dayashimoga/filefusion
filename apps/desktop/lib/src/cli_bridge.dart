@@ -214,6 +214,25 @@ class CliProcessFileFusionBridge implements FileFusionBridge {
       return;
     }
 
+    final startTime = DateTime.now().millisecondsSinceEpoch;
+    // Register active job in memory history immediately
+    _history.removeWhere((j) => j.jobId == request.jobId);
+    _history.insert(
+      0,
+      FrbJobSummary(
+        jobId: request.jobId,
+        action: request.action,
+        status: 'Processing',
+        totalItems: total,
+        successfulItems: 0,
+        failedItems: 0,
+        createdAtEpochMs: startTime,
+        completedAtEpochMs: null,
+        outputPath: null,
+        errorMessage: null,
+      ),
+    );
+
     var successCount = 0;
     String? lastOutputPath;
     bool lastWasNoOp = false;
@@ -327,6 +346,31 @@ class CliProcessFileFusionBridge implements FileFusionBridge {
         stageText = isLast ? 'Completed Successfully' : 'Processed item ${i + 1} of $total';
       }
 
+      if (isLast) {
+        final jobStatus = successCount == total
+            ? (lastWasNoOp ? 'Retained (Optimal)' : 'Completed')
+            : (successCount > 0 ? 'Partial' : 'Failed');
+
+        final summaryIdx = _history.indexWhere((j) => j.jobId == request.jobId);
+        final finalSummary = FrbJobSummary(
+          jobId: request.jobId,
+          action: request.action,
+          status: jobStatus,
+          totalItems: total,
+          successfulItems: successCount,
+          failedItems: total - successCount,
+          createdAtEpochMs: startTime,
+          completedAtEpochMs: DateTime.now().millisecondsSinceEpoch,
+          outputPath: lastWasNoOp ? null : (itemOutputPath ?? lastOutputPath),
+          errorMessage: lastError?.message,
+        );
+        if (summaryIdx >= 0) {
+          _history[summaryIdx] = finalSummary;
+        } else {
+          _history.insert(0, finalSummary);
+        }
+      }
+
       yield FrbProgressEvent(
         jobId: request.jobId,
         stage: stageText,
@@ -339,32 +383,27 @@ class CliProcessFileFusionBridge implements FileFusionBridge {
         error: itemError,
       );
     }
-
-    // Persist summary into memory history
-    final jobStatus = successCount == total
-        ? (lastWasNoOp ? 'Retained (Optimal)' : 'Completed')
-        : (successCount > 0 ? 'Partial' : 'Failed');
-
-    _history.insert(
-      0,
-      FrbJobSummary(
-        jobId: request.jobId,
-        action: request.action,
-        status: jobStatus,
-        totalItems: total,
-        successfulItems: successCount,
-        failedItems: total - successCount,
-        createdAtEpochMs: DateTime.now().millisecondsSinceEpoch - 500,
-        completedAtEpochMs: DateTime.now().millisecondsSinceEpoch,
-        outputPath: lastWasNoOp ? null : lastOutputPath,
-        errorMessage: lastError?.message,
-      ),
-    );
   }
 
   @override
   Future<bool> cancelJob(String jobId) async {
     final proc = _activeProcesses.remove(jobId);
+    final summaryIdx = _history.indexWhere((j) => j.jobId == jobId);
+    if (summaryIdx >= 0) {
+      final cur = _history[summaryIdx];
+      _history[summaryIdx] = FrbJobSummary(
+        jobId: cur.jobId,
+        action: cur.action,
+        status: 'Cancelled',
+        totalItems: cur.totalItems,
+        successfulItems: cur.successfulItems,
+        failedItems: cur.totalItems - cur.successfulItems,
+        createdAtEpochMs: cur.createdAtEpochMs,
+        completedAtEpochMs: DateTime.now().millisecondsSinceEpoch,
+        outputPath: cur.outputPath,
+        errorMessage: 'Operation cancelled by user',
+      );
+    }
     if (proc != null) {
       return proc.kill(ProcessSignal.sigterm);
     }

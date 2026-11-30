@@ -229,6 +229,26 @@ const TIER2_TOOL_SPECS: &[Tier2ToolSpec] = &[
         ],
         install_hint: "Install 7-Zip (`7z`) on PATH for encrypted 7z volumes and solid LZMA2 packing.",
     },
+    Tier2ToolSpec {
+        tool_id: "tier2-chromium",
+        executable_names: &[
+            "msedge",
+            "chrome",
+            "google-chrome",
+            "chromium",
+            "chromium-browser",
+        ],
+        version_flag: "--version",
+        license_class: LicenseClass::Permissive,
+        spdx: "BSD-3-Clause",
+        supported_formats: &[
+            FormatId::Epub,
+            FormatId::Html,
+            FormatId::Markdown,
+            FormatId::Pdf,
+        ],
+        install_hint: "Install Microsoft Edge, Google Chrome, or Chromium for headless high-fidelity publication-quality PDF printing.",
+    },
 ];
 
 fn tier1_entries() -> Vec<CapabilityEntry> {
@@ -427,9 +447,39 @@ impl CapabilityRegistry {
     /// Probes all Tier 1 built-in engines and Tier 2 external binaries on the host `PATH`.
     #[must_use]
     pub fn discover() -> Self {
-        let search_dirs: Vec<PathBuf> = std::env::var_os("PATH")
+        let mut search_dirs: Vec<PathBuf> = std::env::var_os("PATH")
             .map(|paths| std::env::split_paths(&paths).collect())
             .unwrap_or_default();
+
+        #[cfg(target_os = "windows")]
+        {
+            if let Some(pf86) = std::env::var_os("ProgramFiles(x86)") {
+                let base = PathBuf::from(pf86);
+                search_dirs.push(base.join(r"Microsoft\Edge\Application"));
+                search_dirs.push(base.join(r"Google\Chrome\Application"));
+            }
+            if let Some(pf) = std::env::var_os("ProgramFiles") {
+                let base = PathBuf::from(pf);
+                search_dirs.push(base.join(r"Microsoft\Edge\Application"));
+                search_dirs.push(base.join(r"Google\Chrome\Application"));
+            }
+            if let Some(local_app) = std::env::var_os("LOCALAPPDATA") {
+                let base = PathBuf::from(local_app);
+                search_dirs.push(base.join(r"Microsoft\Edge\Application"));
+                search_dirs.push(base.join(r"Google\Chrome\Application"));
+            }
+        }
+
+        #[cfg(target_os = "macos")]
+        {
+            search_dirs.push(PathBuf::from(
+                "/Applications/Microsoft Edge.app/Contents/MacOS",
+            ));
+            search_dirs.push(PathBuf::from(
+                "/Applications/Google Chrome.app/Contents/MacOS",
+            ));
+        }
+
         Self::discover_with_options(&search_dirs, true)
     }
 
@@ -548,8 +598,8 @@ mod tests {
         assert_eq!(report.capabilities[0].id, "file-core-workspace");
         assert_eq!(report.capabilities[0].tier, EngineTier::Tier1BuiltIn);
         assert!(report.capabilities[0].available);
-        assert_eq!(report.tool_availability.len(), 7);
-        assert_eq!(report.capabilities.len(), 10);
+        assert_eq!(report.tool_availability.len(), 8);
+        assert_eq!(report.capabilities.len(), 11);
     }
 
     #[test]

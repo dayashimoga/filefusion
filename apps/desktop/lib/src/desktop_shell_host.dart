@@ -208,6 +208,16 @@ class _FileFusionDesktopHomeState extends State<FileFusionDesktopHome> {
     } catch (_) {}
   }
 
+  void _handlePreviewFile(String? path) {
+    if (path == null || path.isEmpty) return;
+    FilePreviewModal.show(
+      context,
+      filePath: path,
+      onOpenFile: () => _handleOpenFile(path),
+      onShowInFolder: () => _handleShowInFolder(path),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
@@ -265,6 +275,8 @@ class _FileFusionDesktopHomeState extends State<FileFusionDesktopHome> {
               onOpenFile: _handleOpenFile,
               onShowInFolder: _handleShowInFolder,
               onClearHistory: widget.coreController.clearHistory,
+              onPreviewFile: _handlePreviewFile,
+              onRefreshHistory: () => widget.coreController.refreshHistory(),
             ),
             // Floating Real-Time Batch Progress Overlay & Completion Banner
             if (_activeJobId != null)
@@ -283,6 +295,9 @@ class _FileFusionDesktopHomeState extends State<FileFusionDesktopHome> {
                   isNoOp: _isNoOp,
                   onCancel: _handleCancelJob,
                   onDismiss: _handleDismissBanner,
+                  onPreview: _lastOutputPath != null
+                      ? () => _handlePreviewFile(_lastOutputPath)
+                      : null,
                   onOpenFile: _lastOutputPath != null
                       ? () => _handleOpenFile(_lastOutputPath)
                       : null,

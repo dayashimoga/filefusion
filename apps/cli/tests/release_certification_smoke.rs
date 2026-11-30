@@ -83,7 +83,7 @@ fn release_certification_doctor_diagnostics_all_capabilities() {
     assert!(capabilities.is_array(), "capabilities must be an array");
     let cap_items = capabilities.as_array().expect("array of capabilities");
 
-    // All 10 capability engines and external adapters must be queried by the doctor
+    // All 11 capability engines and external adapters must be queried by the doctor
     let expected_capabilities = [
         "file-core-workspace",
         "file-core-inspection",
@@ -95,6 +95,7 @@ fn release_certification_doctor_diagnostics_all_capabilities() {
         "tier2-pandoc",
         "tier2-calibre",
         "tier2-7z",
+        "tier2-chromium",
     ];
 
     for cap in expected_capabilities {

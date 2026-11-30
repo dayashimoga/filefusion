@@ -928,3 +928,18 @@
 - **Fixed:** Eliminated error masking in `apps/desktop/lib/src/desktop_progress_banner.dart` and `desktop_shell_host.dart`: batch failures now render explicit danger-colored error cards with remediation tips, reserving "Original retained untouched" strictly for genuine no-op optimization results when `error == null`.
 - **Added:** Implemented dedicated `HistoryStudioView` in `packages/filefusion_ui/lib/src/studios/studio_views.dart` with 4 KPI summary cards (Total, Completed, Optimal, Failed), search input, status filter chips, rich transaction audit cards, and native OS "Open File" / "Show in Folder" integration.
 - **Changed:** Verified 100% test pass rate across Rust workspace (`cargo test --workspace --locked`), Flutter UI Kit (42/42), Flutter Desktop (11/11), clean formatting (`cargo fmt --all -- --check`), 0 Clippy warnings (`cargo clippy --workspace --all-targets -- -D warnings`), and Agent 12 Independent Review **PASS**.
+
+---
+
+## [1.0.1-ci.11] — 2026-11-30
+
+### High-Fidelity EPUB/HTML-to-PDF Engine, Integrated Preview & Reader Modal, and Real-Time History & Jobs Hub
+- **Added:** Implemented high-fidelity EPUB and HTML to PDF conversion engine via headless Chromium / Microsoft Edge integration (`crates/codec-registry/src/lib.rs`, `crates/conversion-core/src/tier2_adapters.rs`, `crates/conversion-core/src/office_epub.rs`).
+- **Added:** Registered `tier2-chromium` tool spec supporting `msedge`, `chrome`, `google-chrome`, `chromium`, `chromium-browser` with automatic standard application folder discovery on Windows and macOS.
+- **Added:** Implemented `ChromiumPrintAdapter` and `office_epub::unpack_epub_to_printable_html` unpacking EPUB packages, extracting OPF spine, embedding CSS stylesheets and images, and producing print-ready documents with `@page` and `@media print` rules. Verified on `ReverseEngineeringwithAI..epub` (5.5 MB EPUB -> 1.37 MB PDF in 5.8s preserving all 47 images, styles, and vector diagrams).
+- **Fixed:** Synchronized Jobs and Conversion History lifecycle in `apps/desktop/lib/src/cli_bridge.dart` and `packages/filefusion_ui`: jobs are registered immediately as `Processing` upon submission, updated in real time with counts, output paths, and terminal status (`Completed`, `Retained (Optimal)`, `Partial`, `Failed`, `Cancelled`).
+- **Added:** Enhanced `HistoryStudioView` with an `Active / Queued` metric card, an `Active` filter chip, and real-time state refresh without requiring page reload.
+- **Added:** Implemented integrated full-featured File Preview & Reader Modal (`packages/filefusion_ui/lib/src/preview/file_preview_modal.dart`) supporting EPUB books (pure-Dart chapter decompression, Table of Contents, themes, font resizing), PDF documents (metadata inspection, text stream preview, and system viewer launch), images (interactive pan/zoom), and text files (monospace viewer with search and copy).
+- **Added:** Added `[Preview]` action buttons to `InspectionCard`, `DesktopProgressBanner`, and `HistoryStudioView`.
+- **Added:** Authored `packages/filefusion_ui/test/file_preview_modal_test.dart` (4 tests) verifying missing file errors, text line numbers, PDF metadata inspection, and EPUB chapter reading.
+- **Changed:** Verified 100% test pass rate across Rust workspace (`cargo test --workspace --locked`), CLI test suites (`cargo test -p filefusion-cli`), Flutter UI Kit (46/46), Flutter Desktop (11/11), clean formatting (`cargo fmt --all -- --check`), 0 Clippy warnings (`cargo clippy --workspace --all-targets -- -D warnings`), and Agent 12 Independent Review **PASS**.

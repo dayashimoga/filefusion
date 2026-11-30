@@ -80,6 +80,8 @@ class FileFusionCoreController extends ChangeNotifier {
   Stream<FrbProgressEvent> submitBatch(FrbBatchRequest request) {
     _activeEvents.clear();
     final stream = bridge.submitBatchJob(request);
+    // Refresh history so the newly submitted 'Processing' task is visible immediately
+    refreshHistory();
     return stream.transform(
       StreamTransformer<FrbProgressEvent, FrbProgressEvent>.fromHandlers(
         handleData: (event, sink) {
@@ -89,6 +91,10 @@ class FileFusionCoreController extends ChangeNotifier {
           }
           notifyListeners();
           sink.add(event);
+        },
+        handleDone: (sink) {
+          refreshHistory();
+          sink.close();
         },
       ),
     );
@@ -114,7 +120,9 @@ class FileFusionCoreController extends ChangeNotifier {
 
   /// Requests cooperative cancellation of an active job.
   Future<bool> cancelActiveJob(String jobId) async {
-    return bridge.cancelJob(jobId);
+    final result = await bridge.cancelJob(jobId);
+    await refreshHistory();
+    return result;
   }
 
   /// Clears current inspected files.

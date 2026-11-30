@@ -530,6 +530,7 @@ impl JobManager {
             find_tool("tier2-libreoffice"),
             find_tool("tier2-pandoc"),
             find_tool("tier2-calibre"),
+            find_tool("tier2-chromium"),
         );
         let runner = NativeIsolatedProcessRunner::new();
         engine.convert_with_optional_runner(source, staged, req, Some(&runner), ctx)
@@ -1176,8 +1177,8 @@ mod tests {
     fn job_manager_exposes_traced_doctor_report() {
         let report = run_doctor_probe();
         assert_eq!(report.workspace_version, file_core::WORKSPACE_VERSION);
-        assert_eq!(report.capabilities.len(), 10);
-        assert_eq!(report.tool_availability.len(), 7);
+        assert_eq!(report.capabilities.len(), 11);
+        assert_eq!(report.tool_availability.len(), 8);
     }
 
     #[test]

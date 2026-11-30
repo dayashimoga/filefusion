@@ -1067,3 +1067,32 @@
 - [x] Implemented rich `HistoryStudioView` in `packages/filefusion_ui/lib/src/studios/studio_views.dart` with 4 KPI cards (Total, Completed, Optimal, Failed), live text search, status filter chips, audit transaction cards with "Open File" and "Show in Folder" buttons, wired to `FileFusionController` history store.
 - [x] Pass all quality gates: `cargo clippy --workspace --all-targets -- -D warnings` (0 warnings), `cargo fmt --all -- --check` (0 diffs), `cargo test --workspace --locked` (100% pass), `flutter test packages/filefusion_ui` (42/42 passed), `flutter test apps/desktop` (11/11 passed), `flutter analyze` (0 issues).
 - [x] Obtain Agent 12 Independent Review certification: **PASS** (100% compliant).
+
+---
+
+## [2026-11-30] Entry 085 — High-Fidelity EPUB/HTML-to-PDF Engine, Integrated Preview & Reader Modal, and Real-Time History & Jobs Hub (`FR-DOC-003`, `FR-UI-001`, `FR-JOB-001`, `PLAT-DESK`)
+
+### Completed in Entry 085
+- [x] Implement high-fidelity EPUB and HTML to PDF conversion engine via headless Chromium / Microsoft Edge integration (`crates/codec-registry/src/lib.rs`, `crates/conversion-core/src/tier2_adapters.rs`, `crates/conversion-core/src/office_epub.rs`):
+  - Registered `tier2-chromium` tool spec supporting `msedge`, `chrome`, `google-chrome`, `chromium`, `chromium-browser` with auto-probing across Windows (`ProgramFiles`, `ProgramFiles(x86)`, `LOCALAPPDATA`) and macOS `/Applications` paths alongside system `PATH`.
+  - Built `ChromiumPrintAdapter` invoking `--headless=new`, `--disable-gpu`, `--allow-file-access-from-files`, `--run-all-compositor-stages-before-draw`, `--no-pdf-header-footer`, `--print-to-pdf`.
+  - Implemented `office_epub::unpack_epub_to_printable_html` unpacking EPUB packages, validating paths against traversal, extracting OPF manifests and spine, embedding CSS stylesheets, and bundling chapters into a print-ready document with `@page` and `@media print` rules.
+  - Verified on host file `ReverseEngineeringwithAI..epub` (5.5 MB), generating `ReverseEngineeringwithAI..pdf` (1.37 MB) in 5.8s preserving all 47 images, styles, and typography.
+- [x] Implement dedicated real-time Jobs and Conversion History lifecycle synchronization:
+  - In `apps/desktop/lib/src/cli_bridge.dart`, immediately registered jobs in `_history` as `Processing` upon batch submission, updated item counts in real time, recorded output paths, and set terminal status (`Completed`, `Retained (Optimal)`, `Partial`, `Failed`).
+  - Added cooperative job cancellation support in `cli_bridge.dart` marking active jobs as `Cancelled`.
+  - Synchronized `refreshHistory()` calls in `FileFusionCoreController` on submission, stream completion, and cancellation.
+  - Updated `HistoryStudioView` with an `Active / Queued` metric card, an `Active` filter chip, and real-time state refresh without requiring page reloads.
+- [x] Implement integrated full-featured File Preview & Reader Modal (`packages/filefusion_ui/lib/src/preview/file_preview_modal.dart`):
+  - EPUB Reader: Pure-Dart ZIP decompression of chapter XHTML files, HTML tag stripping to clean paragraphs, chapter word count tracking, collapsible Table of Contents sidebar, font size scaling (12px to 28px), 4 reading themes (`dark`, `light`, `sepia`, `black`), and pagination controls.
+  - PDF Inspector: Header and metadata inspection (PDF version, Linearized Fast Web View, Encryption status, page and image counts) plus Flate/zlib text stream decompression for readable text preview and direct system viewer launch.
+  - Image Viewer: Interactive zoom/pan canvas (`InteractiveViewer`) with zoom scale indicator and 1:1 reset.
+  - Text & Code Viewer: Bounded read (up to 2 MB) with real-time text search filter, line numbering, char/line counts, word-wrap toggle, and one-click clipboard copy.
+  - Wired `[Preview]` action buttons across `InspectionCard`, `DesktopProgressBanner`, and `HistoryStudioView`.
+- [x] Author comprehensive widget tests in `packages/filefusion_ui/test/file_preview_modal_test.dart` (4 tests) covering missing file errors, text line numbering, PDF inspection, and EPUB chapter reading.
+- [x] Verify all quality gates pass across all suites:
+  - Rust workspace: `cargo test --workspace --locked` (100% pass across all 20 crates), `cargo clippy --workspace --all-targets -- -D warnings` (0 warnings), `cargo fmt --all -- --check` (0 diffs).
+  - CLI test suites: `cargo test -p filefusion-cli` (all 36 tests passed, including `cli_smoke`, `fidelity_regression_smoke`, and `release_certification_smoke`).
+  - Flutter UI Kit: `flutter test packages/filefusion_ui` (46/46 passed), `flutter analyze` (0 issues).
+  - Flutter Desktop: `flutter test apps/desktop` (11/11 passed), `flutter analyze` (0 issues).
+- [x] Obtain Agent 12 Independent Review certification: **PASS (APPROVED FOR COMMIT)**.

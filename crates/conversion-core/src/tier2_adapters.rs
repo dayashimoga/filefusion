@@ -397,3 +397,43 @@ pub fn calibre_target_extension(fmt: FormatId) -> FileFusionResult<&'static str>
         )),
     }
 }
+
+/// Tier 2 headless Chromium / Microsoft Edge print adapter (`FF-CTR-001` §3.3).
+#[derive(Debug, Clone)]
+pub struct ChromiumPrintAdapter {
+    binary_path: PathBuf,
+}
+
+impl ChromiumPrintAdapter {
+    /// Creates a Chromium/Edge print adapter bound to a verified executable.
+    #[must_use]
+    pub const fn new(binary_path: PathBuf) -> Self {
+        Self { binary_path }
+    }
+
+    /// Builds a sanitized headless print-to-pdf invocation.
+    #[must_use]
+    pub fn build_invocation(&self, html_input: &Path, output_pdf: &Path) -> ProcessInvocation {
+        let print_arg = OsString::from(format!("--print-to-pdf={}", output_pdf.display()));
+        ProcessInvocation {
+            executable: self.binary_path.clone(),
+            args: vec![
+                OsString::from("--headless=new"),
+                OsString::from("--disable-gpu"),
+                OsString::from("--allow-file-access-from-files"),
+                OsString::from("--run-all-compositor-stages-before-draw"),
+                OsString::from("--no-pdf-header-footer"),
+                print_arg,
+                html_input.as_os_str().to_os_string(),
+            ],
+            working_dir: html_input.parent().map(Path::to_path_buf),
+            timeout_secs: 180,
+            allow_env_keys: vec![
+                String::from("HOME"),
+                String::from("TMPDIR"),
+                String::from("TEMP"),
+                String::from("TMP"),
+            ],
+        }
+    }
+}

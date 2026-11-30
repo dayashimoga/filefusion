@@ -12,11 +12,13 @@ class InspectionCard extends StatelessWidget {
     required this.report,
     required this.onRemove,
     this.onActionTriggered,
+    this.onPreview,
   });
 
   final FrbInspectionReport report;
   final VoidCallback onRemove;
   final ValueChanged<String>? onActionTriggered;
+  final VoidCallback? onPreview;
 
   @override
   Widget build(BuildContext context) {
@@ -125,6 +127,13 @@ class InspectionCard extends StatelessWidget {
                     ],
                   ),
                 ),
+                if (onPreview != null)
+                  IconButton(
+                    onPressed: onPreview,
+                    icon: const Icon(Icons.preview_rounded, size: 18),
+                    tooltip: 'Preview File',
+                    color: textMuted,
+                  ),
                 // Remove Button
                 IconButton(
                   onPressed: onRemove,

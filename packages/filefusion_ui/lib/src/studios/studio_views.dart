@@ -1072,6 +1072,8 @@ class HistoryStudioView extends StatefulWidget {
     this.onShowInFolder,
     this.onClearHistory,
     this.onBrowseFiles,
+    this.onPreviewFile,
+    this.onRefreshHistory,
   });
 
   final List<FrbJobSummary> history;
@@ -1079,6 +1081,8 @@ class HistoryStudioView extends StatefulWidget {
   final ValueChanged<String>? onShowInFolder;
   final VoidCallback? onClearHistory;
   final VoidCallback? onBrowseFiles;
+  final ValueChanged<String>? onPreviewFile;
+  final VoidCallback? onRefreshHistory;
 
   @override
   State<HistoryStudioView> createState() => _HistoryStudioViewState();
@@ -1087,6 +1091,12 @@ class HistoryStudioView extends StatefulWidget {
 class _HistoryStudioViewState extends State<HistoryStudioView> {
   String _searchQuery = '';
   String _selectedFilter = 'All';
+
+  @override
+  void initState() {
+    super.initState();
+    widget.onRefreshHistory?.call();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -1107,6 +1117,9 @@ class _HistoryStudioViewState extends State<HistoryStudioView> {
         : FileFusionColors.lightBorder;
 
     final totalJobs = widget.history.length;
+    final activeCount = widget.history
+        .where((j) => j.status == 'Processing' || j.status == 'Queued')
+        .length;
     final completedCount = widget.history
         .where((j) => j.status == 'Completed')
         .length;
@@ -1116,10 +1129,15 @@ class _HistoryStudioViewState extends State<HistoryStudioView> {
             j.status.toLowerCase().contains('retained'))
         .length;
     final failedCount = widget.history
-        .where((j) => j.failedItems > 0 || j.status == 'Failed')
+        .where((j) => j.failedItems > 0 || j.status == 'Failed' || j.status == 'Cancelled')
         .length;
 
     final filtered = widget.history.where((job) {
+      if (_selectedFilter == 'Active' &&
+          job.status != 'Processing' &&
+          job.status != 'Queued') {
+        return false;
+      }
       if (_selectedFilter == 'Completed' && job.status != 'Completed') {
         return false;
       }
@@ -1130,7 +1148,8 @@ class _HistoryStudioViewState extends State<HistoryStudioView> {
       }
       if (_selectedFilter == 'Failed' &&
           job.failedItems == 0 &&
-          job.status != 'Failed') {
+          job.status != 'Failed' &&
+          job.status != 'Cancelled') {
         return false;
       }
       if (_searchQuery.isNotEmpty) {
@@ -1163,12 +1182,22 @@ class _HistoryStudioViewState extends State<HistoryStudioView> {
           Row(
             children: [
               _buildMetricCard(
-                title: 'Total Operations',
+                title: 'Total Tasks',
                 value: '$totalJobs',
                 icon: Icons.all_inbox_rounded,
                 color: primaryColor,
                 isDark: isDark,
               ),
+              if (activeCount > 0) ...[
+                const SizedBox(width: FileFusionSpacing.md),
+                _buildMetricCard(
+                  title: 'Active / Queued',
+                  value: '$activeCount',
+                  icon: Icons.sync_rounded,
+                  color: Colors.cyanAccent,
+                  isDark: isDark,
+                ),
+              ],
               const SizedBox(width: FileFusionSpacing.md),
               _buildMetricCard(
                 title: 'Completed',
@@ -1221,7 +1250,7 @@ class _HistoryStudioViewState extends State<HistoryStudioView> {
               const SizedBox(width: FileFusionSpacing.md),
               Wrap(
                 spacing: FileFusionSpacing.xs,
-                children: ['All', 'Completed', 'Optimal', 'Failed'].map((filter) {
+                children: ['All', 'Active', 'Completed', 'Optimal', 'Failed'].map((filter) {
                   final isSelected = _selectedFilter == filter;
                   return ChoiceChip(
                     label: Text(filter, style: const TextStyle(fontSize: 12)),
@@ -1232,8 +1261,16 @@ class _HistoryStudioViewState extends State<HistoryStudioView> {
                   );
                 }).toList(),
               ),
+              if (widget.onRefreshHistory != null) ...[
+                const SizedBox(width: FileFusionSpacing.xs),
+                IconButton(
+                  tooltip: 'Refresh Status',
+                  icon: const Icon(Icons.refresh_rounded, size: 20),
+                  onPressed: widget.onRefreshHistory,
+                ),
+              ],
               if (widget.history.isNotEmpty && widget.onClearHistory != null) ...[
-                const SizedBox(width: FileFusionSpacing.md),
+                const SizedBox(width: FileFusionSpacing.xs),
                 IconButton(
                   tooltip: 'Clear History',
                   icon: const Icon(Icons.delete_sweep_rounded),
@@ -1392,19 +1429,25 @@ class _HistoryStudioViewState extends State<HistoryStudioView> {
     required Color secondaryColor,
     required Color borderColor,
   }) {
+    final isProcessing = job.status == 'Processing' || job.status == 'Queued';
     final hasError = job.failedItems > 0 ||
         job.status == 'Failed' ||
+        job.status == 'Cancelled' ||
         job.errorMessage != null;
     final isOptimal = job.status.toLowerCase().contains('optimal') ||
         job.status.toLowerCase().contains('retained');
 
-    final statusColor = hasError
-        ? dangerColor
-        : (isOptimal ? secondaryColor : successColor);
+    final statusColor = isProcessing
+        ? Colors.cyanAccent
+        : (hasError
+            ? dangerColor
+            : (isOptimal ? secondaryColor : successColor));
 
-    final statusLabel = hasError
-        ? 'Failed'
-        : (isOptimal ? 'Optimal Retained' : 'Completed');
+    final statusLabel = isProcessing
+        ? job.status
+        : (hasError
+            ? (job.status == 'Cancelled' ? 'Cancelled' : 'Failed')
+            : (isOptimal ? 'Optimal Retained' : 'Completed'));
 
     final dateStr = DateTime.fromMillisecondsSinceEpoch(job.createdAtEpochMs)
         .toLocal()
@@ -1550,6 +1593,19 @@ class _HistoryStudioViewState extends State<HistoryStudioView> {
                       overflow: TextOverflow.ellipsis,
                     ),
                   ),
+                  if (widget.onPreviewFile != null) ...[
+                    OutlinedButton.icon(
+                      onPressed: () => widget.onPreviewFile!(job.outputPath!),
+                      icon: const Icon(Icons.preview_rounded, size: 13),
+                      label: const Text('Preview', style: TextStyle(fontSize: 11)),
+                      style: OutlinedButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                        minimumSize: Size.zero,
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      ),
+                    ),
+                    const SizedBox(width: FileFusionSpacing.xs),
+                  ],
                   if (widget.onOpenFile != null) ...[
                     TextButton.icon(
                       onPressed: () => widget.onOpenFile!(job.outputPath!),

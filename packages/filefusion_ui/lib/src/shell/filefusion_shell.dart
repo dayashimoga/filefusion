@@ -31,6 +31,8 @@ class FileFusionShell extends StatefulWidget {
     this.onOpenFile,
     this.onShowInFolder,
     this.onClearHistory,
+    this.onPreviewFile,
+    this.onRefreshHistory,
   });
 
   final StudioDestination initialDestination;
@@ -47,6 +49,8 @@ class FileFusionShell extends StatefulWidget {
   final ValueChanged<String>? onOpenFile;
   final ValueChanged<String>? onShowInFolder;
   final VoidCallback? onClearHistory;
+  final ValueChanged<String>? onPreviewFile;
+  final VoidCallback? onRefreshHistory;
 
   @override
   State<FileFusionShell> createState() => _FileFusionShellState();
@@ -127,6 +131,9 @@ class _FileFusionShellState extends State<FileFusionShell> {
                   selectedDestination: _currentDestination,
                   onDestinationSelected: (dest) {
                     setState(() => _currentDestination = dest);
+                    if (dest == StudioDestination.history) {
+                      widget.onRefreshHistory?.call();
+                    }
                   },
                 ),
                 // Main Studio Canvas Area
@@ -234,6 +241,8 @@ class _FileFusionShellState extends State<FileFusionShell> {
           history: widget.history,
           onOpenFile: widget.onOpenFile,
           onShowInFolder: widget.onShowInFolder,
+          onPreviewFile: widget.onPreviewFile,
+          onRefreshHistory: widget.onRefreshHistory,
           onClearHistory: widget.onClearHistory ??
               () {
                 widget.onActionTriggered?.call('clear_history');
@@ -296,6 +305,7 @@ class _FileFusionShellState extends State<FileFusionShell> {
                 report: report,
                 onRemove: () => widget.onRemoveFile?.call(index),
                 onActionTriggered: widget.onActionTriggered,
+                onPreview: () => widget.onPreviewFile?.call(report.path),
               );
             }),
           ],

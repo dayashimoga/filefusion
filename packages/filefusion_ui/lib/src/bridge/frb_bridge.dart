@@ -154,6 +154,22 @@ class InMemoryFileFusionBridge implements FileFusionBridge {
       successCount++;
 
       final isLast = i + 1 == total;
+      if (isLast) {
+        _history.add(
+          FrbJobSummary(
+            jobId: request.jobId,
+            action: request.action,
+            status: 'Completed',
+            totalItems: total,
+            successfulItems: successCount,
+            failedItems: 0,
+            createdAtEpochMs: DateTime.now().millisecondsSinceEpoch,
+            completedAtEpochMs: DateTime.now().millisecondsSinceEpoch,
+            outputPath: '${request.inputPaths[i]}.out',
+          ),
+        );
+      }
+
       yield FrbProgressEvent(
         jobId: request.jobId,
         stage: isLast ? 'Completed' : 'Processed item ${i + 1} of $total',
@@ -165,19 +181,6 @@ class InMemoryFileFusionBridge implements FileFusionBridge {
         outputPath: '${request.inputPaths[i]}.out',
       );
     }
-
-    _history.add(
-      FrbJobSummary(
-        jobId: request.jobId,
-        action: request.action,
-        status: 'Completed',
-        totalItems: total,
-        successfulItems: successCount,
-        failedItems: 0,
-        createdAtEpochMs: DateTime.now().millisecondsSinceEpoch,
-        completedAtEpochMs: DateTime.now().millisecondsSinceEpoch,
-      ),
-    );
   }
 
   @override

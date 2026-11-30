@@ -60,6 +60,8 @@ pub struct UniversalConversionEngine {
     pandoc: Option<PathBuf>,
     #[cfg(feature = "native-process")]
     calibre: Option<PathBuf>,
+    #[cfg(feature = "native-process")]
+    chromium: Option<PathBuf>,
 }
 
 impl Default for UniversalConversionEngine {
@@ -84,6 +86,8 @@ impl UniversalConversionEngine {
             pandoc: None,
             #[cfg(feature = "native-process")]
             calibre: None,
+            #[cfg(feature = "native-process")]
+            chromium: None,
         }
     }
 
@@ -98,10 +102,11 @@ impl UniversalConversionEngine {
             libreoffice: None,
             pandoc: None,
             calibre: None,
+            chromium: None,
         }
     }
 
-    /// Configures verified Tier 2 document and ebook binaries (`libreoffice`, `pandoc`, `calibre`)
+    /// Configures verified Tier 2 document and ebook binaries (`libreoffice`, `pandoc`, `calibre`, `chromium`)
     /// alongside optional media binaries (`ffmpeg`, `ffprobe`).
     #[cfg(feature = "native-process")]
     #[must_use]
@@ -111,6 +116,7 @@ impl UniversalConversionEngine {
         libreoffice: Option<PathBuf>,
         pandoc: Option<PathBuf>,
         calibre: Option<PathBuf>,
+        chromium: Option<PathBuf>,
     ) -> Self {
         Self {
             graph: ConversionGraph::new_baseline(),
@@ -119,6 +125,7 @@ impl UniversalConversionEngine {
             libreoffice,
             pandoc,
             calibre,
+            chromium,
         }
     }
 
@@ -149,6 +156,26 @@ impl UniversalConversionEngine {
 
         let source = input.inspection.detected_format;
         let target = req.target_format;
+
+        // Opportunistic high-fidelity EPUB / HTML to PDF rendering via headless Chromium / Microsoft Edge
+        if (source == FormatId::Epub || source == FormatId::Html) && target == FormatId::Pdf {
+            if let Some(runner) = runner {
+                if let Some(chromium_bin) = &self.chromium {
+                    if let Ok(report) = Self::convert_epub_or_html_to_pdf_high_fidelity(
+                        input,
+                        staged_output,
+                        req,
+                        &assessment,
+                        chromium_bin,
+                        runner,
+                        ctx,
+                    ) {
+                        return Ok(report);
+                    }
+                }
+            }
+        }
+
         let plan = self.graph.resolve_route_plan(source, target, true)?;
         if plan.required_tier2_tools.is_empty() {
             return Self::convert_tier1_internal(input, staged_output, req, &assessment, ctx);
@@ -291,6 +318,82 @@ impl UniversalConversionEngine {
         Ok(build_fidelity_report(
             source,
             target,
+            assessment.warnings.clone(),
+            None,
+            None,
+            None,
+        ))
+    }
+
+    #[cfg(feature = "native-process")]
+    #[allow(clippy::too_many_arguments)]
+    fn convert_epub_or_html_to_pdf_high_fidelity(
+        input: &ValidatedSource,
+        staged_output: &StagedPath,
+        _req: &ConversionRequest,
+        assessment: &PreflightAssessment,
+        chromium_bin: &std::path::Path,
+        runner: &dyn IsolatedProcessRunner,
+        ctx: &JobContext,
+    ) -> FileFusionResult<ConversionFidelityReport> {
+        let source = input.inspection.detected_format;
+        let adapter = tier2_adapters::ChromiumPrintAdapter::new(chromium_bin.to_path_buf());
+
+        if source == FormatId::Html {
+            let inv = adapter.build_invocation(&input.path, staged_output.staged_path());
+            tier2_adapters::execute_tier2_document_tool(
+                runner,
+                "Chromium/Edge Print",
+                &inv,
+                staged_output.staged_path(),
+                staged_output.staged_path(),
+                ctx,
+            )?;
+            MagicByteOutputValidator.validate_staged(
+                staged_output.staged_path(),
+                FormatId::Pdf,
+                &ctx.limits,
+            )?;
+        } else if source == FormatId::Epub {
+            let raw_bytes = read_bytes_bounded(&input.path, ctx.limits.max_uncompressed_bytes)?;
+            let temp_dir = staged_output
+                .staged_path()
+                .parent()
+                .unwrap_or_else(|| std::path::Path::new("."))
+                .join(format!("epub_hf_{}", std::process::id()));
+            std::fs::create_dir_all(&temp_dir)?;
+
+            let run_res = (|| -> FileFusionResult<()> {
+                let html_path = office_epub::unpack_epub_to_printable_html(
+                    &raw_bytes,
+                    &temp_dir,
+                    &ctx.limits,
+                    ctx,
+                )?;
+                let inv = adapter.build_invocation(&html_path, staged_output.staged_path());
+                tier2_adapters::execute_tier2_document_tool(
+                    runner,
+                    "Chromium/Edge Print",
+                    &inv,
+                    staged_output.staged_path(),
+                    staged_output.staged_path(),
+                    ctx,
+                )?;
+                MagicByteOutputValidator.validate_staged(
+                    staged_output.staged_path(),
+                    FormatId::Pdf,
+                    &ctx.limits,
+                )?;
+                Ok(())
+            })();
+
+            let _ = std::fs::remove_dir_all(&temp_dir);
+            run_res?;
+        }
+
+        Ok(build_fidelity_report(
+            source,
+            FormatId::Pdf,
             assessment.warnings.clone(),
             None,
             None,
@@ -1642,6 +1745,7 @@ mod tests {
             Some(PathBuf::from("soffice")),
             Some(PathBuf::from("pandoc")),
             Some(PathBuf::from("ebook-convert")),
+            None,
         );
         let run_t2 = |in_path: &std::path::Path,
                       out_name: &str,

@@ -1808,3 +1808,182 @@ fn wrap_text_lines(text: &str, max_chars: usize) -> Vec<String> {
 /// Keeps `serde_json` helpers active cleanly across all build modes.
 #[allow(dead_code)]
 fn _unused_map_guard(_m: Map<String, Value>) {}
+
+/// Unpacks an EPUB container into a temporary directory and produces a single, combined,
+/// print-ready HTML file referencing unpacked CSS and images with publication print styles.
+///
+/// # Errors
+/// Returns [`FileFusionError`] on ZIP corruption, security violations, or missing OPF manifests.
+#[allow(clippy::too_many_lines)]
+pub fn unpack_epub_to_printable_html(
+    raw_zip: &[u8],
+    work_dir: &std::path::Path,
+    limits: &ResourceLimits,
+    ctx: &JobContext,
+) -> FileFusionResult<std::path::PathBuf> {
+    ctx.check_cancelled()?;
+    let entries = read_validated_zip_entries(raw_zip, limits, ctx)?;
+    reject_xml_entity_bombs(&entries)?;
+
+    // 1. Write all validated entries into work_dir preserving folder structure
+    for (rel_path, bytes) in &entries {
+        let clean_path = rel_path.trim_start_matches('/').trim_start_matches('\\');
+        if clean_path.contains("..") {
+            continue;
+        }
+        let target_path = work_dir.join(clean_path);
+        if let Some(parent) = target_path.parent() {
+            std::fs::create_dir_all(parent)?;
+        }
+        std::fs::write(&target_path, bytes)?;
+    }
+
+    // 2. Locate OPF file via META-INF/container.xml
+    let opf_path = find_zip_entry_text(&entries, "META-INF/container.xml")
+        .and_then(|c| {
+            iter_xml_tags_with_attrs(c, "rootfile")
+                .find_map(|(attrs, _)| extract_attr_value(attrs, "full-path"))
+        })
+        .unwrap_or_else(|| String::from("OEBPS/content.opf"));
+
+    let opf_dir = opf_path.rsplit_once('/').map_or("", |(dir, _)| dir);
+
+    let mut manifest = HashMap::new();
+    let mut spine_ids = Vec::new();
+    let mut book_title = String::from("EPUB Document");
+
+    if let Some(opf_xml) = find_zip_entry_text(&entries, &opf_path) {
+        if let Some(dc_title) = iter_xml_blocks(opf_xml, "dc:title").next() {
+            let t = decode_xml_entities_basic(dc_title).trim().to_owned();
+            if !t.is_empty() {
+                book_title = t;
+            }
+        }
+        for (attrs, _) in iter_xml_tags_with_attrs(opf_xml, "item") {
+            if let (Some(id), Some(href)) = (
+                extract_attr_value(attrs, "id"),
+                extract_attr_value(attrs, "href"),
+            ) {
+                let resolved = if opf_dir.is_empty() {
+                    href
+                } else {
+                    format!("{opf_dir}/{href}")
+                };
+                manifest.insert(id, resolved);
+            }
+        }
+        for (attrs, _) in iter_xml_tags_with_attrs(opf_xml, "itemref") {
+            if let Some(idref) = extract_attr_value(attrs, "idref") {
+                spine_ids.push(idref);
+            }
+        }
+    }
+
+    // 3. Assemble chapters in spine order into a unified HTML document
+    let mut css_links = String::new();
+    let mut body_sections = String::new();
+
+    for idref in spine_ids {
+        let Some(path) = manifest.get(&idref) else {
+            continue;
+        };
+        if path.ends_with("nav.xhtml") {
+            continue;
+        }
+        if let Some(xhtml) = find_zip_entry_text(&entries, path) {
+            // Extract stylesheet links
+            for (attrs, _) in iter_xml_tags_with_attrs(xhtml, "link") {
+                if let (Some(rel), Some(href)) = (
+                    extract_attr_value(attrs, "rel"),
+                    extract_attr_value(attrs, "href"),
+                ) {
+                    if rel.eq_ignore_ascii_case("stylesheet") {
+                        let ch_dir = path.rsplit_once('/').map_or("", |(d, _)| d);
+                        let rel_to_opf = if ch_dir == opf_dir || ch_dir.is_empty() {
+                            href
+                        } else if let Some(sub) = ch_dir.strip_prefix(opf_dir) {
+                            let sub_clean = sub.trim_start_matches('/');
+                            format!("{sub_clean}/{href}")
+                        } else {
+                            href
+                        };
+                        let link_tag = format!(r#"<link rel="stylesheet" href="{rel_to_opf}" />"#);
+                        if !css_links.contains(&link_tag) {
+                            css_links.push_str("    ");
+                            css_links.push_str(&link_tag);
+                            css_links.push('\n');
+                        }
+                    }
+                }
+            }
+
+            // Extract body content
+            let body_content = if let Some(body_start) = xhtml.find("<body") {
+                if let Some(tag_end) = xhtml[body_start..].find('>') {
+                    let inner_start = body_start + tag_end + 1;
+                    if let Some(body_end) = xhtml[inner_start..].find("</body>") {
+                        &xhtml[inner_start..inner_start + body_end]
+                    } else {
+                        &xhtml[inner_start..]
+                    }
+                } else {
+                    xhtml
+                }
+            } else {
+                xhtml
+            };
+
+            body_sections.push_str(r#"<div class="epub-chapter">"#);
+            body_sections.push('\n');
+            body_sections.push_str(body_content);
+            body_sections.push_str("\n</div>\n");
+        }
+    }
+
+    // 4. Generate master full_book.html inside opf_dir on disk
+    let full_html = format!(
+        r#"<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <title>{book_title}</title>
+{css_links}
+    <style>
+        @page {{
+            size: letter;
+            margin: 15mm 15mm 15mm 15mm;
+        }}
+        @media print {{
+            .epub-chapter {{
+                page-break-before: always;
+                break-before: page;
+            }}
+            .epub-chapter:first-child {{
+                page-break-before: avoid;
+                break-before: avoid;
+            }}
+        }}
+        img {{
+            max-width: 100%;
+            height: auto;
+        }}
+        body {{
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            line-height: 1.5;
+            color: #111;
+        }}
+    </style>
+</head>
+<body>
+{body_sections}
+</body>
+</html>"#
+    );
+
+    let opf_disk_dir = work_dir.join(opf_dir);
+    std::fs::create_dir_all(&opf_disk_dir)?;
+    let html_path = opf_disk_dir.join("full_book.html");
+    std::fs::write(&html_path, full_html.as_bytes())?;
+
+    Ok(html_path)
+}
