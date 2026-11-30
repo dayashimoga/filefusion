@@ -485,11 +485,14 @@ impl UniversalConversionEngine {
         }
 
         if (office_epub::is_native_office_or_epub(source) || is_markup_format(source))
-            && (office_epub::is_native_office_or_epub(target) || is_markup_format(target))
+            && (office_epub::is_native_office_or_epub(target)
+                || is_markup_format(target)
+                || target == FormatId::Pdf)
             && !office_epub::is_spreadsheet_format(source)
             && !office_epub::is_spreadsheet_format(target)
             && (office_epub::is_native_office_or_epub(source)
-                || office_epub::is_native_office_or_epub(target))
+                || office_epub::is_native_office_or_epub(target)
+                || target == FormatId::Pdf)
         {
             return convert_tier1_document_container(input, staged_output, req, assessment, ctx);
         }
@@ -586,7 +589,7 @@ fn convert_tier1_document_container(
         ctx,
     )?;
 
-    if office_epub::is_native_office_or_epub(target) {
+    if office_epub::is_native_office_or_epub(target) || target == FormatId::Pdf {
         write_and_validate_binary_staged(
             staged_output.staged_path(),
             target,
@@ -1677,6 +1680,47 @@ mod tests {
 
         let recorded_len = runner.recorded.lock().map_or(0, |g| g.len());
         assert_eq!(recorded_len, 3);
+
+        let _ = fs::remove_dir_all(&dir);
+        Ok(())
+    }
+
+    #[test]
+    fn converts_epub_and_markdown_to_pdf_natively() -> Result<(), Box<dyn Error>> {
+        let dir = unique_temp_dir("epub_pdf_native");
+        let epub_path = dir.join("test.epub");
+        let pdf_path = dir.join("test.pdf");
+        let ctx = JobContext::new("cnv-epub-pdf", ResourceLimits::default());
+        let md_content = b"# Document Title\n\nThis is a paragraph with some content.\n\n## Subheading\n\n- Bullet 1\n- Bullet 2\n\n> A blockquote.\n\n```rust\nfn main() {}\n```\n";
+        let epub_bytes = office_epub::convert_document_container(
+            md_content,
+            FormatId::Markdown,
+            FormatId::Epub,
+            false,
+            &ctx.limits,
+            &ctx,
+        )?;
+        fs::write(&epub_path, epub_bytes)?;
+
+        let engine = UniversalConversionEngine::new_tier1();
+        let src = ValidatedSource {
+            path: epub_path.clone(),
+            inspection: inspect_path(&epub_path, false)?,
+        };
+        let staged = StagedPath::create_sibling(&pdf_path)?;
+        let req = ConversionRequest {
+            target_format: FormatId::Pdf,
+            strip_metadata: false,
+            preserve_structure: true,
+            fail_on_breaking_loss: false,
+        };
+        let outcome = engine.convert(&src, &staged, &req, &ctx)?;
+        assert_eq!(outcome.source_format, FormatId::Epub);
+        assert_eq!(outcome.target_format, FormatId::Pdf);
+        let promoted = staged.promote(CollisionPolicy::OverwriteWithBackup)?;
+        let insp = inspect_path(&promoted, false)?;
+        assert_eq!(insp.detected_format, FormatId::Pdf);
+        assert!(insp.byte_size > 0);
 
         let _ = fs::remove_dir_all(&dir);
         Ok(())

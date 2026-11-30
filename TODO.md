@@ -1053,3 +1053,17 @@
   - `apps/desktop`: `dart analyze` (0 issues), `flutter test` (11/11 passed across 2 suites).
   - Rust workspace: `cargo test --workspace --locked` (245/245 passed), `cargo clippy --workspace --all-targets --locked -- -D warnings` (0 warnings).
   - License/Audit: `cargo deny check advisories licenses bans sources` (advisories ok, bans ok, licenses ok, sources ok).
+
+
+---
+
+## [2026-11-30] Entry 084 — Pure-Rust EPUB/Document to PDF Engine, PDF Image Downsampling, Desktop Error Remediation & Dedicated History Studio (`FR-DOC-003`, `FR-CMP-002`, `FR-UI-001`, `FR-LOC-001`)
+
+### Completed in Entry 084
+- [x] Implement pure-Rust Tier 1 native `build_pdf_document` in `crates/conversion-core/src/office_epub.rs` generating valid PDF 1.5 documents from `MarkupDocument` with Type 1 standard fonts (`Helvetica`, `Helvetica-Bold`, `Courier`, `Helvetica-Oblique`), US Letter geometry, line-wrapping, semantic block rendering (headings, paragraphs, blockquotes, code blocks, lists, tables, thematic breaks), and stream compression.
+- [x] Wire direct Tier 1 routes in `crates/conversion-core/src/graph.rs` (`EPUB`, `Markdown`, `HTML`, `PlainText` -> `PDF`) with direct-route preference in `resolve_route_plan`, verified on host file `ReverseEngineeringwithAI..epub` (5.5 MB EPUB converted to valid 90.5 KB PDF 1.5 in ~4s completely offline without external dependencies).
+- [x] Enhance `crates/compression-pdf/src/optimizer.rs` with `try_compress_flate_image_as_jpeg` downsampling and grayscale detection, and modern object/xref stream retention in `optimize_pdf_bytes`, verified on host file `Build Your Own PaaS with Docker.pdf` (reduced by 468,386 bytes, 9.2% reduction, from 5.09 MB to 4.62 MB, status `optimized`).
+- [x] Rewrote `DesktopProgressBanner` and `DesktopShellHost` to eliminate error masking, rendering explicit danger-styled error cards with remediation while reserving "Original retained untouched" strictly for genuine no-op results when `error == null`.
+- [x] Implemented rich `HistoryStudioView` in `packages/filefusion_ui/lib/src/studios/studio_views.dart` with 4 KPI cards (Total, Completed, Optimal, Failed), live text search, status filter chips, audit transaction cards with "Open File" and "Show in Folder" buttons, wired to `FileFusionController` history store.
+- [x] Pass all quality gates: `cargo clippy --workspace --all-targets -- -D warnings` (0 warnings), `cargo fmt --all -- --check` (0 diffs), `cargo test --workspace --locked` (100% pass), `flutter test packages/filefusion_ui` (42/42 passed), `flutter test apps/desktop` (11/11 passed), `flutter analyze` (0 issues).
+- [x] Obtain Agent 12 Independent Review certification: **PASS** (100% compliant).

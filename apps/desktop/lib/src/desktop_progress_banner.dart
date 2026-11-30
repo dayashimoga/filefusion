@@ -2,7 +2,7 @@ import 'package:filefusion_ui/filefusion_ui.dart';
 import 'package:flutter/material.dart';
 
 /// Real-time Desktop Batch Progress Banner showing live status, cancellation (< 500 ms),
-/// and persistent completion feedback with output path reveal.
+/// persistent completion feedback with output path reveal, and explicit error remediation.
 class DesktopProgressBanner extends StatelessWidget {
   const DesktopProgressBanner({
     super.key,
@@ -13,6 +13,8 @@ class DesktopProgressBanner extends StatelessWidget {
     required this.onCancel,
     this.outputPath,
     this.isComplete = false,
+    this.error,
+    this.isNoOp = false,
     this.onDismiss,
     this.onOpenFile,
     this.onShowInFolder,
@@ -25,6 +27,8 @@ class DesktopProgressBanner extends StatelessWidget {
   final VoidCallback onCancel;
   final String? outputPath;
   final bool isComplete;
+  final FrbError? error;
+  final bool isNoOp;
   final VoidCallback? onDismiss;
   final VoidCallback? onOpenFile;
   final VoidCallback? onShowInFolder;
@@ -37,12 +41,29 @@ class DesktopProgressBanner extends StatelessWidget {
     final successColor = isDark
         ? FileFusionColors.darkSuccess
         : FileFusionColors.lightSuccess;
+    final dangerColor = isDark
+        ? FileFusionColors.darkDanger
+        : FileFusionColors.lightDanger;
+    final secondaryColor = isDark
+        ? FileFusionColors.darkSecondary
+        : FileFusionColors.lightSecondary;
     final borderColor = isDark
         ? FileFusionColors.darkBorder
         : FileFusionColors.lightBorder;
 
+    final hasError = error != null ||
+        stage.toLowerCase().contains('error') ||
+        stage.toLowerCase().contains('failed');
+
+    final effectiveColor = hasError
+        ? dangerColor
+        : (isComplete
+            ? (isNoOp ? secondaryColor : successColor)
+            : primaryColor);
+
     final percentInt = (progressFraction * 100).clamp(0, 100).toInt();
-    final shortId = jobId.length > 12 ? jobId.substring(jobId.length - 8) : jobId;
+    final shortId =
+        jobId.length > 12 ? jobId.substring(jobId.length - 8) : jobId;
 
     return Container(
       margin: const EdgeInsets.symmetric(
@@ -60,14 +81,12 @@ class DesktopProgressBanner extends StatelessWidget {
             .withValues(alpha: 0.98),
         borderRadius: FileFusionRadii.radiusSm,
         border: Border.all(
-          color: isComplete
-              ? successColor.withValues(alpha: 0.8)
-              : primaryColor.withValues(alpha: 0.6),
+          color: effectiveColor.withValues(alpha: 0.8),
           width: 1.5,
         ),
         boxShadow: [
           BoxShadow(
-            color: (isComplete ? successColor : primaryColor).withValues(alpha: 0.15),
+            color: effectiveColor.withValues(alpha: 0.15),
             blurRadius: 16,
             spreadRadius: 2,
           ),
@@ -85,7 +104,7 @@ class DesktopProgressBanner extends StatelessWidget {
                 height: 8,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  color: isComplete ? successColor : primaryColor,
+                  color: effectiveColor,
                 ),
               ),
               const SizedBox(width: FileFusionSpacing.sm),
@@ -107,11 +126,7 @@ class DesktopProgressBanner extends StatelessWidget {
                       : stage,
                   style: theme.textTheme.bodySmall?.copyWith(
                     fontWeight: FontWeight.w600,
-                    color: isComplete
-                        ? successColor
-                        : (isDark
-                            ? FileFusionColors.darkTextPrimary
-                            : FileFusionColors.lightTextPrimary),
+                    color: effectiveColor,
                   ),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
@@ -131,14 +146,8 @@ class DesktopProgressBanner extends StatelessWidget {
                 OutlinedButton.icon(
                   onPressed: onCancel,
                   style: OutlinedButton.styleFrom(
-                    foregroundColor: isDark
-                        ? FileFusionColors.darkDanger
-                        : FileFusionColors.lightDanger,
-                    side: BorderSide(
-                      color: isDark
-                          ? FileFusionColors.darkDanger
-                          : FileFusionColors.lightDanger,
-                    ),
+                    foregroundColor: dangerColor,
+                    side: BorderSide(color: dangerColor),
                     padding: const EdgeInsets.symmetric(
                       horizontal: 8,
                       vertical: 2,
@@ -153,7 +162,7 @@ class DesktopProgressBanner extends StatelessWidget {
                   ),
                 ),
               ] else ...[
-                if (onOpenFile != null)
+                if (onOpenFile != null && !hasError)
                   TextButton.icon(
                     onPressed: onOpenFile,
                     icon: const Icon(Icons.open_in_new_rounded, size: 14),
@@ -164,7 +173,7 @@ class DesktopProgressBanner extends StatelessWidget {
                       tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                     ),
                   ),
-                if (onShowInFolder != null) ...[
+                if (onShowInFolder != null && !hasError) ...[
                   const SizedBox(width: FileFusionSpacing.xs),
                   ElevatedButton.icon(
                     onPressed: onShowInFolder,
@@ -190,8 +199,39 @@ class DesktopProgressBanner extends StatelessWidget {
               ],
             ],
           ),
-          // Output path subtitle row if complete
-          if (isComplete && outputPath != null && outputPath!.isNotEmpty) ...[
+          // Error subtitle row with message and suggested remediation
+          if (hasError) ...[
+            const SizedBox(height: FileFusionSpacing.xs),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+              decoration: BoxDecoration(
+                color: dangerColor.withValues(alpha: 0.12),
+                borderRadius: BorderRadius.circular(4),
+                border: Border.all(color: dangerColor.withValues(alpha: 0.3)),
+              ),
+              child: Row(
+                children: [
+                  Icon(Icons.error_outline_rounded, size: 14, color: dangerColor),
+                  const SizedBox(width: FileFusionSpacing.xs),
+                  Expanded(
+                    child: Text(
+                      error != null
+                          ? '[${error!.code}] ${error!.message}'
+                          : stage,
+                      style: FileFusionTypography.monoStyle(
+                        fontSize: 11,
+                        color: dangerColor,
+                      ),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ]
+          // Output path subtitle row if complete successfully
+          else if (isComplete && outputPath != null && outputPath!.isNotEmpty) ...[
             const SizedBox(height: FileFusionSpacing.xs),
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
@@ -219,7 +259,9 @@ class DesktopProgressBanner extends StatelessWidget {
                 ],
               ),
             ),
-          ] else if (isComplete && (outputPath == null || outputPath!.isEmpty)) ...[
+          ]
+          // No-op / already optimal feedback row (only when no error and isNoOp)
+          else if (isComplete && isNoOp) ...[
             const SizedBox(height: FileFusionSpacing.xs),
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
@@ -232,9 +274,7 @@ class DesktopProgressBanner extends StatelessWidget {
                   Icon(
                     Icons.info_outline_rounded,
                     size: 14,
-                    color: isDark
-                        ? FileFusionColors.darkSecondary
-                        : FileFusionColors.lightSecondary,
+                    color: secondaryColor,
                   ),
                   const SizedBox(width: FileFusionSpacing.xs),
                   Expanded(
@@ -254,6 +294,7 @@ class DesktopProgressBanner extends StatelessWidget {
               ),
             ),
           ],
+          // Active progress bar
           if (!isComplete) ...[
             const SizedBox(height: FileFusionSpacing.xs),
             ClipRRect(

@@ -40,9 +40,10 @@ impl PdfCompressionOptions {
     #[must_use]
     pub fn from_request(base: CompressionRequest) -> Self {
         let max_image_dimension = match base.profile {
-            CompressionProfile::ExtremeSizeTarget => Some(1280),
-            CompressionProfile::WebSharingReady => Some(1920),
-            _ => None,
+            CompressionProfile::ExtremeSizeTarget => Some(1024),
+            CompressionProfile::WebSharingReady => Some(1280),
+            CompressionProfile::BalancedOptimal => Some(1600),
+            CompressionProfile::LosslessMaximum | CompressionProfile::ArchivalColdStorage => None,
         };
         Self {
             base,
@@ -151,12 +152,16 @@ pub fn optimize_pdf_bytes(
     ctx.check_cancelled()?;
 
     let mut out_buf = Vec::new();
-    doc.save_to(&mut out_buf).map_err(|err| {
-        FileFusionError::new(
-            ErrorCode::IntInvariant,
-            format!("failed to serialize compressed PDF: {err}"),
-        )
-    })?;
+    let save_res = doc.save_modern(&mut out_buf);
+    if save_res.is_err() || out_buf.is_empty() {
+        out_buf.clear();
+        doc.save_to(&mut out_buf).map_err(|err| {
+            FileFusionError::new(
+                ErrorCode::IntInvariant,
+                format!("failed to serialize compressed PDF: {err}"),
+            )
+        })?;
+    }
     report.output_bytes = u64::try_from(out_buf.len()).unwrap_or(u64::MAX);
 
     Ok((out_buf, report))
@@ -303,6 +308,15 @@ fn optimize_embedded_images(
             continue;
         }
 
+        // Handle FlateDecode raster images:
+        if filter_name.as_deref() == Some(b"FlateDecode")
+            && !cfg.lossless_preferred
+            && try_compress_flate_image_as_jpeg(stream, opts.max_image_dimension, cfg)
+        {
+            count = count.saturating_add(1);
+            continue;
+        }
+
         // Handle raw uncompressed RGB/Gray pixel streams (`/Filter` absent, `/BitsPerComponent 8`).
         if filter_name.is_none()
             && !cfg.lossless_preferred
@@ -329,6 +343,119 @@ fn optimize_embedded_images(
     }
 
     Ok(count)
+}
+
+fn try_compress_flate_image_as_jpeg(
+    stream: &mut lopdf::Stream,
+    max_dim: Option<u32>,
+    cfg: CompressionProfileConfig,
+) -> bool {
+    let w = stream
+        .dict
+        .get(b"Width")
+        .ok()
+        .and_then(|o| o.as_i64().ok())
+        .and_then(|v| u32::try_from(v).ok())
+        .unwrap_or(0);
+    let h = stream
+        .dict
+        .get(b"Height")
+        .ok()
+        .and_then(|o| o.as_i64().ok())
+        .and_then(|v| u32::try_from(v).ok())
+        .unwrap_or(0);
+    let bpc = stream
+        .dict
+        .get(b"BitsPerComponent")
+        .ok()
+        .and_then(|o| o.as_i64().ok())
+        .unwrap_or(8);
+
+    if w < 16 || h < 16 || bpc != 8 {
+        return false;
+    }
+
+    let Ok(decomp) = stream.decompressed_content() else {
+        return false;
+    };
+
+    let expected_rgb = usize::try_from(w)
+        .unwrap_or(0)
+        .saturating_mul(usize::try_from(h).unwrap_or(0))
+        .saturating_mul(3);
+    let expected_gray = usize::try_from(w)
+        .unwrap_or(0)
+        .saturating_mul(usize::try_from(h).unwrap_or(0));
+
+    let dyn_img = if decomp.len() == expected_rgb {
+        image::RgbImage::from_raw(w, h, decomp).map(image::DynamicImage::ImageRgb8)
+    } else if decomp.len() == expected_gray {
+        image::GrayImage::from_raw(w, h, decomp).map(image::DynamicImage::ImageLuma8)
+    } else {
+        None
+    };
+
+    let Some(img) = dyn_img else {
+        return false;
+    };
+
+    let (orig_w, orig_h) = (img.width(), img.height());
+    let resized = if let Some(dim) = max_dim {
+        if orig_w > dim || orig_h > dim {
+            img.resize(dim, dim, image::imageops::FilterType::Lanczos3)
+        } else {
+            img
+        }
+    } else {
+        img
+    };
+
+    let quality = cfg.lossy_quality_q.clamp(40, 92);
+    let mut out = Vec::new();
+    let mut enc = JpegEncoder::new_with_quality(&mut out, quality);
+
+    let encode_res = if let image::DynamicImage::ImageLuma8(gray) = &resized {
+        enc.encode(
+            gray.as_raw(),
+            gray.width(),
+            gray.height(),
+            ColorType::L8.into(),
+        )
+    } else {
+        let rgb = resized.to_rgb8();
+        enc.encode(
+            rgb.as_raw(),
+            rgb.width(),
+            rgb.height(),
+            ColorType::Rgb8.into(),
+        )
+    };
+
+    if encode_res.is_err() || out.len() >= stream.content.len() {
+        return false;
+    }
+
+    let is_gray = matches!(resized, image::DynamicImage::ImageLuma8(_));
+    stream.content = out;
+    stream
+        .dict
+        .set("Filter", Object::Name(b"DCTDecode".to_vec()));
+    stream.dict.set(
+        "ColorSpace",
+        Object::Name(if is_gray {
+            b"DeviceGray".to_vec()
+        } else {
+            b"DeviceRGB".to_vec()
+        }),
+    );
+    stream.dict.remove(b"DecodeParms");
+    stream.dict.set("Width", i64::from(resized.width()));
+    stream.dict.set("Height", i64::from(resized.height()));
+    stream
+        .dict
+        .set("Length", i64::try_from(stream.content.len()).unwrap_or(0));
+
+    true
 }
 
 fn try_encode_raw_pixel_image_as_jpeg(

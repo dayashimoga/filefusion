@@ -408,6 +408,8 @@ class FrbJobSummary {
     required this.failedItems,
     required this.createdAtEpochMs,
     this.completedAtEpochMs,
+    this.outputPath,
+    this.errorMessage,
   });
 
   final String jobId;
@@ -418,6 +420,8 @@ class FrbJobSummary {
   final int failedItems;
   final int createdAtEpochMs;
   final int? completedAtEpochMs;
+  final String? outputPath;
+  final String? errorMessage;
 
   factory FrbJobSummary.fromJson(Map<String, dynamic> json) {
     return FrbJobSummary(
@@ -429,6 +433,8 @@ class FrbJobSummary {
       failedItems: (json['failed_items'] as num?)?.toInt() ?? 0,
       createdAtEpochMs: (json['created_at_epoch_ms'] as num?)?.toInt() ?? 0,
       completedAtEpochMs: (json['completed_at_epoch_ms'] as num?)?.toInt(),
+      outputPath: json['output_path'] as String?,
+      errorMessage: json['error_message'] as String?,
     );
   }
 
@@ -441,6 +447,8 @@ class FrbJobSummary {
         'failed_items': failedItems,
         'created_at_epoch_ms': createdAtEpochMs,
         'completed_at_epoch_ms': completedAtEpochMs,
+        'output_path': outputPath,
+        'error_message': errorMessage,
       };
 }
 

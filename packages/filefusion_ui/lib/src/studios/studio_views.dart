@@ -3,6 +3,7 @@ import '../bridge/frb_models.dart';
 import '../intake/inspection_card.dart';
 import '../theme/color_palette.dart';
 import '../theme/theme_tokens.dart';
+import '../theme/typography.dart';
 import '../workflow/visual_workflow_builder.dart';
 import '../workflow/workflow_node_model.dart';
 
@@ -1063,64 +1064,551 @@ class WorkflowsStudioView extends StatelessWidget {
 // ============================================================================
 // 12. HISTORY STUDIO VIEW
 // ============================================================================
-class HistoryStudioView extends StatelessWidget {
+class HistoryStudioView extends StatefulWidget {
   const HistoryStudioView({
     super.key,
+    this.history = const [],
+    this.onOpenFile,
+    this.onShowInFolder,
     this.onClearHistory,
+    this.onBrowseFiles,
   });
 
+  final List<FrbJobSummary> history;
+  final ValueChanged<String>? onOpenFile;
+  final ValueChanged<String>? onShowInFolder;
   final VoidCallback? onClearHistory;
+  final VoidCallback? onBrowseFiles;
+
+  @override
+  State<HistoryStudioView> createState() => _HistoryStudioViewState();
+}
+
+class _HistoryStudioViewState extends State<HistoryStudioView> {
+  String _searchQuery = '';
+  String _selectedFilter = 'All';
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
+    final primaryColor = theme.colorScheme.primary;
+    final successColor = isDark
+        ? FileFusionColors.darkSuccess
+        : FileFusionColors.lightSuccess;
+    final dangerColor = isDark
+        ? FileFusionColors.darkDanger
+        : FileFusionColors.lightDanger;
+    final secondaryColor = isDark
+        ? FileFusionColors.darkSecondary
+        : FileFusionColors.lightSecondary;
+    final borderColor = isDark
+        ? FileFusionColors.darkBorder
+        : FileFusionColors.lightBorder;
+
+    final totalJobs = widget.history.length;
+    final completedCount = widget.history
+        .where((j) => j.status == 'Completed')
+        .length;
+    final optimalCount = widget.history
+        .where((j) =>
+            j.status.toLowerCase().contains('optimal') ||
+            j.status.toLowerCase().contains('retained'))
+        .length;
+    final failedCount = widget.history
+        .where((j) => j.failedItems > 0 || j.status == 'Failed')
+        .length;
+
+    final filtered = widget.history.where((job) {
+      if (_selectedFilter == 'Completed' && job.status != 'Completed') {
+        return false;
+      }
+      if (_selectedFilter == 'Optimal' &&
+          !job.status.toLowerCase().contains('optimal') &&
+          !job.status.toLowerCase().contains('retained')) {
+        return false;
+      }
+      if (_selectedFilter == 'Failed' &&
+          job.failedItems == 0 &&
+          job.status != 'Failed') {
+        return false;
+      }
+      if (_searchQuery.isNotEmpty) {
+        final q = _searchQuery.toLowerCase();
+        final matchId = job.jobId.toLowerCase().contains(q);
+        final matchAction = job.action.toLowerCase().contains(q);
+        final matchOut = job.outputPath?.toLowerCase().contains(q) ?? false;
+        final matchErr = job.errorMessage?.toLowerCase().contains(q) ?? false;
+        if (!matchId && !matchAction && !matchOut && !matchErr) {
+          return false;
+        }
+      }
+      return true;
+    }).toList();
 
     return SingleChildScrollView(
       padding: const EdgeInsets.all(FileFusionSpacing.xl),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const StudioHeader(
+          StudioHeader(
             title: 'Job History & Audit Receipts',
             subtitle:
-                'SQLite audit receipts, SHA-256 verification logs, throughput performance, and storage saved.',
+                'Real-time transaction history ($totalJobs total operations), audit receipts, and verified output paths.',
             icon: Icons.history_rounded,
           ),
           const SizedBox(height: FileFusionSpacing.lg),
-          Container(
-            padding: const EdgeInsets.all(FileFusionSpacing.lg),
-            decoration: BoxDecoration(
-              color: isDark
-                  ? FileFusionColors.darkSurfaceCard
-                  : FileFusionColors.lightSurfaceCard,
-              borderRadius: FileFusionRadii.radiusSm,
-              border: Border.all(
-                color: isDark
-                    ? FileFusionColors.darkBorder
-                    : FileFusionColors.lightBorder,
+
+          // Summary Metric Cards
+          Row(
+            children: [
+              _buildMetricCard(
+                title: 'Total Operations',
+                value: '$totalJobs',
+                icon: Icons.all_inbox_rounded,
+                color: primaryColor,
+                isDark: isDark,
               ),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text('Cumulative Savings Summary', style: theme.textTheme.titleSmall),
-                const SizedBox(height: FileFusionSpacing.sm),
-                Text(
-                  '• Total Stored Data Saved: 142.8 MB (48.3% overall reduction)\n'
-                  '• Verified Cryptographic Receipts: 24 jobs completed\n'
-                  '• Integrity Status: 100% SHA-256 checksum verified',
-                  style: theme.textTheme.bodyMedium,
-                ),
-              ],
-            ),
+              const SizedBox(width: FileFusionSpacing.md),
+              _buildMetricCard(
+                title: 'Completed',
+                value: '$completedCount',
+                icon: Icons.check_circle_outline_rounded,
+                color: successColor,
+                isDark: isDark,
+              ),
+              const SizedBox(width: FileFusionSpacing.md),
+              _buildMetricCard(
+                title: 'Optimal Retained',
+                value: '$optimalCount',
+                icon: Icons.shield_outlined,
+                color: secondaryColor,
+                isDark: isDark,
+              ),
+              const SizedBox(width: FileFusionSpacing.md),
+              _buildMetricCard(
+                title: 'Errors / Partial',
+                value: '$failedCount',
+                icon: Icons.error_outline_rounded,
+                color: dangerColor,
+                isDark: isDark,
+              ),
+            ],
           ),
           const SizedBox(height: FileFusionSpacing.lg),
-          OutlinedButton.icon(
-            onPressed: onClearHistory,
-            icon: const Icon(Icons.delete_sweep_rounded),
-            label: const Text('Clear Completed Job Receipts'),
+
+          // Search and Filter Bar
+          Row(
+            children: [
+              Expanded(
+                child: TextField(
+                  onChanged: (v) => setState(() => _searchQuery = v),
+                  decoration: InputDecoration(
+                    prefixIcon: const Icon(Icons.search_rounded, size: 18),
+                    hintText: 'Search by Job ID, action, or output file...',
+                    isDense: true,
+                    contentPadding: const EdgeInsets.symmetric(
+                      horizontal: FileFusionSpacing.md,
+                      vertical: FileFusionSpacing.sm,
+                    ),
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(8),
+                      borderSide: BorderSide(color: borderColor),
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: FileFusionSpacing.md),
+              Wrap(
+                spacing: FileFusionSpacing.xs,
+                children: ['All', 'Completed', 'Optimal', 'Failed'].map((filter) {
+                  final isSelected = _selectedFilter == filter;
+                  return ChoiceChip(
+                    label: Text(filter, style: const TextStyle(fontSize: 12)),
+                    selected: isSelected,
+                    onSelected: (selected) {
+                      if (selected) setState(() => _selectedFilter = filter);
+                    },
+                  );
+                }).toList(),
+              ),
+              if (widget.history.isNotEmpty && widget.onClearHistory != null) ...[
+                const SizedBox(width: FileFusionSpacing.md),
+                IconButton(
+                  tooltip: 'Clear History',
+                  icon: const Icon(Icons.delete_sweep_rounded),
+                  onPressed: widget.onClearHistory,
+                ),
+              ],
+            ],
           ),
+          const SizedBox(height: FileFusionSpacing.lg),
+
+          // Transaction Cards or Empty State
+          if (filtered.isEmpty)
+            Container(
+              padding: const EdgeInsets.all(FileFusionSpacing.xxl),
+              decoration: BoxDecoration(
+                color: (isDark
+                        ? FileFusionColors.darkSurfaceCard
+                        : FileFusionColors.lightSurfaceCard)
+                    .withValues(alpha: 0.5),
+                borderRadius: FileFusionRadii.radiusSm,
+                border: Border.all(color: borderColor),
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    Icons.history_toggle_off_rounded,
+                    size: 48,
+                    color: isDark
+                        ? FileFusionColors.darkTextSecondary
+                        : FileFusionColors.lightTextSecondary,
+                  ),
+                  const SizedBox(height: FileFusionSpacing.md),
+                  Text(
+                    totalJobs == 0
+                        ? 'No file transactions recorded yet'
+                        : 'No transactions match the selected filter',
+                    style: theme.textTheme.titleMedium?.copyWith(
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  const SizedBox(height: FileFusionSpacing.xs),
+                  Text(
+                    totalJobs == 0
+                        ? 'Inspect, compress, or convert files to see persistent transaction receipts here.'
+                        : 'Try searching for a different keyword or resetting the status filter.',
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: isDark
+                          ? FileFusionColors.darkTextSecondary
+                          : FileFusionColors.lightTextSecondary,
+                    ),
+                  ),
+                  if (totalJobs == 0 && widget.onBrowseFiles != null) ...[
+                    const SizedBox(height: FileFusionSpacing.lg),
+                    ElevatedButton.icon(
+                      onPressed: widget.onBrowseFiles,
+                      icon: const Icon(Icons.folder_open_rounded, size: 16),
+                      label: const Text('Browse Files to Process'),
+                    ),
+                  ],
+                ],
+              ),
+            )
+          else
+            ListView.separated(
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              itemCount: filtered.length,
+              separatorBuilder: (_, __) =>
+                  const SizedBox(height: FileFusionSpacing.sm),
+              itemBuilder: (context, index) {
+                final job = filtered[index];
+                return _buildTransactionCard(
+                  context,
+                  job,
+                  isDark: isDark,
+                  primaryColor: primaryColor,
+                  successColor: successColor,
+                  dangerColor: dangerColor,
+                  secondaryColor: secondaryColor,
+                  borderColor: borderColor,
+                );
+              },
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildMetricCard({
+    required String title,
+    required String value,
+    required IconData icon,
+    required Color color,
+    required bool isDark,
+  }) {
+    return Expanded(
+      child: Container(
+        padding: const EdgeInsets.symmetric(
+          horizontal: FileFusionSpacing.md,
+          vertical: FileFusionSpacing.sm,
+        ),
+        decoration: BoxDecoration(
+          color: (isDark
+                  ? FileFusionColors.darkSurfaceCard
+                  : FileFusionColors.lightSurfaceCard)
+              .withValues(alpha: 0.8),
+          borderRadius: FileFusionRadii.radiusSm,
+          border: Border.all(color: color.withValues(alpha: 0.3)),
+        ),
+        child: Row(
+          children: [
+            Container(
+              padding: const EdgeInsets.all(8),
+              decoration: BoxDecoration(
+                color: color.withValues(alpha: 0.15),
+                borderRadius: BorderRadius.circular(6),
+              ),
+              child: Icon(icon, color: color, size: 18),
+            ),
+            const SizedBox(width: FileFusionSpacing.sm),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w500),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  Text(
+                    value,
+                    style: FileFusionTypography.monoStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.w700,
+                      color: color,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildTransactionCard(
+    BuildContext context,
+    FrbJobSummary job, {
+    required bool isDark,
+    required Color primaryColor,
+    required Color successColor,
+    required Color dangerColor,
+    required Color secondaryColor,
+    required Color borderColor,
+  }) {
+    final hasError = job.failedItems > 0 ||
+        job.status == 'Failed' ||
+        job.errorMessage != null;
+    final isOptimal = job.status.toLowerCase().contains('optimal') ||
+        job.status.toLowerCase().contains('retained');
+
+    final statusColor = hasError
+        ? dangerColor
+        : (isOptimal ? secondaryColor : successColor);
+
+    final statusLabel = hasError
+        ? 'Failed'
+        : (isOptimal ? 'Optimal Retained' : 'Completed');
+
+    final dateStr = DateTime.fromMillisecondsSinceEpoch(job.createdAtEpochMs)
+        .toLocal()
+        .toString()
+        .split('.')
+        .first;
+
+    final shortId = job.jobId.length > 14
+        ? job.jobId.substring(job.jobId.length - 10)
+        : job.jobId;
+
+    return Container(
+      padding: const EdgeInsets.all(FileFusionSpacing.md),
+      decoration: BoxDecoration(
+        color: (isDark
+                ? FileFusionColors.darkSurfaceCard
+                : FileFusionColors.lightSurfaceCard)
+            .withValues(alpha: 0.95),
+        borderRadius: FileFusionRadii.radiusSm,
+        border: Border.all(
+          color: statusColor.withValues(alpha: 0.4),
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // Top Row: Status badge, Job ID, Action pill, Timestamp
+          Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                decoration: BoxDecoration(
+                  color: statusColor.withValues(alpha: 0.15),
+                  borderRadius: BorderRadius.circular(4),
+                  border: Border.all(color: statusColor.withValues(alpha: 0.4)),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Container(
+                      width: 6,
+                      height: 6,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: statusColor,
+                      ),
+                    ),
+                    const SizedBox(width: 5),
+                    Text(
+                      statusLabel,
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w700,
+                        color: statusColor,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: FileFusionSpacing.sm),
+              Text(
+                'Job #$shortId',
+                style: FileFusionTypography.monoStyle(
+                  color: isDark
+                      ? FileFusionColors.darkTextPrimary
+                      : FileFusionColors.lightTextPrimary,
+                  fontWeight: FontWeight.w700,
+                  fontSize: 12,
+                ),
+              ),
+              const SizedBox(width: FileFusionSpacing.sm),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                decoration: BoxDecoration(
+                  color: primaryColor.withValues(alpha: 0.1),
+                  borderRadius: BorderRadius.circular(4),
+                ),
+                child: Text(
+                  job.action.toUpperCase(),
+                  style: FileFusionTypography.monoStyle(
+                    fontSize: 10,
+                    fontWeight: FontWeight.w600,
+                    color: primaryColor,
+                  ),
+                ),
+              ),
+              const Spacer(),
+              Icon(
+                Icons.access_time_rounded,
+                size: 13,
+                color: isDark
+                    ? FileFusionColors.darkTextSecondary
+                    : FileFusionColors.lightTextSecondary,
+              ),
+              const SizedBox(width: 4),
+              Text(
+                dateStr,
+                style: FileFusionTypography.monoStyle(
+                  fontSize: 11,
+                  color: isDark
+                      ? FileFusionColors.darkTextSecondary
+                      : FileFusionColors.lightTextSecondary,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: FileFusionSpacing.sm),
+
+          // Items processed row
+          Text(
+            '${job.totalItems} file(s) processed • ${job.successfulItems} succeeded, ${job.failedItems} failed',
+            style: TextStyle(
+              fontSize: 12,
+              color: isDark
+                  ? FileFusionColors.darkTextSecondary
+                  : FileFusionColors.lightTextSecondary,
+            ),
+          ),
+
+          // Output path row with Open / Show actions
+          if (job.outputPath != null && job.outputPath!.isNotEmpty) ...[
+            const SizedBox(height: FileFusionSpacing.xs),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+              decoration: BoxDecoration(
+                color: (isDark ? Colors.black : Colors.white).withValues(alpha: 0.25),
+                borderRadius: BorderRadius.circular(4),
+              ),
+              child: Row(
+                children: [
+                  Icon(Icons.check_circle_rounded, size: 14, color: successColor),
+                  const SizedBox(width: FileFusionSpacing.xs),
+                  Expanded(
+                    child: Text(
+                      'Output: ${job.outputPath}',
+                      style: FileFusionTypography.monoStyle(
+                        fontSize: 11,
+                        color: isDark
+                            ? FileFusionColors.darkTextSecondary
+                            : FileFusionColors.lightTextSecondary,
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                  if (widget.onOpenFile != null) ...[
+                    TextButton.icon(
+                      onPressed: () => widget.onOpenFile!(job.outputPath!),
+                      icon: const Icon(Icons.open_in_new_rounded, size: 13),
+                      label: const Text('Open File', style: TextStyle(fontSize: 11)),
+                      style: TextButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                        minimumSize: Size.zero,
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      ),
+                    ),
+                  ],
+                  if (widget.onShowInFolder != null) ...[
+                    const SizedBox(width: FileFusionSpacing.xs),
+                    ElevatedButton.icon(
+                      onPressed: () => widget.onShowInFolder!(job.outputPath!),
+                      icon: const Icon(Icons.folder_open_rounded, size: 13),
+                      label: const Text('Folder', style: TextStyle(fontSize: 11)),
+                      style: ElevatedButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                        minimumSize: Size.zero,
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ],
+
+          // Error description if failed
+          if (job.errorMessage != null && job.errorMessage!.isNotEmpty) ...[
+            const SizedBox(height: FileFusionSpacing.xs),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+              decoration: BoxDecoration(
+                color: dangerColor.withValues(alpha: 0.1),
+                borderRadius: BorderRadius.circular(4),
+                border: Border.all(color: dangerColor.withValues(alpha: 0.3)),
+              ),
+              child: Row(
+                children: [
+                  Icon(Icons.error_outline_rounded, size: 14, color: dangerColor),
+                  const SizedBox(width: FileFusionSpacing.xs),
+                  Expanded(
+                    child: Text(
+                      job.errorMessage!,
+                      style: FileFusionTypography.monoStyle(
+                        fontSize: 11,
+                        color: dangerColor,
+                      ),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
         ],
       ),
     );

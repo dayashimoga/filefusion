@@ -533,22 +533,38 @@ fn encode_jpeg_bytes(
     cfg: CompressionProfileConfig,
 ) -> FileFusionResult<Vec<u8>> {
     let quality = cfg.lossy_quality_q.clamp(40, 95);
-    let rgb = img.to_rgb8();
     let mut buf = Vec::new();
     let mut encoder = JpegEncoder::new_with_quality(&mut buf, quality);
-    encoder
-        .encode(
-            rgb.as_raw(),
-            rgb.width(),
-            rgb.height(),
-            ColorType::Rgb8.into(),
-        )
-        .map_err(|err| {
-            FileFusionError::new(
-                ErrorCode::IntInvariant,
-                format!("JPEG encoding failed: {err}"),
+    if let DynamicImage::ImageLuma8(gray) = img {
+        encoder
+            .encode(
+                gray.as_raw(),
+                gray.width(),
+                gray.height(),
+                ColorType::L8.into(),
             )
-        })?;
+            .map_err(|err| {
+                FileFusionError::new(
+                    ErrorCode::IntInvariant,
+                    format!("JPEG encoding failed: {err}"),
+                )
+            })?;
+    } else {
+        let rgb = img.to_rgb8();
+        encoder
+            .encode(
+                rgb.as_raw(),
+                rgb.width(),
+                rgb.height(),
+                ColorType::Rgb8.into(),
+            )
+            .map_err(|err| {
+                FileFusionError::new(
+                    ErrorCode::IntInvariant,
+                    format!("JPEG encoding failed: {err}"),
+                )
+            })?;
+    }
     Ok(buf)
 }
 

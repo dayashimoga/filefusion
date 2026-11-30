@@ -216,6 +216,8 @@ class CliProcessFileFusionBridge implements FileFusionBridge {
 
     var successCount = 0;
     String? lastOutputPath;
+    bool lastWasNoOp = false;
+    FrbError? lastError;
 
     for (var i = 0; i < total; i++) {
       final inputPath = request.inputPaths[i];
@@ -308,6 +310,8 @@ class CliProcessFileFusionBridge implements FileFusionBridge {
       if (itemOutputPath != null) {
         lastOutputPath = itemOutputPath;
       }
+      lastWasNoOp = isNoOp;
+      lastError = itemError;
 
       final isLast = i + 1 == total;
       final fraction = (i + 1) / total;
@@ -337,17 +341,23 @@ class CliProcessFileFusionBridge implements FileFusionBridge {
     }
 
     // Persist summary into memory history
+    final jobStatus = successCount == total
+        ? (lastWasNoOp ? 'Retained (Optimal)' : 'Completed')
+        : (successCount > 0 ? 'Partial' : 'Failed');
+
     _history.insert(
       0,
       FrbJobSummary(
         jobId: request.jobId,
         action: request.action,
-        status: successCount == total ? 'Completed' : 'Partial',
+        status: jobStatus,
         totalItems: total,
         successfulItems: successCount,
         failedItems: total - successCount,
         createdAtEpochMs: DateTime.now().millisecondsSinceEpoch - 500,
         completedAtEpochMs: DateTime.now().millisecondsSinceEpoch,
+        outputPath: lastWasNoOp ? null : lastOutputPath,
+        errorMessage: lastError?.message,
       ),
     );
   }

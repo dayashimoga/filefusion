@@ -27,6 +27,10 @@ class FileFusionShell extends StatefulWidget {
     this.onActionTriggered,
     this.customCommandItems = const [],
     this.activeStudioBody,
+    this.history = const [],
+    this.onOpenFile,
+    this.onShowInFolder,
+    this.onClearHistory,
   });
 
   final StudioDestination initialDestination;
@@ -39,6 +43,10 @@ class FileFusionShell extends StatefulWidget {
   final ValueChanged<String>? onActionTriggered;
   final List<CommandItem> customCommandItems;
   final Widget? activeStudioBody;
+  final List<FrbJobSummary> history;
+  final ValueChanged<String>? onOpenFile;
+  final ValueChanged<String>? onShowInFolder;
+  final VoidCallback? onClearHistory;
 
   @override
   State<FileFusionShell> createState() => _FileFusionShellState();
@@ -223,9 +231,14 @@ class _FileFusionShellState extends State<FileFusionShell> {
         );
       case StudioDestination.history:
         return HistoryStudioView(
-          onClearHistory: () {
-            widget.onActionTriggered?.call('clear_history');
-          },
+          history: widget.history,
+          onOpenFile: widget.onOpenFile,
+          onShowInFolder: widget.onShowInFolder,
+          onClearHistory: widget.onClearHistory ??
+              () {
+                widget.onActionTriggered?.call('clear_history');
+              },
+          onBrowseFiles: widget.onBrowseFiles,
         );
       case StudioDestination.settings:
         return SettingsStudioView(

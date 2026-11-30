@@ -915,3 +915,16 @@
 - **Added:** Enhanced `DesktopProgressBanner` and `DesktopShellHost` to display an informational "Original retained untouched (already optimal, 0% savings)" badge with info icon when an input cannot be reduced without quality degradation, hiding "Open File" and "Show in Folder" actions.
 - **Added:** Bundled compiled native `filefusion` CLI binary into packaged desktop artifacts (`filefusion-windows-x64.zip`, Linux, macOS) in `.github/workflows/build-apps.yml`.
 - **Changed:** Verified 100% test pass rate across Rust workspace (245/245) and Flutter Desktop (11/11).
+
+
+---
+
+## [1.0.1-ci.10] — 2026-11-30
+
+### Pure-Rust EPUB/Document to PDF Engine, PDF Image Downsampling, Desktop Error Remediation & Dedicated History Studio
+- **Added:** Implemented pure-Rust Tier 1 native `build_pdf_document` in `crates/conversion-core/src/office_epub.rs` converting `EPUB`, `Markdown`, `HTML`, and `PlainText` directly to standard PDF 1.5 documents with Type 1 standard fonts, dynamic line wrapping, full semantic block rendering, and stream compression without requiring LibreOffice or external dependencies.
+- **Added:** Added direct Tier 1 document-to-PDF routes in `crates/conversion-core/src/graph.rs` with direct-first routing in `resolve_route_plan`. Verified offline conversion of `ReverseEngineeringwithAI..epub` (5.5 MB EPUB -> 90.5 KB PDF 1.5 in 4s).
+- **Added:** Enhanced PDF image optimizer in `crates/compression-pdf/src/optimizer.rs` (`try_compress_flate_image_as_jpeg`) with downsampling and 1-channel grayscale encoding, and modern object/xref stream preservation in `optimize_pdf_bytes`. Verified on `Build Your Own PaaS with Docker.pdf` (saved 468,386 bytes, 9.2% reduction, status `optimized`).
+- **Fixed:** Eliminated error masking in `apps/desktop/lib/src/desktop_progress_banner.dart` and `desktop_shell_host.dart`: batch failures now render explicit danger-colored error cards with remediation tips, reserving "Original retained untouched" strictly for genuine no-op optimization results when `error == null`.
+- **Added:** Implemented dedicated `HistoryStudioView` in `packages/filefusion_ui/lib/src/studios/studio_views.dart` with 4 KPI summary cards (Total, Completed, Optimal, Failed), search input, status filter chips, rich transaction audit cards, and native OS "Open File" / "Show in Folder" integration.
+- **Changed:** Verified 100% test pass rate across Rust workspace (`cargo test --workspace --locked`), Flutter UI Kit (42/42), Flutter Desktop (11/11), clean formatting (`cargo fmt --all -- --check`), 0 Clippy warnings (`cargo clippy --workspace --all-targets -- -D warnings`), and Agent 12 Independent Review **PASS**.

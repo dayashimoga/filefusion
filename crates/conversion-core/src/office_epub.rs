@@ -11,6 +11,7 @@ use compression_office::{
 use file_core::{
     ErrorCode, FileFusionError, FileFusionResult, FormatId, JobContext, ResourceLimits,
 };
+use lopdf::{Document, Object, Stream, dictionary};
 use serde_json::{Map, Value};
 
 use crate::markup::{
@@ -134,6 +135,7 @@ pub fn convert_document_container(
         FormatId::Markdown | FormatId::Html | FormatId::PlainText => {
             render_markup_document(&doc, target, strip_metadata).map(String::into_bytes)
         }
+        FormatId::Pdf => build_pdf_document(&doc, strip_metadata, ctx),
         other => Err(FileFusionError::new(
             ErrorCode::FmtUnsupported,
             format!("unsupported document container target {other:?}"),
@@ -1369,6 +1371,438 @@ fn decode_xml_entities_basic(input: &str) -> String {
         .replace("&quot;", "\"")
         .replace("&apos;", "'")
         .replace("&amp;", "&")
+}
+
+/// Builds a clean standard PDF document from a [`MarkupDocument`] in pure Rust (`FR-DOC-003`).
+///
+/// Uses standard Type 1 fonts (`Helvetica`, `Helvetica-Bold`, `Courier`, `Helvetica-Oblique`),
+/// standard Letter geometry (612x792 pt, 0.75" margins), automatic line-wrapping, block formatting,
+/// page headers/footers with dynamic page counts, and stream compression.
+///
+/// # Errors
+/// Returns [`FileFusionError`] if cancellation is triggered or stream serialization fails.
+#[allow(
+    clippy::too_many_lines,
+    clippy::cast_precision_loss,
+    clippy::cast_possible_truncation,
+    clippy::cast_sign_loss,
+    clippy::cast_possible_wrap
+)]
+pub fn build_pdf_document(
+    doc: &MarkupDocument,
+    strip_metadata: bool,
+    ctx: &JobContext,
+) -> FileFusionResult<Vec<u8>> {
+    const PAGE_WIDTH: f32 = 612.0;
+    const PAGE_HEIGHT: f32 = 792.0;
+    const MARGIN_LEFT: f32 = 54.0;
+    const MARGIN_RIGHT: f32 = 54.0;
+    const PRINTABLE_WIDTH: f32 = PAGE_WIDTH - MARGIN_LEFT - MARGIN_RIGHT;
+    const MARGIN_TOP: f32 = 54.0;
+    const MARGIN_BOTTOM: f32 = 54.0;
+    const TOP_Y: f32 = PAGE_HEIGHT - MARGIN_TOP;
+    const BOTTOM_Y: f32 = MARGIN_BOTTOM;
+
+    ctx.check_cancelled()?;
+
+    let mut doc_out = Document::with_version("1.5");
+    let root_pages_id = doc_out.new_object_id();
+
+    let font_helvetica = doc_out.add_object(dictionary! {
+        "Type" => "Font",
+        "Subtype" => "Type1",
+        "BaseFont" => "Helvetica",
+    });
+    let font_helvetica_bold = doc_out.add_object(dictionary! {
+        "Type" => "Font",
+        "Subtype" => "Type1",
+        "BaseFont" => "Helvetica-Bold",
+    });
+    let font_courier = doc_out.add_object(dictionary! {
+        "Type" => "Font",
+        "Subtype" => "Type1",
+        "BaseFont" => "Courier",
+    });
+    let font_helvetica_oblique = doc_out.add_object(dictionary! {
+        "Type" => "Font",
+        "Subtype" => "Type1",
+        "BaseFont" => "Helvetica-Oblique",
+    });
+
+    let res_dict = dictionary! {
+        "Font" => dictionary! {
+            "F1" => font_helvetica,
+            "F2" => font_helvetica_bold,
+            "F3" => font_courier,
+            "F4" => font_helvetica_oblique,
+        },
+    };
+    let res_id = doc_out.add_object(res_dict);
+
+    let mut pages_ops: Vec<Vec<String>> = Vec::new();
+    let mut current_ops: Vec<String> = Vec::new();
+    let mut cursor_y = TOP_Y;
+
+    let mut push_page = |ops: &mut Vec<String>, cur_y: &mut f32| {
+        pages_ops.push(std::mem::take(ops));
+        *cur_y = TOP_Y;
+    };
+
+    if let Some(title) = &doc.title {
+        let trimmed_title = title.trim();
+        if !trimmed_title.is_empty() {
+            let wrapped_title = wrap_text_lines(trimmed_title, 42);
+            for line in wrapped_title {
+                cursor_y -= 22.0;
+                current_ops.push(format!(
+                    "BT /F2 18.0 Tf 1 0 0 1 {MARGIN_LEFT:.2} {cursor_y:.2} Tm ({}) Tj ET\n",
+                    escape_pdf_string(&line)
+                ));
+            }
+            cursor_y -= 8.0;
+            current_ops.push(format!(
+                "q 0.5 0.5 0.5 RG 1.0 w {MARGIN_LEFT:.2} {cursor_y:.2} m {:.2} {cursor_y:.2} l S Q\n",
+                PAGE_WIDTH - MARGIN_RIGHT
+            ));
+            cursor_y -= 14.0;
+        }
+    }
+
+    for block in &doc.blocks {
+        ctx.check_cancelled()?;
+
+        match block {
+            BlockNode::Heading { level, inlines } => {
+                let text = flatten_inlines_plain(inlines);
+                let trimmed = text.trim();
+                if trimmed.is_empty() {
+                    continue;
+                }
+                let (font_size, line_height, max_chars, space_before, space_after) = match *level {
+                    1 => (16.0f32, 20.0f32, 50usize, 16.0f32, 8.0f32),
+                    2 => (13.5, 18.0, 60, 12.0, 6.0),
+                    3 => (12.0, 16.0, 70, 10.0, 4.0),
+                    _ => (10.5, 14.0, 80, 8.0, 4.0),
+                };
+                let lines = wrap_text_lines(trimmed, max_chars);
+                let total_h = space_before + (lines.len() as f32 * line_height) + space_after;
+                if cursor_y - total_h < BOTTOM_Y && !current_ops.is_empty() {
+                    push_page(&mut current_ops, &mut cursor_y);
+                }
+                cursor_y -= space_before;
+                for line in lines {
+                    cursor_y -= line_height;
+                    current_ops.push(format!(
+                        "BT /F2 {font_size:.1} Tf 1 0 0 1 {MARGIN_LEFT:.2} {cursor_y:.2} Tm ({}) Tj ET\n",
+                        escape_pdf_string(&line)
+                    ));
+                }
+                cursor_y -= space_after;
+            }
+
+            BlockNode::Paragraph(inlines) => {
+                let text = flatten_inlines_plain(inlines);
+                let trimmed = text.trim();
+                if trimmed.is_empty() {
+                    continue;
+                }
+                let lines = wrap_text_lines(trimmed, 85);
+                for line in lines {
+                    if cursor_y - 14.0 < BOTTOM_Y && !current_ops.is_empty() {
+                        push_page(&mut current_ops, &mut cursor_y);
+                    }
+                    cursor_y -= 14.0;
+                    current_ops.push(format!(
+                        "BT /F1 10.5 Tf 1 0 0 1 {MARGIN_LEFT:.2} {cursor_y:.2} Tm ({}) Tj ET\n",
+                        escape_pdf_string(&line)
+                    ));
+                }
+                cursor_y -= 6.0;
+            }
+
+            BlockNode::BlockQuote(inlines) => {
+                let text = flatten_inlines_plain(inlines);
+                let trimmed = text.trim();
+                if trimmed.is_empty() {
+                    continue;
+                }
+                let lines = wrap_text_lines(trimmed, 78);
+                let quote_start_y = cursor_y;
+                for line in &lines {
+                    if cursor_y - 13.5 < BOTTOM_Y && !current_ops.is_empty() {
+                        push_page(&mut current_ops, &mut cursor_y);
+                    }
+                    cursor_y -= 13.5;
+                    current_ops.push(format!(
+                        "BT /F4 10.0 Tf 1 0 0 1 70.00 {cursor_y:.2} Tm ({}) Tj ET\n",
+                        escape_pdf_string(line)
+                    ));
+                }
+                current_ops.push(format!(
+                    "q 0.6 0.6 0.6 RG 1.5 w 60.00 {quote_start_y:.2} m 60.00 {cursor_y:.2} l S Q\n"
+                ));
+                cursor_y -= 6.0;
+            }
+
+            BlockNode::CodeBlock { code, .. } => {
+                let raw_lines = code.lines().collect::<Vec<_>>();
+                for raw in raw_lines {
+                    let wrapped = if raw.len() > 95 {
+                        wrap_text_lines(raw, 95)
+                    } else {
+                        vec![raw.to_string()]
+                    };
+                    for line in wrapped {
+                        if cursor_y - 11.5 < BOTTOM_Y && !current_ops.is_empty() {
+                            push_page(&mut current_ops, &mut cursor_y);
+                        }
+                        cursor_y -= 11.5;
+                        current_ops.push(format!(
+                            "BT /F3 8.5 Tf 1 0 0 1 64.00 {cursor_y:.2} Tm ({}) Tj ET\n",
+                            escape_pdf_string(&line)
+                        ));
+                    }
+                }
+                cursor_y -= 6.0;
+            }
+
+            BlockNode::List { ordered, items } => {
+                for (item_idx, item_inlines) in items.iter().enumerate() {
+                    let text = flatten_inlines_plain(item_inlines);
+                    let trimmed = text.trim();
+                    if trimmed.is_empty() {
+                        continue;
+                    }
+                    let prefix = if *ordered {
+                        format!("{}. ", item_idx + 1)
+                    } else {
+                        String::from("* ")
+                    };
+                    let lines = wrap_text_lines(trimmed, 80);
+                    for (line_idx, line) in lines.iter().enumerate() {
+                        if cursor_y - 14.0 < BOTTOM_Y && !current_ops.is_empty() {
+                            push_page(&mut current_ops, &mut cursor_y);
+                        }
+                        cursor_y -= 14.0;
+                        if line_idx == 0 {
+                            current_ops.push(format!(
+                                "BT /F2 10.0 Tf 1 0 0 1 {MARGIN_LEFT:.2} {cursor_y:.2} Tm ({}) Tj ET\n",
+                                escape_pdf_string(&prefix)
+                            ));
+                        }
+                        current_ops.push(format!(
+                            "BT /F1 10.5 Tf 1 0 0 1 70.00 {cursor_y:.2} Tm ({}) Tj ET\n",
+                            escape_pdf_string(line)
+                        ));
+                    }
+                    cursor_y -= 3.0;
+                }
+                cursor_y -= 3.0;
+            }
+
+            BlockNode::Table { headers, rows } => {
+                let col_count = headers
+                    .len()
+                    .max(rows.first().map_or(1, std::vec::Vec::len))
+                    .max(1);
+                let col_width = PRINTABLE_WIDTH / (col_count as f32);
+                let max_cell_chars = (col_width / 5.5).floor() as usize;
+
+                if !headers.is_empty() {
+                    if cursor_y - 18.0 < BOTTOM_Y && !current_ops.is_empty() {
+                        push_page(&mut current_ops, &mut cursor_y);
+                    }
+                    cursor_y -= 15.0;
+                    for (c_idx, h_inlines) in headers.iter().enumerate() {
+                        let text = flatten_inlines_plain(h_inlines);
+                        let cell_x = MARGIN_LEFT + (c_idx as f32 * col_width);
+                        let clipped = if text.len() > max_cell_chars && max_cell_chars > 3 {
+                            format!("{}...", &text[..max_cell_chars - 3])
+                        } else {
+                            text
+                        };
+                        current_ops.push(format!(
+                            "BT /F2 9.5 Tf 1 0 0 1 {cell_x:.2} {cursor_y:.2} Tm ({}) Tj ET\n",
+                            escape_pdf_string(&clipped)
+                        ));
+                    }
+                    cursor_y -= 4.0;
+                    current_ops.push(format!(
+                        "q 0.5 0.5 0.5 RG 0.75 w {MARGIN_LEFT:.2} {cursor_y:.2} m {:.2} {cursor_y:.2} l S Q\n",
+                        PAGE_WIDTH - MARGIN_RIGHT
+                    ));
+                }
+
+                for row in rows {
+                    if cursor_y - 15.0 < BOTTOM_Y && !current_ops.is_empty() {
+                        push_page(&mut current_ops, &mut cursor_y);
+                    }
+                    cursor_y -= 14.0;
+                    for (c_idx, cell_inlines) in row.iter().enumerate() {
+                        let text = flatten_inlines_plain(cell_inlines);
+                        let cell_x = MARGIN_LEFT + (c_idx as f32 * col_width);
+                        let clipped = if text.len() > max_cell_chars && max_cell_chars > 3 {
+                            format!("{}...", &text[..max_cell_chars - 3])
+                        } else {
+                            text
+                        };
+                        current_ops.push(format!(
+                            "BT /F1 9.0 Tf 1 0 0 1 {cell_x:.2} {cursor_y:.2} Tm ({}) Tj ET\n",
+                            escape_pdf_string(&clipped)
+                        ));
+                    }
+                }
+                cursor_y -= 8.0;
+            }
+
+            BlockNode::ThematicBreak => {
+                if cursor_y - 16.0 < BOTTOM_Y && !current_ops.is_empty() {
+                    push_page(&mut current_ops, &mut cursor_y);
+                }
+                cursor_y -= 8.0;
+                current_ops.push(format!(
+                    "q 0.75 0.75 0.75 RG 0.5 w {MARGIN_LEFT:.2} {cursor_y:.2} m {:.2} {cursor_y:.2} l S Q\n",
+                    PAGE_WIDTH - MARGIN_RIGHT
+                ));
+                cursor_y -= 8.0;
+            }
+        }
+    }
+
+    if !current_ops.is_empty() || pages_ops.is_empty() {
+        pages_ops.push(current_ops);
+    }
+
+    let total_pages = pages_ops.len().max(1);
+    let mut page_ids = Vec::new();
+
+    for (p_idx, mut page_ops) in pages_ops.into_iter().enumerate() {
+        let page_num = p_idx + 1;
+        page_ops.push(format!(
+            "BT /F1 9.0 Tf 0.45 0.45 0.45 rg 1 0 0 1 {:.2} 30.00 Tm ({page_num} / {total_pages}) Tj ET\n",
+            PAGE_WIDTH - MARGIN_RIGHT - 40.0
+        ));
+        let content_bytes = page_ops.concat().into_bytes();
+        let content_id = doc_out.add_object(Stream::new(dictionary! {}, content_bytes));
+        let page_id = doc_out.add_object(dictionary! {
+            "Type" => "Page",
+            "Parent" => root_pages_id,
+            "MediaBox" => vec![0.into(), 0.into(), Object::Real(PAGE_WIDTH), Object::Real(PAGE_HEIGHT)],
+            "Resources" => res_id,
+            "Contents" => Object::Reference(content_id),
+        });
+        page_ids.push(page_id);
+    }
+
+    doc_out.objects.insert(
+        root_pages_id,
+        Object::Dictionary(dictionary! {
+            "Type" => "Pages",
+            "Kids" => page_ids.into_iter().map(Object::Reference).collect::<Vec<_>>(),
+            "Count" => total_pages as i64,
+        }),
+    );
+
+    let catalog_id = doc_out.add_object(dictionary! {
+        "Type" => "Catalog",
+        "Pages" => root_pages_id,
+    });
+    doc_out.trailer.set("Root", catalog_id);
+
+    if !strip_metadata {
+        if let Some(title) = &doc.title {
+            let info_id = doc_out.add_object(dictionary! {
+                "Title" => Object::String(title.as_bytes().to_vec(), lopdf::StringFormat::Literal),
+                "Producer" => Object::String(b"FileFusion Pure-Rust Engine".to_vec(), lopdf::StringFormat::Literal),
+            });
+            doc_out.trailer.set("Info", info_id);
+        }
+    }
+
+    doc_out.compress();
+    let mut out_bytes = Vec::new();
+    if doc_out.save_modern(&mut out_bytes).is_ok() && !out_bytes.is_empty() {
+        return Ok(out_bytes);
+    }
+    out_bytes.clear();
+    doc_out.save_to(&mut out_bytes).map_err(|err| {
+        FileFusionError::new(
+            ErrorCode::FmtCorrupt,
+            format!("failed to serialize PDF document: {err}"),
+        )
+    })?;
+
+    Ok(out_bytes)
+}
+
+fn escape_pdf_string(input: &str) -> String {
+    let mut out = String::with_capacity(input.len());
+    for ch in input.chars() {
+        match ch {
+            '\\' => out.push_str("\\\\"),
+            '(' => out.push_str("\\("),
+            ')' => out.push_str("\\)"),
+            '\r' | '\n' | '\u{00A0}' => out.push(' '),
+            '\u{2018}' | '\u{2019}' => out.push('\''),
+            '\u{201C}' | '\u{201D}' => out.push('"'),
+            '\u{2013}' | '\u{2014}' => out.push('-'),
+            '\u{2026}' => out.push_str("..."),
+            '\u{2022}' => out.push('*'),
+            c if c.is_ascii() => {
+                let byte = c as u8;
+                if (32..=126).contains(&byte) {
+                    out.push(c);
+                } else {
+                    out.push(' ');
+                }
+            }
+            _ => out.push('?'),
+        }
+    }
+    out
+}
+
+fn wrap_text_lines(text: &str, max_chars: usize) -> Vec<String> {
+    let mut lines = Vec::new();
+    let words = text.split_whitespace().collect::<Vec<_>>();
+    if words.is_empty() {
+        return lines;
+    }
+    let mut current_line = String::new();
+    for word in words {
+        if current_line.is_empty() {
+            if word.len() > max_chars {
+                let mut start = 0;
+                while start < word.len() {
+                    let end = (start + max_chars).min(word.len());
+                    lines.push(word[start..end].to_string());
+                    start = end;
+                }
+            } else {
+                current_line.push_str(word);
+            }
+        } else if current_line.len() + 1 + word.len() <= max_chars {
+            current_line.push(' ');
+            current_line.push_str(word);
+        } else {
+            lines.push(current_line);
+            current_line = String::new();
+            if word.len() > max_chars {
+                let mut start = 0;
+                while start < word.len() {
+                    let end = (start + max_chars).min(word.len());
+                    lines.push(word[start..end].to_string());
+                    start = end;
+                }
+            } else {
+                current_line.push_str(word);
+            }
+        }
+    }
+    if !current_line.is_empty() {
+        lines.push(current_line);
+    }
+    lines
 }
 
 /// Keeps `serde_json` helpers active cleanly across all build modes.

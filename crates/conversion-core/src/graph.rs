@@ -248,6 +248,16 @@ impl ConversionGraph {
             self.push_route(FormatId::PlainText, doc_fmt, true, None);
         }
 
+        // Pure-Rust Tier 1 Document to PDF routes (`EPUB`, `Markdown`, `HTML`, `PlainText`)
+        for &doc_src in &[
+            FormatId::Epub,
+            FormatId::Markdown,
+            FormatId::Html,
+            FormatId::PlainText,
+        ] {
+            self.push_route(doc_src, FormatId::Pdf, false, None);
+        }
+
         // Tier 2 LibreOffice (`* -> PDF`), Pandoc (`RTF` cross-routes), and Calibre (`EPUB <-> MOBI`)
         for &office in &[
             FormatId::Docx,
@@ -291,6 +301,7 @@ impl ConversionGraph {
     ///
     /// # Errors
     /// Returns [`FileFusionError`] (`FmtUnsupported`) if no path satisfies `allow_tier2`.
+    #[allow(clippy::too_many_lines)]
     pub fn resolve_route_plan(
         &self,
         from: FormatId,
@@ -310,6 +321,25 @@ impl ConversionGraph {
                 total_cost: 0,
                 required_tier2_tools: Vec::new(),
                 is_lossless_chain: true,
+            });
+        }
+
+        // Direct-first preference: if a direct route exists satisfying `allow_tier2`, prefer it
+        // over multi-hop hub chains to minimize intermediate fidelity loss and transcoding latency.
+        if let Some(direct) = self.routes.iter().find(|r| {
+            r.from == from && r.to == to && (allow_tier2 || r.requires_tier2_tool.is_none())
+        }) {
+            let mut required_tier2_tools = Vec::new();
+            if let Some(tool) = &direct.requires_tier2_tool {
+                required_tier2_tools.push(tool.clone());
+            }
+            return Ok(ResolvedConversionPlan {
+                source: from,
+                target: to,
+                hops: vec![direct.clone()],
+                total_cost: edge_weight(direct),
+                required_tier2_tools,
+                is_lossless_chain: direct.is_lossless_direct,
             });
         }
 

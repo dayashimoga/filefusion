@@ -29,6 +29,8 @@ class _FileFusionDesktopHomeState extends State<FileFusionDesktopHome> {
   String? _currentItem;
   String? _lastOutputPath;
   bool _isJobComplete = false;
+  FrbError? _activeError;
+  bool _isNoOp = false;
 
   @override
   void dispose() {
@@ -102,6 +104,8 @@ class _FileFusionDesktopHomeState extends State<FileFusionDesktopHome> {
       _currentItem = sources.first;
       _lastOutputPath = null;
       _isJobComplete = false;
+      _activeError = null;
+      _isNoOp = false;
     });
 
     final stream = widget.coreController.submitBatch(request);
@@ -111,8 +115,15 @@ class _FileFusionDesktopHomeState extends State<FileFusionDesktopHome> {
           _progressFraction = event.fractionComplete;
           _currentStage = event.stage;
           _currentItem = event.currentPath;
+          if (event.error != null) {
+            _activeError = event.error;
+          }
           if (event.outputPath != null && event.outputPath!.isNotEmpty) {
             _lastOutputPath = event.outputPath;
+          }
+          if (event.stage.toLowerCase().contains('retained') ||
+              event.stage.toLowerCase().contains('optimal')) {
+            _isNoOp = true;
           }
           if (event.isComplete) {
             _isJobComplete = true;
@@ -125,13 +136,19 @@ class _FileFusionDesktopHomeState extends State<FileFusionDesktopHome> {
           _progressFraction = 1.0;
           if (_currentStage == 'Initializing' ||
               (!_currentStage.contains('Completed') &&
-                  !_currentStage.toLowerCase().contains('retained'))) {
+                  !_currentStage.toLowerCase().contains('retained') &&
+                  !_currentStage.toLowerCase().contains('error') &&
+                  !_currentStage.toLowerCase().contains('failed'))) {
             _currentStage = 'Completed Successfully';
           }
         });
       },
       onError: (err) {
         setState(() {
+          _activeError = FrbError(
+            code: 'FF-ERR-STREAM',
+            message: err.toString(),
+          );
           _currentStage = 'Failed: $err';
           _isJobComplete = true;
         });
@@ -148,6 +165,8 @@ class _FileFusionDesktopHomeState extends State<FileFusionDesktopHome> {
         _activeJobId = null;
         _isJobComplete = false;
         _lastOutputPath = null;
+        _activeError = null;
+        _isNoOp = false;
       });
     }
   }
@@ -157,6 +176,8 @@ class _FileFusionDesktopHomeState extends State<FileFusionDesktopHome> {
       _activeJobId = null;
       _isJobComplete = false;
       _lastOutputPath = null;
+      _activeError = null;
+      _isNoOp = false;
     });
   }
 
@@ -240,6 +261,10 @@ class _FileFusionDesktopHomeState extends State<FileFusionDesktopHome> {
               onActionTriggered: _handleActionTriggered,
               onToggleTheme: widget.themeController.toggleTheme,
               customCommandItems: desktopCommands,
+              history: widget.coreController.history,
+              onOpenFile: _handleOpenFile,
+              onShowInFolder: _handleShowInFolder,
+              onClearHistory: widget.coreController.clearHistory,
             ),
             // Floating Real-Time Batch Progress Overlay & Completion Banner
             if (_activeJobId != null)
@@ -254,6 +279,8 @@ class _FileFusionDesktopHomeState extends State<FileFusionDesktopHome> {
                   currentItem: _currentItem,
                   outputPath: _lastOutputPath,
                   isComplete: _isJobComplete,
+                  error: _activeError,
+                  isNoOp: _isNoOp,
                   onCancel: _handleCancelJob,
                   onDismiss: _handleDismissBanner,
                   onOpenFile: _lastOutputPath != null

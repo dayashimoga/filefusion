@@ -15,6 +15,7 @@ class FileFusionCoreController extends ChangeNotifier {
   FrbDoctorReport? _doctorReport;
   List<FrbInspectionReport> _inspections = [];
   final List<FrbProgressEvent> _activeEvents = [];
+  List<FrbJobSummary> _history = [];
   String? _lastError;
 
   bool get isInitialized => _isInitialized;
@@ -22,6 +23,7 @@ class FileFusionCoreController extends ChangeNotifier {
   FrbDoctorReport? get doctorReport => _doctorReport;
   List<FrbInspectionReport> get inspections => List.unmodifiable(_inspections);
   List<FrbProgressEvent> get activeEvents => List.unmodifiable(_activeEvents);
+  List<FrbJobSummary> get history => List.unmodifiable(_history);
   String? get lastError => _lastError;
 
   /// Initializes the underlying Rust Core engine.
@@ -82,11 +84,32 @@ class FileFusionCoreController extends ChangeNotifier {
       StreamTransformer<FrbProgressEvent, FrbProgressEvent>.fromHandlers(
         handleData: (event, sink) {
           _activeEvents.add(event);
+          if (event.isComplete) {
+            refreshHistory();
+          }
           notifyListeners();
           sink.add(event);
         },
       ),
     );
+  }
+
+  /// Refreshes historical job list from the underlying bridge.
+  Future<List<FrbJobSummary>> refreshHistory({FrbHistoryFilter? filter}) async {
+    try {
+      final list = await bridge.queryHistory(filter: filter);
+      _history = list;
+      notifyListeners();
+      return list;
+    } catch (_) {
+      return _history;
+    }
+  }
+
+  /// Clears transaction history.
+  Future<void> clearHistory() async {
+    _history = [];
+    notifyListeners();
   }
 
   /// Requests cooperative cancellation of an active job.

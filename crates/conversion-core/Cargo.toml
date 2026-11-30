@@ -36,6 +36,7 @@ wasm = [
     "compression-image/wasm",
     "compression-office/wasm",
     "file-core/wasm",
+    "lopdf/wasm_js",
     "quality-engine/wasm",
     "validation-engine/wasm",
 ]
@@ -49,6 +50,7 @@ compression-image = { workspace = true, default-features = false }
 compression-office = { workspace = true, default-features = false }
 compression-video = { workspace = true, default-features = false, optional = true }
 file-core = { workspace = true, default-features = false }
+lopdf.workspace = true
 quality-engine = { workspace = true, default-features = false }
 serde.workspace = true
 serde_json.workspace = true
