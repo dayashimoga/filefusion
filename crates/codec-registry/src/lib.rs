@@ -447,6 +447,7 @@ impl CapabilityRegistry {
     /// Probes all Tier 1 built-in engines and Tier 2 external binaries on the host `PATH`.
     #[must_use]
     pub fn discover() -> Self {
+        #[allow(unused_mut)]
         let mut search_dirs: Vec<PathBuf> = std::env::var_os("PATH")
             .map(|paths| std::env::split_paths(&paths).collect())
             .unwrap_or_default();
@@ -478,6 +479,12 @@ impl CapabilityRegistry {
             search_dirs.push(PathBuf::from(
                 "/Applications/Google Chrome.app/Contents/MacOS",
             ));
+        }
+
+        #[cfg(target_os = "linux")]
+        {
+            search_dirs.push(PathBuf::from("/snap/bin"));
+            search_dirs.push(PathBuf::from("/var/lib/flatpak/exports/bin"));
         }
 
         Self::discover_with_options(&search_dirs, true)

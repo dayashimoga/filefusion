@@ -1096,3 +1096,14 @@
   - Flutter UI Kit: `flutter test packages/filefusion_ui` (46/46 passed), `flutter analyze` (0 issues).
   - Flutter Desktop: `flutter test apps/desktop` (11/11 passed), `flutter analyze` (0 issues).
 - [x] Obtain Agent 12 Independent Review certification: **PASS (APPROVED FOR COMMIT)**.
+
+---
+
+## [2026-11-30] Entry 086 — Linux/Non-Windows Unused Mut Fix in `codec-registry` (`CI-LINT`)
+
+### Completed in Entry 086
+- [x] Resolve `unused_mut` Clippy warning under Linux and non-Windows targets in `crates/codec-registry/src/lib.rs` (`CapabilityRegistry::discover()`):
+  - Added `#[allow(unused_mut)]` on `let mut search_dirs: Vec<PathBuf>` preventing `-D warnings` compilation failures on Linux, FreeBSD, and WASM targets where Windows-specific discovery blocks do not execute.
+  - Added Linux standard application discovery paths (`/snap/bin`, `/var/lib/flatpak/exports/bin`) for Chromium/Chrome detection.
+- [x] Verified clean formatting (`cargo fmt --all -- --check`) and 0 Clippy warnings (`cargo clippy --workspace --all-targets -- -D warnings`).
+- [x] Verified cross-target check with `wasm32-unknown-unknown` and native Linux CI compliance.

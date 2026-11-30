@@ -943,3 +943,11 @@
 - **Added:** Added `[Preview]` action buttons to `InspectionCard`, `DesktopProgressBanner`, and `HistoryStudioView`.
 - **Added:** Authored `packages/filefusion_ui/test/file_preview_modal_test.dart` (4 tests) verifying missing file errors, text line numbers, PDF metadata inspection, and EPUB chapter reading.
 - **Changed:** Verified 100% test pass rate across Rust workspace (`cargo test --workspace --locked`), CLI test suites (`cargo test -p filefusion-cli`), Flutter UI Kit (46/46), Flutter Desktop (11/11), clean formatting (`cargo fmt --all -- --check`), 0 Clippy warnings (`cargo clippy --workspace --all-targets -- -D warnings`), and Agent 12 Independent Review **PASS**.
+
+---
+
+## [1.0.1-ci.12] — 2026-11-30
+
+### Linux & Cross-Platform Unused Mut Lint Fix in `codec-registry`
+- **Fixed:** Resolved `unused_mut` warning under Linux CI runners in `crates/codec-registry/src/lib.rs` (`CapabilityRegistry::discover()`) by adding `#[allow(unused_mut)]` on `search_dirs` and standard Linux application search paths (`/snap/bin`, `/var/lib/flatpak/exports/bin`).
+- **Changed:** Verified 0 Clippy warnings across workspace under `-D warnings` and verified cross-target compilation against `wasm32-unknown-unknown`.
