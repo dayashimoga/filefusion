@@ -264,6 +264,172 @@ void main() {
       expect(controller.activeEvents.where((e) => e.jobId == 'job_first'), isEmpty);
       expect(controller.activeEvents.any((e) => e.jobId == 'job_second'), isTrue);
     });
+  });
+
+  group('Subphase 12.2.6 UI/UX, PDF Preview & Navigation Regression Tests', () {
+    late Directory tempDir;
+
+    setUp(() {
+      tempDir = Directory.systemTemp.createTempSync('filefusion_12_2_6_');
+    });
+
+    tearDown(() {
+      if (tempDir.existsSync()) {
+        tempDir.deleteSync(recursive: true);
+      }
+    });
+
+    testWidgets('Preview does not auto-open non-existent history paths and offers Browse / Select File',
+        (tester) async {
+      var pickerCalled = false;
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: FileFusionTheme.light(),
+          home: Scaffold(
+            body: PreviewStudioView(
+              inspectedFiles: const [],
+              history: const [
+                FrbJobSummary(
+                  jobId: 'stale_job_1',
+                  action: 'convert_to_pdf',
+                  status: 'Completed',
+                  totalItems: 1,
+                  successfulItems: 1,
+                  failedItems: 0,
+                  createdAtEpochMs: 1000,
+                  outputPath: 'C:/nonexistent/deleted_output.pdf',
+                ),
+              ],
+              onPickPreviewFile: () async {
+                pickerCalled = true;
+                return null;
+              },
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+
+      // Must NOT show automatic "File not found" error
+      expect(find.textContaining('File not found on local disk'), findsNothing);
+      expect(find.text('Select a File to Preview & Read'), findsOneWidget);
+      expect(find.byKey(const Key('preview_empty_browse_btn')), findsOneWidget);
+
+      await tester.tap(find.byKey(const Key('preview_empty_browse_btn')));
+      await tester.pump();
+      expect(pickerCalled, isTrue);
+    });
+
+    testWidgets('PreviewStudioView decodes 25+ PDF pages via extractor and Focus Mode collapses chrome',
+        (tester) async {
+      final dummyPdf = File('${tempDir.path}/large_book.pdf');
+      dummyPdf.writeAsStringSync('%PDF-1.5\n%%EOF\n');
+
+      var focusToggledCount = 0;
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: FileFusionTheme.dark(),
+          home: Scaffold(
+            body: PreviewStudioView(
+              inspectedFiles: const [],
+              initialFilePath: dummyPdf.path,
+              onTogglePanelCollapse: () => focusToggledCount++,
+              onExtractPdfPreview: (path) async {
+                return {
+                  'pdf_version': '1.5',
+                  'total_pages': 25,
+                  'is_linearized': false,
+                  'is_encrypted': false,
+                  'image_count': 0,
+                  'pages': List.generate(
+                    25,
+                    (i) => {
+                      'page_number': i + 1,
+                      'text': 'Clean decoded Unicode text on page ${i + 1}.',
+                      'images_base64': <String>[],
+                    },
+                  ),
+                };
+              },
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Proves > 8 pages are rendered and selectable cleanly
+      expect(find.text('Page 1 / 25'), findsOneWidget);
+      expect(find.text('Page 1 of 25'), findsOneWidget);
+      expect(find.text('Clean decoded Unicode text on page 1.'), findsOneWidget);
+
+      // StudioHeader auto-hidden once document is loaded
+      expect(find.text('File Preview & Reader Studio'), findsNothing);
+
+      // Focus Mode / Hide Panels toggle
+      expect(find.byKey(const Key('preview_focus_mode_btn')), findsOneWidget);
+      expect(find.text('Hide Panels'), findsOneWidget);
+      await tester.tap(find.byKey(const Key('preview_focus_mode_btn')));
+      await tester.pump();
+      expect(focusToggledCount, 1);
+      expect(find.text('Show Panels'), findsOneWidget);
+    });
+
+    testWidgets('Pure-Dart PDF fallback rejects binary stream gibberish', (tester) async {
+      final garbledPdf = File('${tempDir.path}/cid_binary.pdf');
+      // Simulated compressed/binary FontFile & ObjStm streams containing fake (...) Tj binary sequence
+      garbledPdf.writeAsBytesSync(
+        '%PDF-1.5\n'
+                '1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj\n'
+                '2 0 obj << /Type /Pages /Count 3 >> endobj\n'
+                '3 0 obj << /Filter /FlateDecode /Type /ObjStm >>\nstream\n(%vat\x01\x02\x03) Tj\nendstream\nendobj\n'
+            .codeUnits,
+      );
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: FileFusionTheme.light(),
+          home: Scaffold(
+            body: PreviewStudioView(
+              inspectedFiles: const [],
+              initialFilePath: garbledPdf.path,
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.textContaining('%vat'), findsNothing);
+      expect(find.text('Page 1 of 3'), findsOneWidget);
+    });
+
+    testWidgets('Home displays workflow guidance & supported formats and Rail collapse button toggles rail width',
+        (tester) async {
+      tester.view.physicalSize = const Size(1280, 900);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: FileFusionTheme.light(),
+          home: FileFusionShell(
+            onToggleTheme: () {},
+          ),
+        ),
+      );
+      await tester.pump();
+
+      expect(find.text('FileFusion Intake Hub — How It Works'), findsOneWidget);
+      expect(find.text('Supported Formats & Capabilities'), findsOneWidget);
+      expect(find.text('Convert Format'), findsOneWidget);
+      expect(find.text('Compress & Resize'), findsWidgets);
+
+      expect(find.byKey(const Key('studio_rail_collapse_toggle')), findsOneWidget);
+      await tester.tap(find.byKey(const Key('studio_rail_collapse_toggle')));
+      await tester.pumpAndSettle();
+      // Collapsed rail hides text labels such as category header
+      expect(find.text('HOME & MONITOR'), findsNothing);
+    });
 
     testWidgets('JobsStudioView never resurrects terminal history job as In Progress and fits mobile width',
         (tester) async {

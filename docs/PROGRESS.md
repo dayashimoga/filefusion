@@ -9,12 +9,29 @@
 
 - **Stage:** Stage 12 — Release & Distribution (`v1.0-GA`)
 - **Phase:** Phase 12.2 — Post-GA Production Hardening & High-Fidelity Studio Overhaul
-- **Subphase:** `12.2.5` — Real-Time Streaming Job Progress Toast, Streamlined Color-Coded Jobs Studio, and Full-Document Continuous Multi-Format Readers (`FR-JOB-001`, `FR-UI-001`, `FR-DOC-003`)
-- **Status:** `COMPLETE` (Stage 12 Complete, Subphase 12.2.5 Certified Production Ready)
+- **Subphase:** `12.2.6` — Full-Document Rust PDF Preview Extraction, Explicit File Picker & Maximize Focus Mode, Home Workflow Guidance & Navigation Clarity (`FR-DOC-003`, `FR-UI-001`, `PLAT-DESK`)
+- **Status:** `COMPLETE` (Stage 12 Complete, Subphase 12.2.6 Certified Production Ready)
 
 ---
 
 ## Subphase Execution Log
+
+### Subphase 12.2.6 — Full-Document Rust PDF Preview Extraction, Explicit File Picker & Maximize Focus Mode, Home Workflow Guidance & Navigation Clarity (`FR-DOC-003`, `FR-UI-001`, `PLAT-DESK`)
+
+| **Field** | **Detail** |
+| :--- | :--- |
+| **Stage** | Stage 12 — Release & Distribution (`v1.0-GA`) |
+| **Phase** | Phase 12.2 — Post-GA Production Hardening & High-Fidelity Studio Overhaul |
+| **Subphase** | `12.2.6` — Full-Document Rust PDF Preview Extraction, Explicit File Picker & Maximize Focus Mode, Home Workflow Guidance & Navigation Clarity (`FR-DOC-003`, `FR-UI-001`, `PLAT-DESK`) |
+| **Status** | `COMPLETE` (Certified Production Ready) |
+| **Assigned Agents** | Agent 4 (Document & Conversion Engineer), Agent 5 (Flutter Engineer), Agent 7 (UI/UX Designer), Agent 8 (QA & Automation Engineer), Agent 12 (Independent Reviewer) |
+| **Planned Maximum Duration** | 3 hours |
+| **Actual Duration** | ~35 minutes |
+| **Acceptance Criteria** | 1. Eliminate automatic opening of missing/stale `history` file paths in `PreviewStudioView`, filter non-existent switcher chips, and expose explicit `Browse / Select File` buttons across empty, error, and toolbar states backed by `onPickPreviewFile`.<br>2. Fix unreadable/garbled CID/`/ObjStm` PDF preview text and 8-page truncation by implementing Rust `extract_pdf_preview` (`conversion-core` -> `job-manager` -> `filefusion pdf preview <INPUT> --json` -> `CliProcessFileFusionBridge.extractPdfPreview`), while hardening pure-Dart `_parsePdf` fallback (`_isReadablePdfTextRun`, skipping binary `/FontFile`/`/Image`/`/ObjStm`/`/XRef`/`/ICCBased` streams).<br>3. Maximize the Preview reading canvas by auto-hiding `StudioHeader` when a document is active and adding a `Hide Panels` / `Show Panels` Focus Mode toggle collapsing `StudioRail`, `StudioAppBar`, and extra header chrome.<br>4. Upgrade `Home` workspace (`FileFusionShell._buildDefaultStudioBody`) with a 3-step workflow guide, Quick Studio Route cards (`Convert Format`, `Compress & Resize`, `Preview & Read`, `PDF Studio`), and a `Supported Formats & Capabilities` matrix, while clarifying rail categories (`HOME & MONITOR`, `FORMAT & SIZE`) and adding a rail collapse button (`studio_rail_collapse_toggle`). |
+| **Test Results** | `cargo fmt --all -- --check`: PASS; `cargo clippy --workspace --all-targets -- -D warnings`: PASS (0 warnings); `cargo test --workspace --locked`: PASS (100% passed across workspace); `dart format --line-length=120 packages/filefusion_ui apps/desktop`: PASS (0 diffs); `flutter analyze packages/filefusion_ui apps/desktop apps/mobile`: PASS (0 issues); `packages/filefusion_ui` tests: PASS (57/57 passed); `apps/desktop` tests: PASS (11/11 passed); `apps/mobile` tests: PASS (6/6 passed); Agent 12 Independent Review: **PASS**. |
+| **Files Changed** | `crates/conversion-core/src/{lib.rs,office_epub.rs}`, `crates/job-manager/src/{lib.rs,stage4.rs}`, `apps/cli/src/stage4_cmds.rs`, `apps/desktop/lib/src/{cli_bridge.dart,desktop_shell_host.dart}`, `packages/filefusion_ui/lib/src/{navigation/studio_destination.dart,navigation/studio_rail.dart,shell/filefusion_shell.dart,studios/preview_studio_view.dart}`, `packages/filefusion_ui/test/jobs_and_preview_test.dart`, `docs/PROGRESS.md`, `TODO.md`, `CHANGELOG.md` |
+| **Commit Reference** | Pending commit |
+| **Outstanding Issues** | None |
 
 ### Subphase 12.2.5 — Real-Time Streaming Job Progress Toast, Streamlined Color-Coded Jobs Studio, and Full-Document Continuous Multi-Format Readers (`FR-JOB-001`, `FR-UI-001`, `FR-DOC-003`)
 

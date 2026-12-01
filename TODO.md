@@ -1235,3 +1235,25 @@
   - `dart format --line-length=120 packages/filefusion_ui apps/desktop`: PASS (0 diffs).
   - `flutter analyze packages/filefusion_ui apps/desktop apps/mobile`: PASS (0 issues).
   - `flutter test` across `packages/filefusion_ui` (53/53 passed), `apps/desktop` (11/11 passed), `apps/mobile` (6/6 passed).
+
+## [2026-12-01] Entry 091 — Subphase 12.2.6 Full-Document Rust PDF Preview Extraction, Explicit File Picker & Maximize Focus Mode, Home Workflow Guidance & Navigation Clarity (`FR-DOC-003`, `FR-UI-001`, `PLAT-DESK`)
+
+### Completed in Entry 091
+- [x] Full-Document Rust PDF Preview Extraction & CLI Subcommand (`crates/conversion-core/src/{lib.rs,office_epub.rs}`, `crates/job-manager/src/{lib.rs,stage4.rs}`, `apps/cli/src/stage4_cmds.rs`):
+  - Implemented `PdfPreviewPage`, `PdfPreviewPayload`, and `extract_pdf_preview` via `lopdf` to decode PDF 1.5+ object streams (`/ObjStm`), `/XRef` streams, `FlateDecode`, and `/ToUnicode` `CMaps` along with embedded JPEG/PNG images across every page without arbitrary caps.
+  - Added `JobManager::pdf_preview` and `filefusion pdf preview <INPUT> [--json]` CLI subcommand, plus unit test `test_extract_pdf_preview_decodes_all_pages_cleanly`.
+- [x] Desktop Bridge & Explicit Preview Picker Wiring (`apps/desktop/lib/src/{cli_bridge.dart,desktop_shell_host.dart}`):
+  - Added `CliProcessFileFusionBridge.extractPdfPreview(String path)` invoking `filefusion pdf preview <path> --json`.
+  - Added `_handlePickPreviewFile()` and `_handleExtractPdfPreview()` wired cleanly into `FileFusionShell` and `PreviewStudioView`.
+- [x] Home Workflow Guidance & Intuitive Navigation (`packages/filefusion_ui/lib/src/{navigation/studio_destination.dart,navigation/studio_rail.dart,shell/filefusion_shell.dart}`):
+  - Added explicit `studio_rail_collapse_toggle` button in `StudioRail`, clarified category labels (`HOME & MONITOR`, `FORMAT & SIZE`), and differentiated `Home` vs `Convert Format` vs `Compress & Resize` descriptions.
+  - Overhauled `FileFusionShell._buildDefaultStudioBody` to keep `FileDropZone` and presets immediately accessible at top while presenting a 3-step `FileFusion Intake Hub — How It Works` guide, Quick Route cards (`Convert Format`, `Compress & Resize`, `Preview & Read`, `PDF Studio`), and a `Supported Formats & Capabilities` reference matrix.
+- [x] Preview Explicit Selection, Binary Guard & Focus Mode (`packages/filefusion_ui/lib/src/studios/preview_studio_view.dart`):
+  - Removed blind auto-opening of non-existent `widget.history` output paths and filtered switcher chips to live files; added prominent `Browse / Select File` buttons across empty landing, error recovery, and viewer toolbars.
+  - Auto-hid bulky `StudioHeader` once a document is loaded and added a `Hide Panels` / `Show Panels` Focus Mode toggle (`preview_focus_mode_btn`) collapsing left rail, app bar, and extra chrome.
+  - Wired Rust `onExtractPdfPreview` for full multi-page Unicode/image PDF decoding across all pages and hardened pure-Dart fallback `_parsePdf` against binary/CID/ObjStm stream garbage.
+- [x] Full Verification (`packages/filefusion_ui/test/jobs_and_preview_test.dart`):
+  - `cargo fmt --all -- --check`, `cargo clippy --workspace --all-targets -- -D warnings`, and `cargo test --workspace --locked`: PASS (0 failures).
+  - `dart format --line-length=120 packages/filefusion_ui apps/desktop`: PASS (0 diffs).
+  - `flutter analyze packages/filefusion_ui apps/desktop apps/mobile`: PASS (0 issues).
+  - `flutter test` across `packages/filefusion_ui` (57/57 passed), `apps/desktop` (11/11 passed), `apps/mobile` (6/6 passed).

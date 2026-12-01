@@ -33,7 +33,7 @@ class StudioRail extends StatelessWidget {
 
   static const List<StudioCategory> categories = [
     StudioCategory(
-      name: 'WORKSPACE',
+      name: 'HOME & MONITOR',
       destinations: [
         StudioDestination.workspace,
         StudioDestination.preview,
@@ -41,7 +41,7 @@ class StudioRail extends StatelessWidget {
       ],
     ),
     StudioCategory(
-      name: 'DOCUMENT STUDIOS',
+      name: 'FORMAT & SIZE',
       destinations: [
         StudioDestination.convert,
         StudioDestination.compress,
@@ -49,7 +49,7 @@ class StudioRail extends StatelessWidget {
       ],
     ),
     StudioCategory(
-      name: 'MEDIA STUDIOS',
+      name: 'MEDIA & ARCHIVES',
       destinations: [
         StudioDestination.image,
         StudioDestination.video,
@@ -98,39 +98,72 @@ class StudioRail extends StatelessWidget {
           // Brand Header
           Container(
             padding: EdgeInsets.symmetric(
-              horizontal: isCollapsed ? FileFusionSpacing.sm : FileFusionSpacing.lg,
+              horizontal: isCollapsed ? FileFusionSpacing.xs : FileFusionSpacing.lg,
               vertical: FileFusionSpacing.md,
             ),
-            child: Row(
-              mainAxisAlignment: isCollapsed ? MainAxisAlignment.center : MainAxisAlignment.start,
-              children: [
-                Container(
-                  width: 32,
-                  height: 32,
-                  decoration: BoxDecoration(
-                    color: primaryColor.withValues(alpha: 0.15),
-                    borderRadius: FileFusionRadii.radiusSm,
-                    border: Border.all(color: primaryColor, width: 1.5),
-                    boxShadow: [
-                      BoxShadow(
-                        color: primaryColor.withValues(alpha: 0.25),
-                        blurRadius: 8,
-                        spreadRadius: 1,
+            child: isCollapsed
+                ? Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Container(
+                        width: 32,
+                        height: 32,
+                        decoration: BoxDecoration(
+                          color: primaryColor.withValues(alpha: 0.15),
+                          borderRadius: FileFusionRadii.radiusSm,
+                          border: Border.all(color: primaryColor, width: 1.5),
+                          boxShadow: [
+                            BoxShadow(
+                              color: primaryColor.withValues(alpha: 0.25),
+                              blurRadius: 8,
+                              spreadRadius: 1,
+                            ),
+                          ],
+                        ),
+                        child: Center(
+                          child: Icon(Icons.hub_rounded, size: 18, color: primaryColor),
+                        ),
                       ),
+                      if (onToggleCollapse != null) ...[
+                        const SizedBox(height: 6),
+                        IconButton(
+                          key: const Key('studio_rail_collapse_toggle'),
+                          icon: Icon(Icons.chevron_right_rounded, size: 18, color: textMuted),
+                          tooltip: 'Expand Navigation Panel',
+                          padding: EdgeInsets.zero,
+                          constraints: const BoxConstraints(minWidth: 28, minHeight: 24),
+                          onPressed: onToggleCollapse,
+                        ),
+                      ],
                     ],
-                  ),
-                  child: Center(
-                    child: Icon(Icons.hub_rounded, size: 18, color: primaryColor),
-                  ),
-                ),
-                if (!isCollapsed) ...[
-                  const SizedBox(width: FileFusionSpacing.md),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Row(
+                  )
+                : Row(
+                    mainAxisAlignment: MainAxisAlignment.start,
+                    children: [
+                      Container(
+                        width: 32,
+                        height: 32,
+                        decoration: BoxDecoration(
+                          color: primaryColor.withValues(alpha: 0.15),
+                          borderRadius: FileFusionRadii.radiusSm,
+                          border: Border.all(color: primaryColor, width: 1.5),
+                          boxShadow: [
+                            BoxShadow(
+                              color: primaryColor.withValues(alpha: 0.25),
+                              blurRadius: 8,
+                              spreadRadius: 1,
+                            ),
+                          ],
+                        ),
+                        child: Center(
+                          child: Icon(Icons.hub_rounded, size: 18, color: primaryColor),
+                        ),
+                      ),
+                      const SizedBox(width: FileFusionSpacing.md),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.min,
                           children: [
                             Text(
                               'FileFusion',
@@ -141,23 +174,29 @@ class StudioRail extends StatelessWidget {
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                             ),
+                            Text(
+                              'Universal Platform',
+                              style: theme.textTheme.bodySmall?.copyWith(
+                                color: textMuted,
+                                fontSize: 10,
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
                           ],
                         ),
-                        Text(
-                          'Universal Platform',
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            color: textMuted,
-                            fontSize: 10,
-                          ),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
+                      ),
+                      if (onToggleCollapse != null)
+                        IconButton(
+                          key: const Key('studio_rail_collapse_toggle'),
+                          icon: Icon(Icons.chevron_left_rounded, size: 18, color: textMuted),
+                          tooltip: 'Collapse Navigation Panel',
+                          padding: EdgeInsets.zero,
+                          constraints: const BoxConstraints(minWidth: 26, minHeight: 26),
+                          onPressed: onToggleCollapse,
                         ),
-                      ],
-                    ),
+                    ],
                   ),
-                ],
-              ],
-            ),
           ),
           const Divider(height: 1),
 

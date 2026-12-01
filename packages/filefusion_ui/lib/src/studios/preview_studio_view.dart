@@ -21,6 +21,10 @@ class PreviewStudioView extends StatefulWidget {
     this.history = const [],
     this.initialFilePath,
     this.onBrowseFiles,
+    this.onPickPreviewFile,
+    this.onExtractPdfPreview,
+    this.isPanelCollapsed = false,
+    this.onTogglePanelCollapse,
     this.onOpenFile,
     this.onShowInFolder,
     this.onNavigateStudio,
@@ -31,6 +35,10 @@ class PreviewStudioView extends StatefulWidget {
   final List<FrbJobSummary> history;
   final String? initialFilePath;
   final VoidCallback? onBrowseFiles;
+  final Future<String?> Function()? onPickPreviewFile;
+  final Future<Map<String, dynamic>?> Function(String path)? onExtractPdfPreview;
+  final bool isPanelCollapsed;
+  final VoidCallback? onTogglePanelCollapse;
   final ValueChanged<String>? onOpenFile;
   final ValueChanged<String>? onShowInFolder;
   final ValueChanged<StudioDestination>? onNavigateStudio;
@@ -47,6 +55,9 @@ class _PreviewStudioViewState extends State<PreviewStudioView> {
   int _byteSize = 0;
   bool _loading = false;
   String? _errorMessage;
+  bool _focusModeLocal = false;
+
+  bool get _isFocusMaximized => widget.isPanelCollapsed || _focusModeLocal;
 
   // Text / Markdown / HTML viewer state
   String _textContent = '';
@@ -230,14 +241,30 @@ class _PreviewStudioViewState extends State<PreviewStudioView> {
   void _resolveInitialPath() {
     if (widget.initialFilePath != null && widget.initialFilePath!.isNotEmpty) {
       _selectPath(widget.initialFilePath!);
-    } else if (widget.inspectedFiles.isNotEmpty) {
-      _selectPath(widget.inspectedFiles.first.path);
-    } else {
-      final historyWithOutputs = widget.history.where((j) => j.outputPath != null && j.outputPath!.isNotEmpty);
-      if (historyWithOutputs.isNotEmpty) {
-        _selectPath(historyWithOutputs.first.outputPath!);
-      }
+      return;
     }
+    final liveInspected = widget.inspectedFiles.where((f) {
+      if (f.path.isEmpty) return false;
+      try {
+        return File(f.path).existsSync();
+      } catch (_) {
+        return false;
+      }
+    });
+    if (liveInspected.isNotEmpty) {
+      _selectPath(liveInspected.first.path);
+    }
+  }
+
+  Future<void> _triggerBrowseAndSelect() async {
+    if (widget.onPickPreviewFile != null) {
+      final picked = await widget.onPickPreviewFile!.call();
+      if (picked != null && picked.isNotEmpty && mounted) {
+        _selectPath(picked);
+      }
+      return;
+    }
+    widget.onBrowseFiles?.call();
   }
 
   void _selectPath(String path) {
@@ -293,7 +320,7 @@ class _PreviewStudioViewState extends State<PreviewStudioView> {
       if (_fileExtension == 'epub') {
         _parseEpub(file);
       } else if (_fileExtension == 'pdf') {
-        _parsePdf(file);
+        await _parsePdfAsync(file);
       } else if (['docx', 'odt', 'rtf'].contains(_fileExtension)) {
         if (_fileExtension == 'rtf') {
           _parseRtf(file);
@@ -327,10 +354,12 @@ class _PreviewStudioViewState extends State<PreviewStudioView> {
         _parseText(file);
       }
 
+      if (!mounted || _activePath != path) return;
       setState(() {
         _loading = false;
       });
     } catch (e) {
+      if (!mounted || _activePath != path) return;
       setState(() {
         _errorMessage = 'Failed to load file preview: $e';
         _loading = false;
@@ -378,6 +407,84 @@ class _PreviewStudioViewState extends State<PreviewStudioView> {
         .replaceAll(r'\\', r'\');
   }
 
+  bool _isReadablePdfTextRun(String text) {
+    final trimmed = text.trim();
+    if (trimmed.isEmpty) return false;
+    var nonSpace = 0;
+    var readable = 0;
+    for (final rune in trimmed.runes) {
+      if (rune == 0xFFFD) return false;
+      if (rune < 0x20 && rune != 0x09 && rune != 0x0A && rune != 0x0D) return false;
+      if (rune == 0x20 || rune == 0x09 || rune == 0x0A || rune == 0x0D) continue;
+      nonSpace++;
+      final isAsciiPrintable = rune >= 0x21 && rune <= 0x7E;
+      final isCommonPunctOrLatin = (rune >= 0x00A0 && rune <= 0x024F) || (rune >= 0x2000 && rune <= 0x206F);
+      if (isAsciiPrintable || isCommonPunctOrLatin) {
+        readable++;
+      }
+    }
+    if (nonSpace == 0) return false;
+    return (readable / nonSpace) >= 0.85;
+  }
+
+  Future<void> _parsePdfAsync(File file) async {
+    if (widget.onExtractPdfPreview != null) {
+      try {
+        final payload = await widget.onExtractPdfPreview!.call(file.path);
+        if (payload != null && payload['pages'] is List && (payload['pages'] as List).isNotEmpty) {
+          final rawPages = payload['pages'] as List;
+          _pdfVersion = (payload['pdf_version'] ?? '1.4').toString();
+          _isLinearized = payload['is_linearized'] == true;
+          _isEncrypted = payload['is_encrypted'] == true;
+          _pdfImageCount = (payload['image_count'] as num?)?.toInt() ?? 0;
+          final totalPages = (payload['total_pages'] as num?)?.toInt() ?? rawPages.length;
+          _pdfEstimatedPages = math.max(1, math.max(totalPages, rawPages.length));
+
+          final pagesList = <String>[];
+          final combinedText = StringBuffer();
+          _pdfPageImages.clear();
+          _pdfExtractedImages.clear();
+
+          for (var idx = 0; idx < rawPages.length; idx++) {
+            final entry = rawPages[idx];
+            if (entry is Map) {
+              final text = (entry['text'] ?? '').toString().trim();
+              pagesList.add(text);
+              if (text.isNotEmpty) {
+                combinedText.writeln(text);
+                combinedText.writeln();
+              }
+              final imgsRaw = entry['images_base64'];
+              final pageImgs = <Uint8List>[];
+              if (imgsRaw is List) {
+                for (final b64 in imgsRaw) {
+                  if (b64 is String && b64.isNotEmpty) {
+                    try {
+                      final imgBytes = base64Decode(b64);
+                      pageImgs.add(imgBytes);
+                      if (_pdfExtractedImages.length < 500) {
+                        _pdfExtractedImages.add(imgBytes);
+                      }
+                    } catch (_) {}
+                  }
+                }
+              }
+              _pdfPageImages[idx] = pageImgs;
+            }
+          }
+
+          _pdfPages = pagesList;
+          _pdfExtractedText = combinedText.toString().trim();
+          _currentPdfPage = 0;
+          return;
+        }
+      } catch (_) {
+        // Fall through to pure-Dart PDF parser
+      }
+    }
+    _parsePdf(file);
+  }
+
   void _parsePdf(File file) {
     final maxBytes = math.min(_byteSize, 64 * 1024 * 1024);
     final raf = file.openSync(mode: FileMode.read);
@@ -398,43 +505,67 @@ class _PreviewStudioViewState extends State<PreviewStudioView> {
     _isLinearized = rawStr.contains('/Linearized');
     _isEncrypted = rawStr.contains('/Encrypt');
 
-    final countMatch = RegExp(r'/Count\s+(\d+)').firstMatch(rawStr);
-    final pageMatches = RegExp(r'/Type\s*/Page(?![a-zA-Z])').allMatches(rawStr);
-    if (countMatch != null) {
-      _pdfEstimatedPages = math.max(1, int.tryParse(countMatch.group(1)!) ?? pageMatches.length);
-    } else {
-      _pdfEstimatedPages = math.max(1, pageMatches.length);
+    final countMatches = RegExp(r'/Count\s+(\d+)').allMatches(rawStr);
+    var maxCatalogCount = 0;
+    for (final m in countMatches) {
+      final v = int.tryParse(m.group(1) ?? '') ?? 0;
+      if (v > maxCatalogCount) maxCatalogCount = v;
     }
+    final pageMatches = RegExp(r'/Type\s*/Page(?![a-zA-Z])').allMatches(rawStr);
+    _pdfEstimatedPages = math.max(1, math.max(maxCatalogCount, pageMatches.length));
 
     final imageMatches = RegExp(r'/Subtype\s*/Image\b').allMatches(rawStr);
     _pdfImageCount = imageMatches.length;
 
-    // Parse ALL content streams without a 50-stream truncation cap
+    // Parse readable page content streams (skip binary /FontFile, /Image, /ObjStm, /XRef, /ICCBased)
     final extractedPages = <String>[];
     final streamRegex = RegExp(r'stream\r?\n([\s\S]*?)\r?\n?endstream');
     final textBuffer = StringBuffer();
     for (final match in streamRegex.allMatches(rawStr)) {
+      final dictStart = math.max(0, match.start - 512);
+      final dictHeader = rawStr.substring(dictStart, match.start);
+      if (dictHeader.contains('/Subtype /Image') ||
+          dictHeader.contains('/Subtype/Image') ||
+          dictHeader.contains('/FontFile') ||
+          dictHeader.contains('/Type /ObjStm') ||
+          dictHeader.contains('/Type/ObjStm') ||
+          dictHeader.contains('/Type /XRef') ||
+          dictHeader.contains('/Type/XRef') ||
+          dictHeader.contains('/Subtype /Type1C') ||
+          dictHeader.contains('/ICCBased')) {
+        continue;
+      }
+
       final streamBody = match.group(1) ?? '';
       if (streamBody.isEmpty) continue;
       final streamBytes = latin1.encode(streamBody);
       String decoded = '';
       try {
         final decomp = zlib.decode(streamBytes);
-        decoded = latin1.decode(decomp);
+        decoded = utf8.decode(decomp, allowMalformed: false);
       } catch (_) {
         try {
-          final decomp = ZLibCodec(raw: true).decode(streamBytes);
+          final decomp = zlib.decode(streamBytes);
           decoded = latin1.decode(decomp);
         } catch (_) {
-          decoded = streamBody;
+          try {
+            final decomp = ZLibCodec(raw: true).decode(streamBytes);
+            decoded = latin1.decode(decomp);
+          } catch (_) {
+            // Only read raw streamBody if uncompressed (no /Filter specified)
+            if (!dictHeader.contains('/Filter')) {
+              decoded = streamBody;
+            }
+          }
         }
       }
+      if (decoded.isEmpty) continue;
 
       final pageBuffer = StringBuffer();
       final tjMatches = RegExp(r'\(((?:\\.|[^\\)])*)\)\s*Tj').allMatches(decoded);
       for (final run in tjMatches) {
         final t = _unescapePdfText(run.group(1) ?? '').trim();
-        if (t.isNotEmpty) {
+        if (_isReadablePdfTextRun(t)) {
           pageBuffer.writeln(t);
         }
       }
@@ -442,13 +573,14 @@ class _PreviewStudioViewState extends State<PreviewStudioView> {
       for (final run in bigTjMatches) {
         final inner = run.group(1) ?? '';
         final parts = RegExp(r'\(((?:\\.|[^\\)])*)\)').allMatches(inner);
+        final lineBuf = StringBuffer();
         for (final p in parts) {
-          final t = _unescapePdfText(p.group(1) ?? '');
-          if (t.isNotEmpty) {
-            pageBuffer.write(t);
-          }
+          lineBuf.write(_unescapePdfText(p.group(1) ?? ''));
         }
-        if (parts.isNotEmpty) pageBuffer.writeln();
+        final combined = lineBuf.toString().trim();
+        if (_isReadablePdfTextRun(combined)) {
+          pageBuffer.writeln(combined);
+        }
       }
 
       final pageText = pageBuffer.toString().trim();
@@ -1189,21 +1321,22 @@ class _PreviewStudioViewState extends State<PreviewStudioView> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const Padding(
-          padding: EdgeInsets.fromLTRB(
-            FileFusionSpacing.xl,
-            FileFusionSpacing.lg,
-            FileFusionSpacing.xl,
-            FileFusionSpacing.sm,
+        if (_activePath == null && !_isFocusMaximized)
+          const Padding(
+            padding: EdgeInsets.fromLTRB(
+              FileFusionSpacing.xl,
+              FileFusionSpacing.lg,
+              FileFusionSpacing.xl,
+              FileFusionSpacing.sm,
+            ),
+            child: StudioHeader(
+              title: 'File Preview & Reader Studio',
+              subtitle:
+                  'Universal offline interactive reader across complete EPUB, PDF, Word, PowerPoint, Excel, images, and code.',
+              icon: Icons.preview_rounded,
+            ),
           ),
-          child: StudioHeader(
-            title: 'File Preview & Reader Studio',
-            subtitle:
-                'Universal offline interactive reader across complete EPUB, PDF, Word, PowerPoint, Excel, images, and code.',
-            icon: Icons.preview_rounded,
-          ),
-        ),
-        _buildFileSwitcherBar(context, isDark, primaryColor),
+        if (!_isFocusMaximized) _buildFileSwitcherBar(context, isDark, primaryColor),
         Expanded(
           child: _activePath == null
               ? _buildEmptyState(context, isDark, primaryColor)
@@ -1216,11 +1349,20 @@ class _PreviewStudioViewState extends State<PreviewStudioView> {
   Widget _buildFileSwitcherBar(BuildContext context, bool isDark, Color primaryColor) {
     final availableFiles = <String>{};
     for (final f in widget.inspectedFiles) {
-      availableFiles.add(f.path);
+      try {
+        if (f.path.isNotEmpty && File(f.path).existsSync()) {
+          availableFiles.add(f.path);
+        }
+      } catch (_) {}
     }
     for (final j in widget.history) {
-      if (j.outputPath != null && j.outputPath!.isNotEmpty) {
-        availableFiles.add(j.outputPath!);
+      final outPath = j.outputPath;
+      if (outPath != null && outPath.isNotEmpty) {
+        try {
+          if (File(outPath).existsSync()) {
+            availableFiles.add(outPath);
+          }
+        } catch (_) {}
       }
     }
     if (_activePath != null) {
@@ -1243,8 +1385,19 @@ class _PreviewStudioViewState extends State<PreviewStudioView> {
         scrollDirection: Axis.horizontal,
         child: Row(
           children: [
+            TextButton.icon(
+              onPressed: _triggerBrowseAndSelect,
+              icon: const Icon(Icons.folder_open_rounded, size: 15),
+              label: const Text('Select File', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+              style: TextButton.styleFrom(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                minimumSize: Size.zero,
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              ),
+            ),
+            const SizedBox(width: FileFusionSpacing.sm),
             Text(
-              'Active Files (${availableFiles.length}):',
+              'Files (${availableFiles.length}):',
               style: TextStyle(
                 fontSize: 12,
                 fontWeight: FontWeight.w600,
@@ -1304,25 +1457,30 @@ class _PreviewStudioViewState extends State<PreviewStudioView> {
 
   Widget _buildEmptyState(BuildContext context, bool isDark, Color primaryColor) {
     return Center(
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Icon(Icons.preview_rounded, size: 64, color: primaryColor.withValues(alpha: 0.6)),
-          const SizedBox(height: FileFusionSpacing.md),
-          Text('No File Selected for Preview',
-              style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold)),
-          const SizedBox(height: FileFusionSpacing.xs),
-          Text(
-            'Select a file from active workspace or browse any EPUB, PDF, Word, PowerPoint, Excel, or image.',
-            style: Theme.of(context).textTheme.bodySmall,
-          ),
-          const SizedBox(height: FileFusionSpacing.lg),
-          ElevatedButton.icon(
-            onPressed: widget.onBrowseFiles,
-            icon: const Icon(Icons.folder_open_rounded),
-            label: const Text('Browse Files to Preview'),
-          ),
-        ],
+      child: Padding(
+        padding: const EdgeInsets.all(FileFusionSpacing.xl),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(Icons.preview_rounded, size: 64, color: primaryColor.withValues(alpha: 0.65)),
+            const SizedBox(height: FileFusionSpacing.md),
+            Text('Select a File to Preview & Read',
+                style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold)),
+            const SizedBox(height: FileFusionSpacing.xs),
+            Text(
+              'Choose any local PDF, EPUB, Word (DOCX/ODT), PowerPoint (PPTX), Excel (XLSX), Markdown, HTML, code, or image file.',
+              textAlign: TextAlign.center,
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+            const SizedBox(height: FileFusionSpacing.lg),
+            ElevatedButton.icon(
+              key: const Key('preview_empty_browse_btn'),
+              onPressed: _triggerBrowseAndSelect,
+              icon: const Icon(Icons.folder_open_rounded),
+              label: const Text('Browse / Select File'),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -1345,7 +1503,19 @@ class _PreviewStudioViewState extends State<PreviewStudioView> {
                   textAlign: TextAlign.center,
                   style: const TextStyle(color: Colors.redAccent, fontWeight: FontWeight.bold)),
               const SizedBox(height: FileFusionSpacing.lg),
-              ElevatedButton(onPressed: _loadFile, child: const Text('Retry')),
+              Wrap(
+                spacing: 12,
+                runSpacing: 8,
+                alignment: WrapAlignment.center,
+                children: [
+                  ElevatedButton.icon(
+                    onPressed: _triggerBrowseAndSelect,
+                    icon: const Icon(Icons.folder_open_rounded, size: 18),
+                    label: const Text('Browse / Select File'),
+                  ),
+                  OutlinedButton(onPressed: _loadFile, child: const Text('Retry')),
+                ],
+              ),
             ],
           ),
         ),
@@ -1364,9 +1534,10 @@ class _PreviewStudioViewState extends State<PreviewStudioView> {
     final sizeStr = _byteSize > 1024 * 1024
         ? '${(_byteSize / (1024 * 1024)).toStringAsFixed(2)} MB'
         : '${(_byteSize / 1024).toStringAsFixed(1)} KB';
+    final isFocus = _isFocusMaximized;
 
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: FileFusionSpacing.xl, vertical: FileFusionSpacing.sm),
+      padding: EdgeInsets.symmetric(horizontal: isFocus ? FileFusionSpacing.md : FileFusionSpacing.xl, vertical: 6),
       decoration: BoxDecoration(
         color: isDark ? const Color(0xFF0F1722) : const Color(0xFFF6F8FA),
         border: Border(
@@ -1392,45 +1563,65 @@ class _PreviewStudioViewState extends State<PreviewStudioView> {
               mainAxisSize: MainAxisSize.min,
               children: [
                 Text(_activeTitle,
-                    style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14), overflow: TextOverflow.ellipsis),
-                Text(
-                  '${_activePath!} • $sizeStr',
-                  style: TextStyle(
-                    fontSize: 11,
-                    color: isDark ? FileFusionColors.darkTextSecondary : FileFusionColors.lightTextSecondary,
+                    style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13.5),
+                    overflow: TextOverflow.ellipsis),
+                if (!isFocus)
+                  Text(
+                    '${_activePath!} • $sizeStr',
+                    style: TextStyle(
+                      fontSize: 11,
+                      color: isDark ? FileFusionColors.darkTextSecondary : FileFusionColors.lightTextSecondary,
+                    ),
+                    overflow: TextOverflow.ellipsis,
                   ),
-                  overflow: TextOverflow.ellipsis,
-                ),
               ],
             ),
           ),
-          if (widget.onOpenFile != null)
-            IconButton(
-              icon: const Icon(Icons.open_in_new_rounded, size: 18),
-              tooltip: 'Open with External App',
-              onPressed: _activePath != null ? () => widget.onOpenFile?.call(_activePath!) : null,
-            ),
-          if (widget.onShowInFolder != null)
-            IconButton(
-              icon: const Icon(Icons.folder_open_rounded, size: 18),
-              tooltip: 'Show in Explorer / Folder',
-              onPressed: _activePath != null ? () => widget.onShowInFolder?.call(_activePath!) : null,
-            ),
-          const SizedBox(width: FileFusionSpacing.sm),
           OutlinedButton.icon(
-            icon: const Icon(Icons.transform_rounded, size: 16),
-            label: const Text('Convert'),
-            onPressed: () => widget.onNavigateStudio?.call(StudioDestination.convert),
+            key: const Key('preview_select_file_btn'),
+            icon: const Icon(Icons.folder_open_rounded, size: 15),
+            label: Text(isFocus ? 'Open' : 'Select File', style: const TextStyle(fontSize: 12)),
+            onPressed: _triggerBrowseAndSelect,
           ),
           const SizedBox(width: FileFusionSpacing.xs),
-          ElevatedButton.icon(
-            icon: const Icon(Icons.compress_rounded, size: 16),
-            label: const Text('Compress'),
+          OutlinedButton.icon(
+            key: const Key('preview_focus_mode_btn'),
+            icon: Icon(isFocus ? Icons.fullscreen_exit_rounded : Icons.fullscreen_rounded, size: 16),
+            label: Text(isFocus ? 'Show Panels' : 'Hide Panels', style: const TextStyle(fontSize: 12)),
             onPressed: () {
-              widget.onNavigateStudio
-                  ?.call(_fileExtension == 'pdf' ? StudioDestination.pdf : StudioDestination.compress);
+              setState(() => _focusModeLocal = !_focusModeLocal);
+              widget.onTogglePanelCollapse?.call();
             },
           ),
+          if (!isFocus) ...[
+            if (widget.onOpenFile != null)
+              IconButton(
+                icon: const Icon(Icons.open_in_new_rounded, size: 18),
+                tooltip: 'Open with External App',
+                onPressed: _activePath != null ? () => widget.onOpenFile?.call(_activePath!) : null,
+              ),
+            if (widget.onShowInFolder != null)
+              IconButton(
+                icon: const Icon(Icons.drive_file_move_outline, size: 18),
+                tooltip: 'Show in Explorer / Folder',
+                onPressed: _activePath != null ? () => widget.onShowInFolder?.call(_activePath!) : null,
+              ),
+            const SizedBox(width: FileFusionSpacing.xs),
+            OutlinedButton.icon(
+              icon: const Icon(Icons.transform_rounded, size: 15),
+              label: const Text('Convert', style: TextStyle(fontSize: 12)),
+              onPressed: () => widget.onNavigateStudio?.call(StudioDestination.convert),
+            ),
+            const SizedBox(width: FileFusionSpacing.xs),
+            ElevatedButton.icon(
+              icon: const Icon(Icons.compress_rounded, size: 15),
+              label: const Text('Compress', style: TextStyle(fontSize: 12)),
+              onPressed: () {
+                widget.onNavigateStudio
+                    ?.call(_fileExtension == 'pdf' ? StudioDestination.pdf : StudioDestination.compress);
+              },
+            ),
+          ],
         ],
       ),
     );

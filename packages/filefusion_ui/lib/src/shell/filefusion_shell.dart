@@ -13,6 +13,7 @@ import '../progressive/progressive_disclosure_card.dart';
 import '../studios/jobs_studio_view.dart';
 import '../studios/preview_studio_view.dart';
 import '../studios/studio_views.dart';
+import '../theme/color_palette.dart';
 import '../theme/theme_tokens.dart';
 
 /// Top-level responsive navigation shell for FileFusion across Desktop and Mobile.
@@ -37,6 +38,8 @@ class FileFusionShell extends StatefulWidget {
     this.onPreviewFile,
     this.onRefreshHistory,
     this.onCancelJob,
+    this.onPickPreviewFile,
+    this.onExtractPdfPreview,
   });
 
   final StudioDestination initialDestination;
@@ -57,6 +60,8 @@ class FileFusionShell extends StatefulWidget {
   final ValueChanged<String>? onPreviewFile;
   final VoidCallback? onRefreshHistory;
   final ValueChanged<String>? onCancelJob;
+  final Future<String?> Function()? onPickPreviewFile;
+  final Future<Map<String, dynamic>?> Function(String path)? onExtractPdfPreview;
 
   @override
   State<FileFusionShell> createState() => FileFusionShellState();
@@ -71,6 +76,7 @@ class FileFusionShellState extends State<FileFusionShell> {
   bool _stripMetadata = true;
   bool _dryRun = false;
   bool? _userCollapsedRail;
+  bool _previewFocusMode = false;
 
   @override
   void initState() {
@@ -143,6 +149,7 @@ class FileFusionShellState extends State<FileFusionShell> {
             builder: (context, constraints) {
               final isMobile = constraints.maxWidth < 720;
               final effectiveCollapsed = _userCollapsedRail ?? isMobile;
+              final hidePanelsForPreview = _currentDestination == StudioDestination.preview && _previewFocusMode;
               final activeJobIds = <String>{};
               for (final e in widget.activeEvents) {
                 if (e.isComplete) {
@@ -156,37 +163,39 @@ class FileFusionShellState extends State<FileFusionShell> {
                 backgroundColor: theme.scaffoldBackgroundColor,
                 body: Row(
                   children: [
-                    // Responsive Studio Side Rail
-                    StudioRail(
-                      selectedDestination: _currentDestination,
-                      isCollapsed: effectiveCollapsed,
-                      onToggleCollapse: () {
-                        setState(() => _userCollapsedRail = !effectiveCollapsed);
-                      },
-                      badgeCounts: {
-                        if (activeJobIds.isNotEmpty) StudioDestination.jobs: activeJobIds.length,
-                      },
-                      onDestinationSelected: (dest) {
-                        setState(() => _currentDestination = dest);
-                        if (dest == StudioDestination.history || dest == StudioDestination.jobs) {
-                          widget.onRefreshHistory?.call();
-                        }
-                      },
-                    ),
+                    // Responsive Studio Side Rail (hidden when Preview Focus Mode is enabled)
+                    if (!hidePanelsForPreview)
+                      StudioRail(
+                        selectedDestination: _currentDestination,
+                        isCollapsed: effectiveCollapsed,
+                        onToggleCollapse: () {
+                          setState(() => _userCollapsedRail = !effectiveCollapsed);
+                        },
+                        badgeCounts: {
+                          if (activeJobIds.isNotEmpty) StudioDestination.jobs: activeJobIds.length,
+                        },
+                        onDestinationSelected: (dest) {
+                          setState(() => _currentDestination = dest);
+                          if (dest == StudioDestination.history || dest == StudioDestination.jobs) {
+                            widget.onRefreshHistory?.call();
+                          }
+                        },
+                      ),
                     // Main Studio Canvas Area
                     Expanded(
                       child: Column(
                         children: [
-                          // Studio App Bar
-                          StudioAppBar(
-                            currentDestination: _currentDestination,
-                            onOpenCommandPalette: _openCommandPalette,
-                            onToggleTheme: widget.onToggleTheme,
-                            isCoreReady: widget.isCoreReady,
-                          ),
+                          // Studio App Bar (hidden in Preview Focus Mode to maximize reading area)
+                          if (!hidePanelsForPreview)
+                            StudioAppBar(
+                              currentDestination: _currentDestination,
+                              onOpenCommandPalette: _openCommandPalette,
+                              onToggleTheme: widget.onToggleTheme,
+                              isCoreReady: widget.isCoreReady,
+                            ),
                           // Studio Content Body
                           Expanded(
-                            child: _buildStudioBody(context, isDark),
+                            child: _buildStudioBody(context, isDark, effectiveCollapsed),
                           ),
                         ],
                       ),
@@ -201,7 +210,7 @@ class FileFusionShellState extends State<FileFusionShell> {
     );
   }
 
-  Widget _buildStudioBody(BuildContext context, bool isDark) {
+  Widget _buildStudioBody(BuildContext context, bool isDark, bool effectiveCollapsed) {
     if (widget.activeStudioBody != null) {
       return widget.activeStudioBody!;
     }
@@ -214,6 +223,12 @@ class FileFusionShellState extends State<FileFusionShell> {
           history: widget.history,
           initialFilePath: _activePreviewPath,
           onBrowseFiles: widget.onBrowseFiles,
+          onPickPreviewFile: widget.onPickPreviewFile,
+          onExtractPdfPreview: widget.onExtractPdfPreview,
+          isPanelCollapsed: _previewFocusMode,
+          onTogglePanelCollapse: () {
+            setState(() => _previewFocusMode = !_previewFocusMode);
+          },
           onOpenFile: widget.onOpenFile,
           onShowInFolder: widget.onShowInFolder,
           onNavigateStudio: (dest) {
@@ -330,6 +345,12 @@ class FileFusionShellState extends State<FileFusionShell> {
   }
 
   Widget _buildDefaultStudioBody(BuildContext context, bool isDark) {
+    final theme = Theme.of(context);
+    final primaryColor = isDark ? FileFusionColors.darkPrimary : FileFusionColors.lightPrimary;
+    final cardBg = isDark ? FileFusionColors.darkSurface : FileFusionColors.lightSurface;
+    final borderCol = isDark ? FileFusionColors.darkBorder : FileFusionColors.lightBorder;
+    final mutedText = isDark ? FileFusionColors.darkTextSecondary : FileFusionColors.lightTextSecondary;
+
     return SingleChildScrollView(
       padding: const EdgeInsets.all(FileFusionSpacing.xl),
       child: Column(
@@ -340,8 +361,9 @@ class FileFusionShellState extends State<FileFusionShell> {
             onFilesDropped: widget.onFilesDropped ?? (_) {},
             onBrowseFiles: widget.onBrowseFiles ?? () {},
           ),
-          const SizedBox(height: FileFusionSpacing.lg),
-          // Progressive Disclosure Card (UXJ-03)
+          const SizedBox(height: FileFusionSpacing.md),
+
+          // Quick Batch Preset Card (UXJ-03)
           ProgressiveDisclosureCard(
             selectedPreset: _selectedPreset,
             onPresetChanged: (preset) => setState(() => _selectedPreset = preset),
@@ -358,13 +380,24 @@ class FileFusionShellState extends State<FileFusionShell> {
             },
           ),
           const SizedBox(height: FileFusionSpacing.lg),
+
           // Inspected Files List
           if (widget.inspectedFiles.isNotEmpty) ...[
-            Text(
-              'Inspected Files (${widget.inspectedFiles.length})',
-              style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                    fontWeight: FontWeight.w600,
-                  ),
+            Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 8,
+              runSpacing: 4,
+              children: [
+                Text(
+                  'Inspected Files (${widget.inspectedFiles.length})',
+                  style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w600),
+                ),
+                Text(
+                  'Ready for any Studio in the left rail',
+                  style: TextStyle(fontSize: 11, color: mutedText),
+                ),
+              ],
             ),
             const SizedBox(height: FileFusionSpacing.sm),
             ...widget.inspectedFiles.asMap().entries.map((entry) {
@@ -377,8 +410,318 @@ class FileFusionShellState extends State<FileFusionShell> {
                 onPreview: () => _openPreviewStudio(report.path),
               );
             }),
+            const SizedBox(height: FileFusionSpacing.lg),
           ],
+
+          // Step-by-Step Guidance Banner explaining Home vs specialized Studios
+          Container(
+            padding: const EdgeInsets.all(FileFusionSpacing.md),
+            decoration: BoxDecoration(
+              color: cardBg,
+              borderRadius: FileFusionRadii.radiusMd,
+              border: Border.all(color: borderCol),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Icon(Icons.auto_awesome_rounded, size: 18, color: primaryColor),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        'FileFusion Intake Hub — How It Works',
+                        style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700),
+                      ),
+                    ),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF10B981).withValues(alpha: 0.14),
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: const Text(
+                        '100% Local & Offline',
+                        style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: Color(0xFF10B981)),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                Wrap(
+                  spacing: 16,
+                  runSpacing: 8,
+                  children: [
+                    _buildWorkflowStepPill(
+                      '1',
+                      'Add Files Above',
+                      'Drop or browse files once to share across all Studios',
+                      primaryColor,
+                      mutedText,
+                    ),
+                    _buildWorkflowStepPill(
+                      '2',
+                      'Pick a Studio or Quick Preset',
+                      'Use Convert for format swaps, Compress & Resize for DPI/MB budgets, or PDF Tools',
+                      primaryColor,
+                      mutedText,
+                    ),
+                    _buildWorkflowStepPill(
+                      '3',
+                      'Monitor & Verify',
+                      'Track concurrent progress in Jobs and inspect results natively in Preview',
+                      primaryColor,
+                      mutedText,
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: FileFusionSpacing.md),
+
+          // Direct Studio Routing Actions (clarifying Home vs Convert / Compress / Preview)
+          Wrap(
+            spacing: 10,
+            runSpacing: 10,
+            children: [
+              _buildQuickRouteCard(
+                context: context,
+                icon: Icons.transform_rounded,
+                title: 'Convert Format',
+                subtitle: 'EPUB <-> PDF <-> DOCX, Office, HTML, MD',
+                color: primaryColor,
+                cardBg: cardBg,
+                borderCol: borderCol,
+                mutedText: mutedText,
+                onTap: () => setState(() => _currentDestination = StudioDestination.convert),
+              ),
+              _buildQuickRouteCard(
+                context: context,
+                icon: Icons.compress_rounded,
+                title: 'Compress & Resize',
+                subtitle: 'Target MB size, DPI & image quality',
+                color: const Color(0xFF10B981),
+                cardBg: cardBg,
+                borderCol: borderCol,
+                mutedText: mutedText,
+                onTap: () => setState(() => _currentDestination = StudioDestination.compress),
+              ),
+              _buildQuickRouteCard(
+                context: context,
+                icon: Icons.preview_rounded,
+                title: 'Preview & Read',
+                subtitle: 'Read complete PDF, EPUB, DOCX, PPTX',
+                color: const Color(0xFF8B5CF6),
+                cardBg: cardBg,
+                borderCol: borderCol,
+                mutedText: mutedText,
+                onTap: () => setState(() => _currentDestination = StudioDestination.preview),
+              ),
+              _buildQuickRouteCard(
+                context: context,
+                icon: Icons.picture_as_pdf_rounded,
+                title: 'PDF Studio',
+                subtitle: 'Merge, split, OCR & shrink PDFs',
+                color: const Color(0xFFF59E0B),
+                cardBg: cardBg,
+                borderCol: borderCol,
+                mutedText: mutedText,
+                onTap: () => setState(() => _currentDestination = StudioDestination.pdf),
+              ),
+            ],
+          ),
+          const SizedBox(height: FileFusionSpacing.lg),
+
+          // Supported File Formats & Capabilities Matrix
+          Container(
+            padding: const EdgeInsets.all(FileFusionSpacing.md),
+            decoration: BoxDecoration(
+              color: cardBg,
+              borderRadius: FileFusionRadii.radiusMd,
+              border: Border.all(color: borderCol),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Supported Formats & Capabilities',
+                  style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700),
+                ),
+                const SizedBox(height: 10),
+                Wrap(
+                  spacing: 12,
+                  runSpacing: 12,
+                  children: [
+                    _buildCapabilityTile(
+                      icon: Icons.menu_book_rounded,
+                      title: 'Documents & Ebooks',
+                      formats: 'PDF, EPUB, DOCX, ODT, RTF, PPTX, ODP, XLSX, ODS, CSV, HTML, MD, TXT',
+                      ops: 'Cross-convert with page selection, PDF DPI/quality resize, OCR, full-document reader',
+                      primaryColor: primaryColor,
+                      borderCol: borderCol,
+                      mutedText: mutedText,
+                    ),
+                    _buildCapabilityTile(
+                      icon: Icons.image_rounded,
+                      title: 'Images & Vectors',
+                      formats: 'PNG, JPEG, WebP, AVIF, GIF, BMP, TIFF, SVG',
+                      ops: 'Adaptive compression, dimension resize, EXIF scrub, SSIM quality check',
+                      primaryColor: const Color(0xFF10B981),
+                      borderCol: borderCol,
+                      mutedText: mutedText,
+                    ),
+                    _buildCapabilityTile(
+                      icon: Icons.perm_media_rounded,
+                      title: 'Audio & Video',
+                      formats: 'MP4, MKV, MOV, WebM, AVI, FLAC, MP3, WAV, Opus, AAC, OGG',
+                      ops: 'Codec transcode, container remux, loudness & bitrate targeting',
+                      primaryColor: const Color(0xFF8B5CF6),
+                      borderCol: borderCol,
+                      mutedText: mutedText,
+                    ),
+                    _buildCapabilityTile(
+                      icon: Icons.archive_rounded,
+                      title: 'Archives & Repair',
+                      formats: 'ZIP, TAR, Zstd, Brotli, LZ4, 7Z',
+                      ops: 'Encrypted & bomb-safe archive packing, hex entropy scan, structural repair',
+                      primaryColor: const Color(0xFFF59E0B),
+                      borderCol: borderCol,
+                      mutedText: mutedText,
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
         ],
+      ),
+    );
+  }
+
+  Widget _buildWorkflowStepPill(String step, String title, String desc, Color primaryColor, Color mutedText) {
+    return ConstrainedBox(
+      constraints: const BoxConstraints(minWidth: 210, maxWidth: 320),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: 22,
+            height: 22,
+            decoration: BoxDecoration(
+              color: primaryColor.withValues(alpha: 0.16),
+              shape: BoxShape.circle,
+            ),
+            child: Center(
+              child: Text(
+                step,
+                style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: primaryColor),
+              ),
+            ),
+          ),
+          const SizedBox(width: 8),
+          Flexible(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(title, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
+                Text(desc, style: TextStyle(fontSize: 11, color: mutedText)),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildQuickRouteCard({
+    required BuildContext context,
+    required IconData icon,
+    required String title,
+    required String subtitle,
+    required Color color,
+    required Color cardBg,
+    required Color borderCol,
+    required Color mutedText,
+    required VoidCallback onTap,
+  }) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: FileFusionRadii.radiusMd,
+      child: Container(
+        width: 215,
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        decoration: BoxDecoration(
+          color: cardBg,
+          borderRadius: FileFusionRadii.radiusMd,
+          border: Border.all(color: borderCol),
+        ),
+        child: Row(
+          children: [
+            Container(
+              width: 32,
+              height: 32,
+              decoration: BoxDecoration(
+                color: color.withValues(alpha: 0.14),
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: Icon(icon, size: 18, color: color),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(title, style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700)),
+                  Text(
+                    subtitle,
+                    style: TextStyle(fontSize: 10.5, color: mutedText),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildCapabilityTile({
+    required IconData icon,
+    required String title,
+    required String formats,
+    required String ops,
+    required Color primaryColor,
+    required Color borderCol,
+    required Color mutedText,
+  }) {
+    return ConstrainedBox(
+      constraints: const BoxConstraints(minWidth: 220, maxWidth: 340),
+      child: Container(
+        padding: const EdgeInsets.all(10),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(8),
+          border: Border.all(color: borderCol.withValues(alpha: 0.7)),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Icon(icon, size: 15, color: primaryColor),
+                const SizedBox(width: 6),
+                Text(title, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
+              ],
+            ),
+            const SizedBox(height: 4),
+            Text(formats, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: primaryColor)),
+            const SizedBox(height: 2),
+            Text(ops, style: TextStyle(fontSize: 11, color: mutedText)),
+          ],
+        ),
       ),
     );
   }

@@ -2083,11 +2083,31 @@ fn escape_pdf_string(input: &str) -> String {
             '(' => out.push_str("\\("),
             ')' => out.push_str("\\)"),
             '\r' | '\n' | '\u{00A0}' => out.push(' '),
-            '\u{2018}' | '\u{2019}' => out.push('\''),
-            '\u{201C}' | '\u{201D}' => out.push('"'),
-            '\u{2013}' | '\u{2014}' => out.push('-'),
+            '\u{2018}' | '\u{2019}' | '\u{2032}' => out.push('\''),
+            '\u{201C}' | '\u{201D}' | '\u{2033}' => out.push('"'),
+            '\u{2013}' | '\u{2014}' | '\u{2212}' => out.push('-'),
             '\u{2026}' => out.push_str("..."),
-            '\u{2022}' => out.push('*'),
+            '\u{2022}' | '\u{25CF}' => out.push('*'),
+            '\u{00A9}' => out.push_str("(c)"),
+            '\u{00AE}' => out.push_str("(R)"),
+            '\u{2122}' => out.push_str("(TM)"),
+            '\u{00D7}' => out.push('x'),
+            '\u{00F7}' => out.push('/'),
+            'á' | 'à' | 'â' | 'ä' | 'ã' | 'å' => out.push('a'),
+            'Á' | 'À' | 'Â' | 'Ä' | 'Ã' | 'Å' => out.push('A'),
+            'é' | 'è' | 'ê' | 'ë' => out.push('e'),
+            'É' | 'È' | 'Ê' | 'Ë' => out.push('E'),
+            'í' | 'ì' | 'î' | 'ï' => out.push('i'),
+            'Í' | 'Ì' | 'Î' | 'Ï' => out.push('I'),
+            'ó' | 'ò' | 'ô' | 'ö' | 'õ' | 'ø' => out.push('o'),
+            'Ó' | 'Ò' | 'Ô' | 'Ö' | 'Õ' | 'Ø' => out.push('O'),
+            'ú' | 'ù' | 'û' | 'ü' => out.push('u'),
+            'Ú' | 'Ù' | 'Û' | 'Ü' => out.push('U'),
+            'ñ' => out.push('n'),
+            'Ñ' => out.push('N'),
+            'ç' => out.push('c'),
+            'Ç' => out.push('C'),
+            'ß' => out.push_str("ss"),
             c if c.is_ascii() => {
                 let byte = c as u8;
                 if (32..=126).contains(&byte) {
@@ -2096,7 +2116,7 @@ fn escape_pdf_string(input: &str) -> String {
                     out.push(' ');
                 }
             }
-            _ => out.push('?'),
+            _ => out.push(' '),
         }
     }
     out
@@ -2896,6 +2916,190 @@ fn extract_page_image_ids(doc: &Document, page_id: ObjectId) -> Vec<ObjectId> {
     out
 }
 
+/// Structured single-page payload returned by [`extract_pdf_preview`].
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct PdfPreviewPage {
+    /// 1-based page number.
+    pub page_number: usize,
+    /// Decoded Unicode page text.
+    pub text: String,
+    /// Base64-encoded raster images (`JPEG` or `PNG`) embedded on this page.
+    pub images_base64: Vec<String>,
+}
+
+/// Structured full-document preview payload returned by [`extract_pdf_preview`].
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct PdfPreviewPayload {
+    /// PDF specification version (e.g. `"1.5"`, `"1.7"`).
+    pub pdf_version: String,
+    /// Total number of pages in the document.
+    pub total_pages: usize,
+    /// Whether the document is linearized for fast web view.
+    pub is_linearized: bool,
+    /// Whether the PDF contains `/Encrypt` trailer security.
+    pub is_encrypted: bool,
+    /// Total image `XObjects` detected in the document.
+    pub image_count: usize,
+    /// Ordered per-page extracted Unicode text and images.
+    pub pages: Vec<PdfPreviewPage>,
+}
+
+fn encode_base64_bytes(data: &[u8]) -> String {
+    const TABLE: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    let mut out = String::with_capacity(data.len().div_ceil(3) * 4);
+    for chunk in data.chunks(3) {
+        let b0 = usize::from(chunk[0]);
+        let b1 = usize::from(*chunk.get(1).unwrap_or(&0));
+        let b2 = usize::from(*chunk.get(2).unwrap_or(&0));
+        let triple = (b0 << 16) | (b1 << 8) | b2;
+        out.push(char::from(TABLE[(triple >> 18) & 0x3F]));
+        out.push(char::from(TABLE[(triple >> 12) & 0x3F]));
+        out.push(if chunk.len() > 1 {
+            char::from(TABLE[(triple >> 6) & 0x3F])
+        } else {
+            '='
+        });
+        out.push(if chunk.len() > 2 {
+            char::from(TABLE[triple & 0x3F])
+        } else {
+            '='
+        });
+    }
+    out
+}
+
+fn sanitize_preview_text(raw: &str) -> String {
+    let mut cleaned = String::with_capacity(raw.len());
+    for ch in raw.chars() {
+        if ch == '\u{FFFD}' {
+            continue;
+        }
+        if ch == '\n' || ch == '\t' {
+            cleaned.push(ch);
+        } else if ch == '\r' {
+            cleaned.push('\n');
+        } else if !ch.is_control() {
+            cleaned.push(ch);
+        }
+    }
+    cleaned.trim().to_string()
+}
+
+/// Extracts complete per-page Unicode text and embedded raster images from a PDF (`FR-DOC-003`).
+///
+/// Decodes PDF 1.5+ object streams (`/ObjStm`), `/XRef` streams, `FlateDecode`, and `/ToUnicode` `CMaps`
+/// across all pages via `lopdf`.
+///
+/// # Errors
+/// Returns [`FileFusionError`] if the PDF cannot be parsed.
+#[allow(clippy::too_many_lines)]
+pub fn extract_pdf_preview(
+    raw_pdf: &[u8],
+    ctx: &JobContext,
+) -> FileFusionResult<PdfPreviewPayload> {
+    ctx.check_cancelled()?;
+    if raw_pdf.is_empty() {
+        return Err(FileFusionError::new(
+            ErrorCode::FmtCorrupt,
+            "PDF input file is empty",
+        ));
+    }
+
+    let doc = Document::load_mem(raw_pdf).map_err(|e| {
+        FileFusionError::new(
+            ErrorCode::FmtCorrupt,
+            format!("Failed to parse PDF document for preview: {e}"),
+        )
+    })?;
+
+    let pages_map = doc.get_pages();
+    let total_pages = pages_map.len();
+    let is_encrypted = doc.is_encrypted();
+    let is_linearized = doc
+        .objects
+        .values()
+        .any(|obj| obj.as_dict().is_ok_and(|d| d.get(b"Linearized").is_ok()));
+    let image_count = doc
+        .objects
+        .values()
+        .filter(
+            |obj| matches!(obj, Object::Stream(s) if dict_has_name(&s.dict, b"Subtype", b"Image")),
+        )
+        .count();
+
+    let mut pages_out = Vec::with_capacity(total_pages);
+    let page_nums: Vec<u32> = pages_map.keys().copied().collect();
+    for (idx, num) in page_nums.into_iter().enumerate() {
+        ctx.check_cancelled()?;
+        let page_id = pages_map[&num];
+        let mut images_base64 = Vec::new();
+        for img_id in extract_page_image_ids(&doc, page_id).into_iter().take(4) {
+            if let Some(Object::Stream(stream)) = doc.objects.get(&img_id) {
+                if dict_has_name(&stream.dict, b"Subtype", b"Image") {
+                    let filter_name = extract_primary_filter(&stream.dict);
+                    if filter_name.as_deref() == Some(b"DCTDecode")
+                        && stream.content.starts_with(b"\xFF\xD8\xFF")
+                        && stream.content.len() <= 4 * 1024 * 1024
+                    {
+                        images_base64.push(encode_base64_bytes(&stream.content));
+                    } else if filter_name.as_deref() == Some(b"FlateDecode") {
+                        let w = stream
+                            .dict
+                            .get(b"Width")
+                            .ok()
+                            .and_then(|o| o.as_i64().ok())
+                            .unwrap_or(0);
+                        let h = stream
+                            .dict
+                            .get(b"Height")
+                            .ok()
+                            .and_then(|o| o.as_i64().ok())
+                            .unwrap_or(0);
+                        if w > 0 && h > 0 && w <= 4096 && h <= 4096 {
+                            if let (Ok(u_w), Ok(u_h), Ok(decomp)) = (
+                                u32::try_from(w),
+                                u32::try_from(h),
+                                stream.decompressed_content(),
+                            ) {
+                                if let Some(rgb_img) = image::RgbImage::from_raw(u_w, u_h, decomp) {
+                                    let mut png_buf = Vec::new();
+                                    if rgb_img
+                                        .write_to(
+                                            &mut std::io::Cursor::new(&mut png_buf),
+                                            image::ImageFormat::Png,
+                                        )
+                                        .is_ok()
+                                        && png_buf.len() <= 4 * 1024 * 1024
+                                    {
+                                        images_base64.push(encode_base64_bytes(&png_buf));
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        let raw_text = doc.extract_text(&[num]).unwrap_or_default();
+        let cleaned_text = sanitize_preview_text(&raw_text);
+        pages_out.push(PdfPreviewPage {
+            page_number: idx + 1,
+            text: cleaned_text,
+            images_base64,
+        });
+    }
+
+    Ok(PdfPreviewPayload {
+        pdf_version: doc.version.clone(),
+        total_pages,
+        is_linearized,
+        is_encrypted,
+        image_count,
+        pages: pages_out,
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -2908,5 +3112,32 @@ mod tests {
         assert_eq!(parse_page_range("2, 4, 6", 6), vec![1, 3, 5]);
         assert_eq!(parse_page_range("5-20", 8), vec![4, 5, 6, 7]);
         assert_eq!(parse_page_range("invalid", 4), vec![0, 1, 2, 3]);
+    }
+
+    #[test]
+    fn test_extract_pdf_preview_decodes_all_pages_cleanly() -> FileFusionResult<()> {
+        let mut md = String::from("# Sample Book\n\nIntroductory page paragraph.\n\n");
+        for section in 1..=12 {
+            md.push_str("---\n\n## Section ");
+            md.push_str(&section.to_string());
+            md.push_str("\n\nBody paragraph for section ");
+            md.push_str(&section.to_string());
+            md.push_str(".\n\n");
+        }
+        let parsed = crate::markup::parse_markup_document(&md, FormatId::Markdown)?;
+        let ctx = JobContext::new("preview-pdf-test", ResourceLimits::default());
+        let pdf_bytes = build_pdf_document(&parsed, false, &ctx)?;
+        let preview = extract_pdf_preview(&pdf_bytes, &ctx)?;
+        assert_eq!(preview.total_pages, preview.pages.len());
+        assert!(preview.total_pages >= 1);
+        let combined: String = preview
+            .pages
+            .iter()
+            .map(|p| p.text.as_str())
+            .collect::<Vec<_>>()
+            .join("\n");
+        assert!(combined.contains("Sample Book"));
+        assert!(combined.contains("Body paragraph for section 12."));
+        Ok(())
     }
 }

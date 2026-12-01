@@ -27,6 +27,7 @@ pub use codec_registry::{
 pub use conversion_core::{
     ConversionGraph, ResolvedConversionPlan, StructuralInventory, UniversalConversionEngine,
 };
+pub use conversion_core::{PdfPreviewPage, PdfPreviewPayload};
 pub use file_core::{
     BatchDefaults, CallbackProgressSink, CancelSubscription, CancellationToken, CliConfigOverrides,
     CliExitCode, CollisionPolicy, CompressibilityTier, CompressionEngine, CompressionOutcome,

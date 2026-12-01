@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:file_picker/file_picker.dart';
 import 'package:filefusion_ui/filefusion_ui.dart';
 import 'package:flutter/material.dart';
+import 'cli_bridge.dart';
 import 'desktop_progress_banner.dart';
 
 /// Desktop-specific shell host wiring native desktop interactions, file intake,
@@ -77,6 +78,30 @@ class _FileFusionDesktopHomeState extends State<FileFusionDesktopHome> {
       final idx = widget.coreController.inspections.length + 1;
       await widget.coreController.inspectFiles(['C:/Users/daya/Documents/report_sample_$idx.pdf']);
     }
+  }
+
+  Future<String?> _handlePickPreviewFile() async {
+    try {
+      final picked = await FilePicker.pickFiles(dialogTitle: 'Select Document, Ebook, Image, or Media File to Preview');
+      if (picked.isNotEmpty) {
+        final path = picked.first.path;
+        if (path != null && path.isNotEmpty && File(path).existsSync()) {
+          await widget.coreController.inspectFiles([path]);
+          return path;
+        }
+      }
+    } catch (_) {
+      // Native picker cancelled or unavailable in headless test harness
+    }
+    return null;
+  }
+
+  Future<Map<String, dynamic>?> _handleExtractPdfPreview(String path) async {
+    final bridge = widget.coreController.bridge;
+    if (bridge is CliProcessFileFusionBridge) {
+      return bridge.extractPdfPreview(path);
+    }
+    return null;
   }
 
   Future<void> _handleFilesDropped(List<String> paths) async {
@@ -301,6 +326,8 @@ class _FileFusionDesktopHomeState extends State<FileFusionDesktopHome> {
               onShowInFolder: _handleShowInFolder,
               onClearHistory: widget.coreController.clearHistory,
               onRefreshHistory: () => widget.coreController.refreshHistory(),
+              onPickPreviewFile: _handlePickPreviewFile,
+              onExtractPdfPreview: _handleExtractPdfPreview,
             ),
             // Non-Intrusive Bottom-Right Floating Toast Notification
             if (_activeJobId != null)

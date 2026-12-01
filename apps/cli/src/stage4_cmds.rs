@@ -287,6 +287,15 @@ pub(crate) enum PdfAction {
         #[arg(long)]
         json: bool,
     },
+    /// Extract clean per-page Unicode text and embedded images across all pages for UI preview (`FR-DOC-003`).
+    Preview {
+        /// Input PDF path.
+        #[arg(value_name = "INPUT")]
+        input: PathBuf,
+        /// Emit machine-readable JSON output.
+        #[arg(long)]
+        json: bool,
+    },
     /// Unlock and remove `/Encrypt` protection from a PDF given its password (`FR-PDF-004`).
     Unlock {
         /// Input encrypted PDF path.
@@ -476,6 +485,7 @@ pub(crate) const fn pdf_action_wants_json(action: &PdfAction) -> bool {
         | PdfAction::Security { json, .. }
         | PdfAction::Ocr { json, .. }
         | PdfAction::Protect { json, .. }
+        | PdfAction::Preview { json, .. }
         | PdfAction::Unlock { json, .. } => *json,
     }
 }
@@ -505,9 +515,10 @@ pub(crate) fn handle_pdf_command(
         PdfAction::Crop { .. } | PdfAction::Watermark { .. } => {
             handle_pdf_geometry_and_mark(&mgr, &ctx, action, log_json)
         }
-        PdfAction::ScanCheck { .. } | PdfAction::VerifySig { .. } | PdfAction::Security { .. } => {
-            handle_pdf_inspect(&mgr, &ctx, action, log_json)
-        }
+        PdfAction::ScanCheck { .. }
+        | PdfAction::VerifySig { .. }
+        | PdfAction::Security { .. }
+        | PdfAction::Preview { .. } => handle_pdf_inspect(&mgr, &ctx, action, log_json),
         PdfAction::Ocr { .. } | PdfAction::Protect { .. } | PdfAction::Unlock { .. } => {
             handle_pdf_ocr_and_crypto(&mgr, &ctx, action, log_json)
         }
@@ -740,6 +751,17 @@ fn handle_pdf_inspect(
                 &format!(
                     "PDF Security: encrypted={}, cipher={}, key_bits={:?}, password_verified={:?}",
                     rep.is_encrypted, rep.cipher_name, rep.key_bits, rep.password_verified
+                ),
+                false,
+            ),
+            Err(err) => report_cli_error(&err, *json || log_json),
+        },
+        PdfAction::Preview { input, json } => match mgr.pdf_preview(input, ctx) {
+            Ok(rep) if *json => emit_json_stdout(&rep),
+            Ok(rep) => emit_text_stdout(
+                &format!(
+                    "PDF Preview: v{}, pages={}, images={}, encrypted={}",
+                    rep.pdf_version, rep.total_pages, rep.image_count, rep.is_encrypted
                 ),
                 false,
             ),

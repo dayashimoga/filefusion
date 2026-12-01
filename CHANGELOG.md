@@ -1010,3 +1010,15 @@
 - **Changed:** Overhauled `JobsStudioView` (`packages/filefusion_ui/lib/src/studios/jobs_studio_view.dart`) with a unified responsive job list showing live progress bars on every job and color-coded status accents (**Green** = Success, **Amber** = In Progress/Warning, **Red** = Failed/Cancelled).
 - **Changed:** Upgraded `PreviewStudioView` (`packages/filefusion_ui/lib/src/studios/preview_studio_view.dart`) to render complete documents continuously across formats: removed interrupting EPUB `"Next Chapter"` buttons in favor of continuous full-book scrolling with TOC/dropdown jumps, removed the 50-stream PDF cap, added Central Directory ZIP extraction, added native PowerPoint (`PPTX`/`ODP`) slide deck and Excel (`XLSX`/`ODS`) multi-sheet readers, added Markdown/HTML visual toggles, and wired `Wrap Lines` to horizontal scrolling.
 - **Added:** Authored regression tests in `packages/filefusion_ui/test/jobs_and_preview_test.dart`; verified 0 issues in `flutter analyze`, 53/53 passing in `packages/filefusion_ui`, 11/11 passing in `apps/desktop`, and 6/6 passing in `apps/mobile`.
+
+---
+
+## [1.0.1-ci.17] — 2026-12-01
+
+### Full-Document Rust PDF Preview Extraction, Explicit File Picker & Focus Mode, Home Workflow Guidance & Navigation Clarity
+- **Added:** Implemented `extract_pdf_preview` (`PdfPreviewPayload`, `PdfPreviewPage`) in `crates/conversion-core/src/office_epub.rs`, `JobManager::pdf_preview` in `crates/job-manager/src/stage4.rs`, and `filefusion pdf preview <INPUT> [--json]` in `apps/cli/src/stage4_cmds.rs`, decoding PDF 1.5+ `/ObjStm` object streams, `/XRef` streams, `FlateDecode`, and `/ToUnicode` `CMaps` across every page without arbitrary caps.
+- **Added:** Wired `CliProcessFileFusionBridge.extractPdfPreview` and `_handlePickPreviewFile` in `apps/desktop/lib/src/{cli_bridge.dart,desktop_shell_host.dart}`.
+- **Fixed:** Eliminated automatic opening of missing/stale `history` file paths in `PreviewStudioView`, filtered switcher chips to existing local files, exposed explicit `Browse / Select File` controls across empty, error, and toolbar states, and hardened pure-Dart `_parsePdf` fallback against binary/CID stream garbage.
+- **Added:** Auto-hid `StudioHeader` when a document is active in `PreviewStudioView` and implemented `Hide Panels` / `Show Panels` Focus Mode collapsing `StudioRail` and `StudioAppBar` to maximize reading viewport space.
+- **Changed:** Overhauled `FileFusionShell._buildDefaultStudioBody` (Home) with a 3-step `How It Works` guide, Quick Studio Route cards, and a `Supported Formats & Capabilities` matrix; refined `StudioRail` category labels and added an explicit `studio_rail_collapse_toggle` button.
+- **Added:** Added Subphase `12.2.6` regression tests in `packages/filefusion_ui/test/jobs_and_preview_test.dart`; verified clean `cargo fmt`, `cargo clippy --workspace --all-targets -- -D warnings`, full `cargo test --workspace --locked`, `flutter analyze` (0 issues), `packages/filefusion_ui` (57/57), `apps/desktop` (11/11), and `apps/mobile` (6/6).

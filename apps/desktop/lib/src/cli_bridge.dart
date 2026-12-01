@@ -540,6 +540,24 @@ class CliProcessFileFusionBridge implements FileFusionBridge {
     return List.unmodifiable(_history);
   }
 
+  /// Invokes `filefusion pdf preview <path> --json` to extract clean full-document
+  /// Unicode text and embedded images across all pages (PDF 1.5+ /ObjStm & CMaps).
+  Future<Map<String, dynamic>?> extractPdfPreview(String path) async {
+    final cli = resolveCliPath();
+    if (cli == null || !File(path).existsSync()) return null;
+    try {
+      final result = await Process.run(cli, ['pdf', 'preview', path, '--json'], stdoutEncoding: utf8);
+      if (result.exitCode != 0) return null;
+      final out = (result.stdout as String).trim();
+      if (out.isEmpty) return null;
+      final decoded = jsonDecode(out);
+      if (decoded is Map<String, dynamic>) {
+        return decoded;
+      }
+    } catch (_) {}
+    return null;
+  }
+
   /// Builds appropriate CLI argument array for a requested action.
   List<String> buildCliArgs(String action, String inputPath, List<String> allInputs) {
     final lower = action.toLowerCase();

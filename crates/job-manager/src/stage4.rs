@@ -757,6 +757,26 @@ impl JobManager {
             ocr,
         })
     }
+
+    /// Extracts structured full-document Unicode page text and embedded images for preview (`FR-DOC-003`).
+    ///
+    /// # Errors
+    /// Returns [`FileFusionError`] if reading or parsing the PDF fails.
+    pub fn pdf_preview(
+        &self,
+        input_path: &Path,
+        ctx: &JobContext,
+    ) -> FileFusionResult<conversion_core::PdfPreviewPayload> {
+        ctx.check_cancelled()?;
+        let _active = ActiveJobGuard::register(
+            &self.active_jobs,
+            &ctx.job_id,
+            ctx.cancellation.clone(),
+            None,
+        );
+        let raw = std::fs::read(input_path)?;
+        conversion_core::extract_pdf_preview(&raw, ctx)
+    }
 }
 
 fn write_staged_pdf_result(
