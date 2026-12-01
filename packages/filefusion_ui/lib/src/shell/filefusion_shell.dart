@@ -59,10 +59,10 @@ class FileFusionShell extends StatefulWidget {
   final ValueChanged<String>? onCancelJob;
 
   @override
-  State<FileFusionShell> createState() => _FileFusionShellState();
+  State<FileFusionShell> createState() => FileFusionShellState();
 }
 
-class _FileFusionShellState extends State<FileFusionShell> {
+class FileFusionShellState extends State<FileFusionShell> {
   late StudioDestination _currentDestination;
   String? _activePreviewPath;
   CompressionPreset _selectedPreset = CompressionPreset.balanced;
@@ -77,6 +77,9 @@ class _FileFusionShellState extends State<FileFusionShell> {
     super.initState();
     _currentDestination = widget.initialDestination;
   }
+
+  /// Navigates directly to the integrated Preview studio for [path].
+  void openPreview(String path) => _openPreviewStudio(path);
 
   void _openPreviewStudio(String path) {
     setState(() {
@@ -140,6 +143,14 @@ class _FileFusionShellState extends State<FileFusionShell> {
             builder: (context, constraints) {
               final isMobile = constraints.maxWidth < 720;
               final effectiveCollapsed = _userCollapsedRail ?? isMobile;
+              final activeJobIds = <String>{};
+              for (final e in widget.activeEvents) {
+                if (e.isComplete) {
+                  activeJobIds.remove(e.jobId);
+                } else {
+                  activeJobIds.add(e.jobId);
+                }
+              }
 
               return Scaffold(
                 backgroundColor: theme.scaffoldBackgroundColor,
@@ -153,8 +164,7 @@ class _FileFusionShellState extends State<FileFusionShell> {
                         setState(() => _userCollapsedRail = !effectiveCollapsed);
                       },
                       badgeCounts: {
-                        if (widget.activeEvents.where((e) => !e.isComplete).isNotEmpty)
-                          StudioDestination.jobs: widget.activeEvents.where((e) => !e.isComplete).length,
+                        if (activeJobIds.isNotEmpty) StudioDestination.jobs: activeJobIds.length,
                       },
                       onDestinationSelected: (dest) {
                         setState(() => _currentDestination = dest);

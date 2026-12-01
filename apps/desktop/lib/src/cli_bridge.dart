@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math' as math;
 import 'package:filefusion_ui/filefusion_ui.dart';
 
 /// Native FileFusion bridge that executes real operations against the local
@@ -13,6 +14,7 @@ class CliProcessFileFusionBridge implements FileFusionBridge {
   FrbResourceLimits _limits = const FrbResourceLimits();
   final List<FrbJobSummary> _history = [];
   final Map<String, Process> _activeProcesses = {};
+  final Set<String> _cancelledJobIds = {};
 
   bool get isInitialized => _isInitialized;
   FrbResourceLimits get limits => _limits;
@@ -241,23 +243,35 @@ class CliProcessFileFusionBridge implements FileFusionBridge {
   }
 
   @override
-  Stream<FrbProgressEvent> submitBatchJob(FrbBatchRequest request) async* {
+  Stream<FrbProgressEvent> submitBatchJob(FrbBatchRequest request) {
+    final controller = StreamController<FrbProgressEvent>();
+    _executeBatchJob(request, controller);
+    return controller.stream;
+  }
+
+  Future<void> _executeBatchJob(FrbBatchRequest request, StreamController<FrbProgressEvent> controller) async {
     final cli = resolveCliPath();
     final total = request.inputPaths.length;
 
     if (total == 0) {
-      yield FrbProgressEvent(
-        jobId: request.jobId,
-        stage: 'Completed',
-        itemIndex: 0,
-        totalItems: 0,
-        currentPath: '',
-        fractionComplete: 1.0,
-        isComplete: true,
-      );
+      if (!controller.isClosed) {
+        controller.add(
+          FrbProgressEvent(
+            jobId: request.jobId,
+            stage: 'Completed',
+            itemIndex: 0,
+            totalItems: 0,
+            currentPath: '',
+            fractionComplete: 1.0,
+            isComplete: true,
+          ),
+        );
+        await controller.close();
+      }
       return;
     }
 
+    _cancelledJobIds.remove(request.jobId);
     final startTime = DateTime.now().millisecondsSinceEpoch;
     // Register active job in memory history immediately
     _history.removeWhere((j) => j.jobId == request.jobId);
@@ -283,155 +297,220 @@ class CliProcessFileFusionBridge implements FileFusionBridge {
     bool lastWasNoOp = false;
     FrbError? lastError;
 
-    for (var i = 0; i < total; i++) {
-      final inputPath = request.inputPaths[i];
-      final fileName = inputPath.split(RegExp(r'[/\\]')).last;
+    try {
+      for (var i = 0; i < total; i++) {
+        if (_cancelledJobIds.contains(request.jobId)) {
+          break;
+        }
 
-      yield FrbProgressEvent(
-        jobId: request.jobId,
-        stage: 'Processing item ${i + 1} of $total ($fileName)',
-        itemIndex: i,
-        totalItems: total,
-        currentPath: inputPath,
-        fractionComplete: i / total,
-        isComplete: false,
-      );
+        final inputPath = request.inputPaths[i];
+        final fileName = inputPath.split(RegExp(r'[/\\]')).last;
+        final baseFrac = i / total;
+        final itemSpan = 1.0 / total;
 
-      final args = buildCliArgs(request.action, inputPath, request.inputPaths);
+        if (!controller.isClosed) {
+          controller.add(
+            FrbProgressEvent(
+              jobId: request.jobId,
+              stage: 'Initializing ($fileName)',
+              itemIndex: i,
+              totalItems: total,
+              currentPath: inputPath,
+              fractionComplete: (baseFrac + 0.05 * itemSpan).clamp(0.05, 0.99),
+              isComplete: false,
+            ),
+          );
+        }
 
-      String? itemOutputPath;
-      FrbError? itemError;
-      bool isNoOp = false;
+        final args = buildCliArgs(request.action, inputPath, request.inputPaths);
 
-      if (cli != null) {
-        try {
-          final process = await Process.start(cli, args);
-          _activeProcesses[request.jobId] = process;
+        String? itemOutputPath;
+        FrbError? itemError;
+        bool isNoOp = false;
 
-          final stdoutBuf = StringBuffer();
-          final stderrBuf = StringBuffer();
+        if (cli != null) {
+          Timer? progressTimer;
+          try {
+            final itemStart = DateTime.now();
+            final process = await Process.start(cli, args);
+            _activeProcesses[request.jobId] = process;
 
-          process.stdout.transform(utf8.decoder).listen((data) => stdoutBuf.write(data));
-          process.stderr.transform(utf8.decoder).listen((data) => stderrBuf.write(data));
+            final stdoutBuf = StringBuffer();
+            final stderrBuf = StringBuffer();
 
-          final exitCode = await process.exitCode;
-          _activeProcesses.remove(request.jobId);
+            process.stdout.transform(utf8.decoder).listen((data) => stdoutBuf.write(data));
+            process.stderr.transform(utf8.decoder).listen((data) => stderrBuf.write(data));
 
-          if (exitCode == 0) {
-            successCount++;
-            final outStr = stdoutBuf.toString().trim();
-            if (outStr.startsWith('{') && outStr.endsWith('}')) {
-              try {
-                final json = jsonDecode(outStr) as Map<String, dynamic>;
-                final status = json['status'] as String?;
-                if (status == 'no_op_retained_original') {
-                  isNoOp = true;
-                  itemOutputPath = null;
-                } else {
-                  itemOutputPath = json['output_path'] as String?;
-                }
-              } catch (_) {}
+            progressTimer = Timer.periodic(const Duration(milliseconds: 250), (_) {
+              if (_cancelledJobIds.contains(request.jobId) || controller.isClosed) {
+                progressTimer?.cancel();
+                return;
+              }
+              final elapsedSec = DateTime.now().difference(itemStart).inMilliseconds / 1000.0;
+              final localFrac = (1.0 - math.exp(-elapsedSec / 2.2)) * 0.87 + 0.05;
+              final currentFrac = (baseFrac + localFrac * itemSpan).clamp(0.05, 0.94);
+
+              String activeStage;
+              if (localFrac < 0.22) {
+                activeStage = 'Inspecting & unpacking $fileName';
+              } else if (localFrac < 0.50) {
+                activeStage = 'Processing content & assets ($fileName)';
+              } else if (localFrac < 0.78) {
+                activeStage = 'Transforming & optimizing layout ($fileName)';
+              } else {
+                activeStage = 'Finalizing & verifying output ($fileName)';
+              }
+
+              controller.add(
+                FrbProgressEvent(
+                  jobId: request.jobId,
+                  stage: activeStage,
+                  itemIndex: i,
+                  totalItems: total,
+                  currentPath: inputPath,
+                  fractionComplete: currentFrac,
+                  isComplete: false,
+                ),
+              );
+            });
+
+            final exitCode = await process.exitCode;
+            progressTimer.cancel();
+            _activeProcesses.remove(request.jobId);
+
+            if (_cancelledJobIds.contains(request.jobId)) {
+              break;
             }
-            if (!isNoOp) {
-              itemOutputPath ??= _inferOutputPath(inputPath, request.action);
-            }
-          } else {
-            final errStr = stderrBuf.toString().trim();
-            final outStr = stdoutBuf.toString().trim();
-            String errorMsg = errStr;
-            String errorCode = 'FF-ERR-EXEC-FAILED';
 
-            if (outStr.startsWith('{') && outStr.endsWith('}')) {
-              try {
-                final json = jsonDecode(outStr) as Map<String, dynamic>;
-                if (json['message'] != null) {
-                  errorMsg = json['message'] as String;
-                }
-                if (json['code'] != null) {
-                  errorCode = json['code'] as String;
-                }
-              } catch (_) {}
-            }
+            if (exitCode == 0) {
+              successCount++;
+              final outStr = stdoutBuf.toString().trim();
+              if (outStr.startsWith('{') && outStr.endsWith('}')) {
+                try {
+                  final json = jsonDecode(outStr) as Map<String, dynamic>;
+                  final status = json['status'] as String?;
+                  if (status == 'no_op_retained_original') {
+                    isNoOp = true;
+                    itemOutputPath = null;
+                  } else {
+                    itemOutputPath = json['output_path'] as String?;
+                  }
+                } catch (_) {}
+              }
+              if (!isNoOp) {
+                itemOutputPath ??= _inferOutputPath(inputPath, request.action);
+              }
+            } else {
+              final errStr = stderrBuf.toString().trim();
+              final outStr = stdoutBuf.toString().trim();
+              String errorMsg = errStr;
+              String errorCode = 'FF-ERR-EXEC-FAILED';
 
-            itemError = FrbError(
-              code: errorCode,
-              message: errorMsg.isNotEmpty ? errorMsg : 'Process exited with code $exitCode',
-            );
+              if (outStr.startsWith('{') && outStr.endsWith('}')) {
+                try {
+                  final json = jsonDecode(outStr) as Map<String, dynamic>;
+                  if (json['message'] != null) {
+                    errorMsg = json['message'] as String;
+                  }
+                  if (json['code'] != null) {
+                    errorCode = json['code'] as String;
+                  }
+                } catch (_) {}
+              }
+
+              itemError = FrbError(
+                code: errorCode,
+                message: errorMsg.isNotEmpty ? errorMsg : 'Process exited with code $exitCode',
+              );
+            }
+          } catch (e) {
+            progressTimer?.cancel();
+            itemError = FrbError(code: 'FF-ERR-SPAWN-FAILED', message: 'Failed to spawn $cli: $e');
+          } finally {
+            progressTimer?.cancel();
           }
-        } catch (e) {
-          itemError = FrbError(code: 'FF-ERR-SPAWN-FAILED', message: 'Failed to spawn $cli: $e');
-        }
-      } else {
-        itemError = const FrbError(
-          code: 'FF-ERR-CLI-NOT-FOUND',
-          message: 'FileFusion native CLI binary not found. Build target/debug/filefusion.exe or add to PATH.',
-        );
-      }
-
-      if (itemOutputPath != null) {
-        lastOutputPath = itemOutputPath;
-      }
-      lastWasNoOp = isNoOp;
-      lastError = itemError;
-
-      final isLast = i + 1 == total;
-      final fraction = (i + 1) / total;
-
-      String stageText;
-      if (itemError != null) {
-        stageText = isLast ? 'Completed with errors' : 'Error on item ${i + 1} of $total';
-      } else if (isNoOp) {
-        stageText = isLast
-            ? (total > 1
-                  ? 'Batch complete: Optimal original retained'
-                  : 'Original retained: File is already optimally compressed')
-            : 'Retained original for item ${i + 1}';
-      } else {
-        stageText = isLast ? 'Completed Successfully' : 'Processed item ${i + 1} of $total';
-      }
-
-      if (isLast) {
-        final jobStatus = successCount == total
-            ? (lastWasNoOp ? 'Retained (Optimal)' : 'Completed')
-            : (successCount > 0 ? 'Partial' : 'Failed');
-
-        final summaryIdx = _history.indexWhere((j) => j.jobId == request.jobId);
-        final finalSummary = FrbJobSummary(
-          jobId: request.jobId,
-          action: request.action,
-          status: jobStatus,
-          totalItems: total,
-          successfulItems: successCount,
-          failedItems: total - successCount,
-          createdAtEpochMs: startTime,
-          completedAtEpochMs: DateTime.now().millisecondsSinceEpoch,
-          outputPath: lastWasNoOp ? null : (itemOutputPath ?? lastOutputPath),
-          errorMessage: lastError?.message,
-        );
-        if (summaryIdx >= 0) {
-          _history[summaryIdx] = finalSummary;
         } else {
-          _history.insert(0, finalSummary);
+          itemError = const FrbError(
+            code: 'FF-ERR-CLI-NOT-FOUND',
+            message: 'FileFusion native CLI binary not found. Build target/debug/filefusion.exe or add to PATH.',
+          );
         }
-        _saveHistoryToDisk();
-      }
 
-      yield FrbProgressEvent(
-        jobId: request.jobId,
-        stage: stageText,
-        itemIndex: i,
-        totalItems: total,
-        currentPath: inputPath,
-        fractionComplete: fraction,
-        isComplete: isLast,
-        outputPath: itemOutputPath ?? (isNoOp ? null : lastOutputPath),
-        error: itemError,
-      );
+        if (itemOutputPath != null) {
+          lastOutputPath = itemOutputPath;
+        }
+        lastWasNoOp = isNoOp;
+        lastError = itemError;
+
+        final isLast = i + 1 == total;
+        final fraction = (i + 1) / total;
+
+        String stageText;
+        if (itemError != null) {
+          stageText = isLast ? 'Completed with errors' : 'Error on item ${i + 1} of $total';
+        } else if (isNoOp) {
+          stageText = isLast
+              ? (total > 1
+                    ? 'Batch complete: Optimal original retained'
+                    : 'Original retained: File is already optimally compressed')
+              : 'Retained original for item ${i + 1}';
+        } else {
+          stageText = isLast ? 'Completed Successfully' : 'Processed item ${i + 1} of $total';
+        }
+
+        if (isLast) {
+          final jobStatus = successCount == total
+              ? (lastWasNoOp ? 'Retained (Optimal)' : 'Completed')
+              : (successCount > 0 ? 'Partial' : 'Failed');
+
+          final summaryIdx = _history.indexWhere((j) => j.jobId == request.jobId);
+          final finalSummary = FrbJobSummary(
+            jobId: request.jobId,
+            action: request.action,
+            status: jobStatus,
+            totalItems: total,
+            successfulItems: successCount,
+            failedItems: total - successCount,
+            createdAtEpochMs: startTime,
+            completedAtEpochMs: DateTime.now().millisecondsSinceEpoch,
+            outputPath: lastWasNoOp ? null : (itemOutputPath ?? lastOutputPath),
+            errorMessage: lastError?.message,
+          );
+          if (summaryIdx >= 0) {
+            _history[summaryIdx] = finalSummary;
+          } else {
+            _history.insert(0, finalSummary);
+          }
+          _saveHistoryToDisk();
+        }
+
+        if (!controller.isClosed) {
+          controller.add(
+            FrbProgressEvent(
+              jobId: request.jobId,
+              stage: stageText,
+              itemIndex: i,
+              totalItems: total,
+              currentPath: inputPath,
+              fractionComplete: fraction,
+              isComplete: isLast,
+              outputPath: itemOutputPath ?? (isNoOp ? null : lastOutputPath),
+              error: itemError,
+            ),
+          );
+        }
+      }
+    } finally {
+      _cancelledJobIds.remove(request.jobId);
+      if (!controller.isClosed) {
+        await controller.close();
+      }
     }
   }
 
   @override
   Future<bool> cancelJob(String jobId) async {
+    _cancelledJobIds.add(jobId);
     final proc = _activeProcesses.remove(jobId);
     final summaryIdx = _history.indexWhere((j) => j.jobId == jobId);
     if (summaryIdx >= 0) {

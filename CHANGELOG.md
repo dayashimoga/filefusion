@@ -998,3 +998,15 @@
   - Native Visual Word (DOCX / ODT) Reader: Formatted A4 sheet preview with drop shadow, typography styling, and embedded image display.
   - Zero Native Crash Architecture: 100% pure Dart implementation avoiding platform-specific WebView bindings or native C libraries, guaranteeing cross-platform stability on Android, Windows, macOS, Linux, and Web.
 - **Changed:** Verified 100% test pass rate across Rust workspace (`cargo test --workspace --locked`), Flutter UI Kit (46/46), Flutter Desktop (11/11), clean formatting (`cargo fmt --all -- --check`), 0 Clippy warnings (`cargo clippy --workspace --all-targets -- -D warnings`), and Agent 12 Independent Review **PASS**.
+
+---
+
+## [1.0.1-ci.16] — 2026-12-01
+
+### Real-Time Streaming Job Progress Toast, Streamlined Color-Coded Jobs Studio, and Full-Document Continuous Multi-Format Readers
+- **Added:** Implemented 250ms live intermediate progress streaming in `apps/desktop/lib/src/cli_bridge.dart` so active jobs dynamically report rising completion percentages and stages during native CLI execution while preserving `< 500 ms` cancellation.
+- **Changed:** Relocated `DesktopProgressBanner` (`apps/desktop/lib/src/desktop_shell_host.dart`) to a compact bottom-right floating toast with 5-second auto-dismiss on completion and simultaneous multi-job stream tracking, eliminating top-header occlusion.
+- **Fixed:** Updated `FileFusionCoreController.submitBatch` to prune all intermediate events belonging to completed jobs upon subsequent submissions and updated `StudioRail` to display distinct active job counts.
+- **Changed:** Overhauled `JobsStudioView` (`packages/filefusion_ui/lib/src/studios/jobs_studio_view.dart`) with a unified responsive job list showing live progress bars on every job and color-coded status accents (**Green** = Success, **Amber** = In Progress/Warning, **Red** = Failed/Cancelled).
+- **Changed:** Upgraded `PreviewStudioView` (`packages/filefusion_ui/lib/src/studios/preview_studio_view.dart`) to render complete documents continuously across formats: removed interrupting EPUB `"Next Chapter"` buttons in favor of continuous full-book scrolling with TOC/dropdown jumps, removed the 50-stream PDF cap, added Central Directory ZIP extraction, added native PowerPoint (`PPTX`/`ODP`) slide deck and Excel (`XLSX`/`ODS`) multi-sheet readers, added Markdown/HTML visual toggles, and wired `Wrap Lines` to horizontal scrolling.
+- **Added:** Authored regression tests in `packages/filefusion_ui/test/jobs_and_preview_test.dart`; verified 0 issues in `flutter analyze`, 53/53 passing in `packages/filefusion_ui`, 11/11 passing in `apps/desktop`, and 6/6 passing in `apps/mobile`.

@@ -78,7 +78,8 @@ class FileFusionCoreController extends ChangeNotifier {
 
   /// Submits a batch job and streams progress events into [activeEvents].
   Stream<FrbProgressEvent> submitBatch(FrbBatchRequest request) {
-    _activeEvents.clear();
+    final completedJobIds = _activeEvents.where((e) => e.isComplete).map((e) => e.jobId).toSet();
+    _activeEvents.removeWhere((e) => e.jobId == request.jobId || completedJobIds.contains(e.jobId));
     final stream = bridge.submitBatchJob(request);
     // Refresh history so the newly submitted task is visible immediately
     refreshHistory();

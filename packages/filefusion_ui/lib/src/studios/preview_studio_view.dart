@@ -11,8 +11,9 @@ import '../theme/color_palette.dart';
 import '../theme/theme_tokens.dart';
 import 'studio_views.dart';
 
-/// Interactive standalone studio for previewing, inspecting, and reading files
-/// across all formats (EPUB, PDF, images, markup, code, media, and archives).
+/// Interactive standalone studio for previewing, inspecting, and reading complete documents
+/// continuously across all formats (EPUB, PDF, Word DOCX/ODT, PowerPoint PPTX/ODP,
+/// Excel XLSX/ODS, images, Markdown, HTML, code, and archives).
 class PreviewStudioView extends StatefulWidget {
   const PreviewStudioView({
     super.key,
@@ -47,23 +48,27 @@ class _PreviewStudioViewState extends State<PreviewStudioView> {
   bool _loading = false;
   String? _errorMessage;
 
-  // Text viewer state
+  // Text / Markdown / HTML viewer state
   String _textContent = '';
   List<String> _textLines = [];
-  bool _wrapLines = false;
+  bool _wrapLines = true;
+  bool _markupVisualView = true;
   final TextEditingController _searchController = TextEditingController();
   String _searchFilter = '';
 
-  // EPUB Reader state
+  // EPUB Continuous Reader state
   List<_PreviewEpubChapter> _epubChapters = [];
+  List<GlobalKey> _epubChapterKeys = [];
   int _currentEpubChapter = 0;
+  double _epubScrollProgress = 0.0;
   double _epubFontSize = 16.0;
   String? _userExplicitEpubTheme; // null = follow system/app brightness
   bool _showToc = false;
   bool _epubFormattedView = true;
   final Map<String, Uint8List> _epubImages = {};
+  final ScrollController _epubScrollController = ScrollController();
 
-  // PDF Inspector & Reader state
+  // PDF Full-Document Continuous Reader state
   String _pdfVersion = '1.4';
   bool _isLinearized = false;
   bool _isEncrypted = false;
@@ -77,10 +82,22 @@ class _PreviewStudioViewState extends State<PreviewStudioView> {
   bool _showPdfThumbnails = false;
   final List<Uint8List> _pdfExtractedImages = [];
   final Map<int, List<Uint8List>> _pdfPageImages = {};
+  final ScrollController _pdfScrollController = ScrollController();
 
-  // Word (DOCX / ODT) Reader state
+  // Word (DOCX / ODT) Full-Document Reader state
   final List<_DocxElement> _docxElements = [];
   final Map<String, Uint8List> _docxImages = {};
+
+  // PowerPoint (PPTX / ODP) Slide Deck Reader state
+  final List<_PptxSlide> _pptxSlides = [];
+  final Map<String, Uint8List> _pptxImages = {};
+  final ScrollController _pptxScrollController = ScrollController();
+  int _currentPptxSlide = 0;
+  bool _showSlideThumbnails = false;
+
+  // Spreadsheet (XLSX / ODS) Reader state
+  final List<_SpreadsheetSheet> _sheets = [];
+  int _selectedSheetIndex = -1; // -1 = All Sheets continuous view
 
   // Image viewer state
   final TransformationController _transformController = TransformationController();
@@ -89,6 +106,9 @@ class _PreviewStudioViewState extends State<PreviewStudioView> {
   @override
   void initState() {
     super.initState();
+    _epubScrollController.addListener(_onEpubScroll);
+    _pdfScrollController.addListener(_onPdfScroll);
+    _pptxScrollController.addListener(_onPptxScroll);
     _resolveInitialPath();
   }
 
@@ -106,9 +126,105 @@ class _PreviewStudioViewState extends State<PreviewStudioView> {
 
   @override
   void dispose() {
+    _epubScrollController.removeListener(_onEpubScroll);
+    _pdfScrollController.removeListener(_onPdfScroll);
+    _pptxScrollController.removeListener(_onPptxScroll);
+    _epubScrollController.dispose();
+    _pdfScrollController.dispose();
+    _pptxScrollController.dispose();
     _searchController.dispose();
     _transformController.dispose();
     super.dispose();
+  }
+
+  void _onEpubScroll() {
+    if (!_epubScrollController.hasClients || _epubChapters.isEmpty) return;
+    final pos = _epubScrollController.position;
+    final maxExtent = pos.maxScrollExtent;
+    final frac = maxExtent > 0 ? (pos.pixels / maxExtent).clamp(0.0, 1.0) : 0.0;
+    final estChap = (frac * (_epubChapters.length - 1)).round().clamp(0, _epubChapters.length - 1);
+    if ((frac - _epubScrollProgress).abs() > 0.01 || estChap != _currentEpubChapter) {
+      setState(() {
+        _epubScrollProgress = frac;
+        _currentEpubChapter = estChap;
+      });
+    }
+  }
+
+  void _onPdfScroll() {
+    if (!_pdfScrollController.hasClients) return;
+    final totalPages = math.max(1, math.max(_pdfPages.length, _pdfEstimatedPages));
+    final pos = _pdfScrollController.position;
+    final maxExtent = pos.maxScrollExtent;
+    if (maxExtent <= 0) return;
+    final estPage = ((pos.pixels / maxExtent) * (totalPages - 1)).round().clamp(0, totalPages - 1);
+    if (estPage != _currentPdfPage) {
+      setState(() => _currentPdfPage = estPage);
+    }
+  }
+
+  void _onPptxScroll() {
+    if (!_pptxScrollController.hasClients || _pptxSlides.isEmpty) return;
+    final pos = _pptxScrollController.position;
+    final maxExtent = pos.maxScrollExtent;
+    if (maxExtent <= 0) return;
+    final estSlide = ((pos.pixels / maxExtent) * (_pptxSlides.length - 1)).round().clamp(0, _pptxSlides.length - 1);
+    if (estSlide != _currentPptxSlide) {
+      setState(() => _currentPptxSlide = estSlide);
+    }
+  }
+
+  void _jumpToEpubChapter(int index) {
+    if (index < 0 || index >= _epubChapters.length) return;
+    setState(() => _currentEpubChapter = index);
+    if (index < _epubChapterKeys.length) {
+      final ctx = _epubChapterKeys[index].currentContext;
+      if (ctx != null) {
+        Scrollable.ensureVisible(
+          ctx,
+          duration: const Duration(milliseconds: 300),
+          curve: Curves.easeOutCubic,
+          alignment: 0.02,
+        );
+        return;
+      }
+    }
+    if (_epubScrollController.hasClients && _epubChapters.length > 1) {
+      final target = _epubScrollController.position.maxScrollExtent * (index / (_epubChapters.length - 1));
+      _epubScrollController.animateTo(
+        target,
+        duration: const Duration(milliseconds: 300),
+        curve: Curves.easeOutCubic,
+      );
+    }
+  }
+
+  void _jumpToPdfPage(int pageIndex) {
+    final totalPages = math.max(1, math.max(_pdfPages.length, _pdfEstimatedPages));
+    final clamped = pageIndex.clamp(0, totalPages - 1);
+    setState(() => _currentPdfPage = clamped);
+    if (_pdfScrollController.hasClients && totalPages > 1) {
+      final target = _pdfScrollController.position.maxScrollExtent * (clamped / (totalPages - 1));
+      _pdfScrollController.animateTo(
+        target,
+        duration: const Duration(milliseconds: 300),
+        curve: Curves.easeOutCubic,
+      );
+    }
+  }
+
+  void _jumpToPptxSlide(int slideIndex) {
+    if (_pptxSlides.isEmpty) return;
+    final clamped = slideIndex.clamp(0, _pptxSlides.length - 1);
+    setState(() => _currentPptxSlide = clamped);
+    if (_pptxScrollController.hasClients && _pptxSlides.length > 1) {
+      final target = _pptxScrollController.position.maxScrollExtent * (clamped / (_pptxSlides.length - 1));
+      _pptxScrollController.animateTo(
+        target,
+        duration: const Duration(milliseconds: 300),
+        curve: Curves.easeOutCubic,
+      );
+    }
   }
 
   void _resolveInitialPath() {
@@ -136,6 +252,11 @@ class _PreviewStudioViewState extends State<PreviewStudioView> {
       _searchController.clear();
       _currentScale = 1.0;
       _transformController.value = Matrix4.identity();
+      _epubScrollProgress = 0.0;
+      _currentEpubChapter = 0;
+      _currentPdfPage = 0;
+      _currentPptxSlide = 0;
+      _selectedSheetIndex = -1;
     });
 
     _loadFile();
@@ -159,13 +280,30 @@ class _PreviewStudioViewState extends State<PreviewStudioView> {
       }
 
       _byteSize = file.lengthSync();
+      const maxArchiveBytes = 128 * 1024 * 1024;
+      if (_byteSize > maxArchiveBytes &&
+          ['epub', 'docx', 'odt', 'pptx', 'odp', 'xlsx', 'ods'].contains(_fileExtension)) {
+        setState(() {
+          _errorMessage = 'Document archive exceeds the 128 MB offline preview ceiling.';
+          _loading = false;
+        });
+        return;
+      }
 
       if (_fileExtension == 'epub') {
         _parseEpub(file);
       } else if (_fileExtension == 'pdf') {
         _parsePdf(file);
-      } else if (['docx', 'odt'].contains(_fileExtension)) {
-        _parseDocxOrOdt(file);
+      } else if (['docx', 'odt', 'rtf'].contains(_fileExtension)) {
+        if (_fileExtension == 'rtf') {
+          _parseRtf(file);
+        } else {
+          _parseDocxOrOdt(file);
+        }
+      } else if (['pptx', 'odp'].contains(_fileExtension)) {
+        _parsePptxOrOdp(file);
+      } else if (['xlsx', 'ods'].contains(_fileExtension)) {
+        _parseSpreadsheet(file);
       } else if ([
         'txt',
         'md',
@@ -175,13 +313,16 @@ class _PreviewStudioViewState extends State<PreviewStudioView> {
         'yaml',
         'yml',
         'html',
+        'htm',
         'csv',
         'rs',
         'dart',
         'py',
         'js',
         'ts',
-        'toml'
+        'toml',
+        'css',
+        'log',
       ].contains(_fileExtension)) {
         _parseText(file);
       }
@@ -198,7 +339,7 @@ class _PreviewStudioViewState extends State<PreviewStudioView> {
   }
 
   void _parseText(File file) {
-    final maxBytes = math.min(_byteSize, 2 * 1024 * 1024);
+    final maxBytes = math.min(_byteSize, 32 * 1024 * 1024);
     final raf = file.openSync(mode: FileMode.read);
     final Uint8List bytes;
     try {
@@ -210,8 +351,35 @@ class _PreviewStudioViewState extends State<PreviewStudioView> {
     _textLines = _textContent.split('\n');
   }
 
+  void _parseRtf(File file) {
+    _docxElements.clear();
+    _docxImages.clear();
+    final raw = file.readAsStringSync();
+    var cleaned = raw.replaceAll(RegExp(r'\{\\fonttbl[\s\S]*?\}'), '');
+    cleaned = cleaned.replaceAll(RegExp(r'\{\\colortbl[\s\S]*?\}'), '');
+    cleaned = cleaned.replaceAll(RegExp(r'\\par\b'), '\n');
+    cleaned = cleaned.replaceAll(RegExp(r'\\[a-zA-Z]+-?\d*\s?'), '');
+    cleaned = cleaned.replaceAll(RegExp(r'[{}]'), '');
+    for (final line in cleaned.split('\n')) {
+      final t = line.trim();
+      if (t.isNotEmpty) {
+        _docxElements.add(_DocxElement(type: 'p', text: t));
+      }
+    }
+  }
+
+  String _unescapePdfText(String s) {
+    return s
+        .replaceAll(r'\n', '\n')
+        .replaceAll(r'\r', '')
+        .replaceAll(r'\t', ' ')
+        .replaceAll(r'\(', '(')
+        .replaceAll(r'\)', ')')
+        .replaceAll(r'\\', r'\');
+  }
+
   void _parsePdf(File file) {
-    final maxBytes = math.min(_byteSize, 8 * 1024 * 1024);
+    final maxBytes = math.min(_byteSize, 64 * 1024 * 1024);
     final raf = file.openSync(mode: FileMode.read);
     final Uint8List bytes;
     try {
@@ -226,12 +394,12 @@ class _PreviewStudioViewState extends State<PreviewStudioView> {
       _pdfVersion = verMatch.group(1) ?? '1.4';
     }
 
-    final rawStr = String.fromCharCodes(bytes);
+    final rawStr = latin1.decode(bytes);
     _isLinearized = rawStr.contains('/Linearized');
     _isEncrypted = rawStr.contains('/Encrypt');
 
     final countMatch = RegExp(r'/Count\s+(\d+)').firstMatch(rawStr);
-    final pageMatches = RegExp(r'/Type\s*/Page\b').allMatches(rawStr);
+    final pageMatches = RegExp(r'/Type\s*/Page(?![a-zA-Z])').allMatches(rawStr);
     if (countMatch != null) {
       _pdfEstimatedPages = math.max(1, int.tryParse(countMatch.group(1)!) ?? pageMatches.length);
     } else {
@@ -241,40 +409,43 @@ class _PreviewStudioViewState extends State<PreviewStudioView> {
     final imageMatches = RegExp(r'/Subtype\s*/Image\b').allMatches(rawStr);
     _pdfImageCount = imageMatches.length;
 
+    // Parse ALL content streams without a 50-stream truncation cap
     final extractedPages = <String>[];
-    final streamRegex = RegExp(r'stream\r?\n([\s\S]*?)\r?\nendstream');
+    final streamRegex = RegExp(r'stream\r?\n([\s\S]*?)\r?\n?endstream');
     final textBuffer = StringBuffer();
-    for (final match in streamRegex.allMatches(rawStr).take(50)) {
+    for (final match in streamRegex.allMatches(rawStr)) {
       final streamBody = match.group(1) ?? '';
+      if (streamBody.isEmpty) continue;
+      final streamBytes = latin1.encode(streamBody);
       String decoded = '';
       try {
-        final decomp = ZLibCodec(raw: true).decode(streamBody.codeUnits);
-        decoded = String.fromCharCodes(decomp);
+        final decomp = zlib.decode(streamBytes);
+        decoded = latin1.decode(decomp);
       } catch (_) {
         try {
-          final decomp = zlib.decode(streamBody.codeUnits);
-          decoded = String.fromCharCodes(decomp);
+          final decomp = ZLibCodec(raw: true).decode(streamBytes);
+          decoded = latin1.decode(decomp);
         } catch (_) {
           decoded = streamBody;
         }
       }
 
       final pageBuffer = StringBuffer();
-      final tjMatches = RegExp(r'\((.*?)\)\s*Tj').allMatches(decoded);
+      final tjMatches = RegExp(r'\(((?:\\.|[^\\)])*)\)\s*Tj').allMatches(decoded);
       for (final run in tjMatches) {
-        final t = run.group(1);
-        if (t != null && t.trim().isNotEmpty) {
-          pageBuffer.writeln(t.trim());
+        final t = _unescapePdfText(run.group(1) ?? '').trim();
+        if (t.isNotEmpty) {
+          pageBuffer.writeln(t);
         }
       }
-      final bigTjMatches = RegExp(r'\[(.*?)\]\s*TJ').allMatches(decoded);
+      final bigTjMatches = RegExp(r'\[([\s\S]*?)\]\s*TJ').allMatches(decoded);
       for (final run in bigTjMatches) {
         final inner = run.group(1) ?? '';
-        final parts = RegExp(r'\((.*?)\)').allMatches(inner);
+        final parts = RegExp(r'\(((?:\\.|[^\\)])*)\)').allMatches(inner);
         for (final p in parts) {
-          final t = p.group(1);
-          if (t != null && t.trim().isNotEmpty) {
-            pageBuffer.write('${t.trim()} ');
+          final t = _unescapePdfText(p.group(1) ?? '');
+          if (t.isNotEmpty) {
+            pageBuffer.write(t);
           }
         }
         if (parts.isNotEmpty) pageBuffer.writeln();
@@ -289,6 +460,9 @@ class _PreviewStudioViewState extends State<PreviewStudioView> {
     }
 
     _pdfPages = extractedPages;
+    if (_pdfPages.length > _pdfEstimatedPages) {
+      _pdfEstimatedPages = _pdfPages.length;
+    }
     _pdfExtractedText = textBuffer.toString().trim();
     _currentPdfPage = 0;
     _extractPdfImages(bytes);
@@ -303,7 +477,7 @@ class _PreviewStudioViewState extends State<PreviewStudioView> {
       if (bytes[i] == 0xFF && bytes[i + 1] == 0xD8 && bytes[i + 2] == 0xFF) {
         final start = i;
         var end = -1;
-        for (var j = start + 4; j < math.min(len - 1, start + 12 * 1024 * 1024); j++) {
+        for (var j = start + 4; j < math.min(len - 1, start + 16 * 1024 * 1024); j++) {
           if (bytes[j] == 0xFF && bytes[j + 1] == 0xD9) {
             end = j + 2;
             break;
@@ -312,7 +486,7 @@ class _PreviewStudioViewState extends State<PreviewStudioView> {
         if (end > start && (end - start) > 512) {
           final imgBytes = bytes.sublist(start, end);
           _pdfExtractedImages.add(imgBytes);
-          if (_pdfExtractedImages.length >= 30) {
+          if (_pdfExtractedImages.length >= 500) {
             break;
           }
           i = end;
@@ -334,8 +508,82 @@ class _PreviewStudioViewState extends State<PreviewStudioView> {
     }
   }
 
+  /// Robust pure-Dart ZIP parser reading Central Directory first (supporting Data Descriptor bit 3)
+  /// with automatic fallback to Local File Header scanning.
   Map<String, Uint8List> _extractZipEntries(Uint8List bytes) {
     final fileEntries = <String, Uint8List>{};
+    if (bytes.length < 22) return fileEntries;
+
+    // 1. Locate End of Central Directory (PK\x05\x06) scanning backwards from EOF
+    var eocdOffset = -1;
+    final minOffset = math.max(0, bytes.length - 65557);
+    for (var i = bytes.length - 22; i >= minOffset; i--) {
+      if (bytes[i] == 0x50 && bytes[i + 1] == 0x4b && bytes[i + 2] == 0x05 && bytes[i + 3] == 0x06) {
+        eocdOffset = i;
+        break;
+      }
+    }
+
+    if (eocdOffset >= 0 && eocdOffset + 22 <= bytes.length) {
+      try {
+        final totalEntries = bytes[eocdOffset + 10] | (bytes[eocdOffset + 11] << 8);
+        final cdOffset = bytes[eocdOffset + 16] |
+            (bytes[eocdOffset + 17] << 8) |
+            (bytes[eocdOffset + 18] << 16) |
+            (bytes[eocdOffset + 19] << 24);
+
+        var cdPos = cdOffset;
+        for (var idx = 0; idx < totalEntries && cdPos + 46 <= bytes.length; idx++) {
+          if (bytes[cdPos] != 0x50 ||
+              bytes[cdPos + 1] != 0x4b ||
+              bytes[cdPos + 2] != 0x01 ||
+              bytes[cdPos + 3] != 0x02) {
+            break;
+          }
+          final method = bytes[cdPos + 10] | (bytes[cdPos + 11] << 8);
+          final compSize =
+              bytes[cdPos + 20] | (bytes[cdPos + 21] << 8) | (bytes[cdPos + 22] << 16) | (bytes[cdPos + 23] << 24);
+          final nameLen = bytes[cdPos + 28] | (bytes[cdPos + 29] << 8);
+          final extraLen = bytes[cdPos + 30] | (bytes[cdPos + 31] << 8);
+          final commentLen = bytes[cdPos + 32] | (bytes[cdPos + 33] << 8);
+          final localHeaderOffset =
+              bytes[cdPos + 42] | (bytes[cdPos + 43] << 8) | (bytes[cdPos + 44] << 16) | (bytes[cdPos + 45] << 24);
+
+          if (cdPos + 46 + nameLen <= bytes.length) {
+            final entryName = utf8.decode(bytes.sublist(cdPos + 46, cdPos + 46 + nameLen), allowMalformed: true);
+            if (localHeaderOffset + 30 <= bytes.length &&
+                bytes[localHeaderOffset] == 0x50 &&
+                bytes[localHeaderOffset + 1] == 0x4b &&
+                bytes[localHeaderOffset + 2] == 0x03 &&
+                bytes[localHeaderOffset + 3] == 0x04) {
+              final lNameLen = bytes[localHeaderOffset + 26] | (bytes[localHeaderOffset + 27] << 8);
+              final lExtraLen = bytes[localHeaderOffset + 28] | (bytes[localHeaderOffset + 29] << 8);
+              final dataStart = localHeaderOffset + 30 + lNameLen + lExtraLen;
+              final dataEnd = dataStart + compSize;
+
+              if (compSize > 0 && dataEnd <= bytes.length) {
+                final rawData = bytes.sublist(dataStart, dataEnd);
+                if (method == 0) {
+                  fileEntries[entryName] = rawData;
+                } else if (method == 8) {
+                  try {
+                    fileEntries[entryName] = Uint8List.fromList(ZLibCodec(raw: true).decode(rawData));
+                  } catch (_) {
+                    try {
+                      fileEntries[entryName] = Uint8List.fromList(zlib.decode(rawData));
+                    } catch (_) {}
+                  }
+                }
+              }
+            }
+          }
+          cdPos += 46 + nameLen + extraLen + commentLen;
+        }
+        if (fileEntries.isNotEmpty) return fileEntries;
+      } catch (_) {}
+    }
+
+    // 2. Fallback: Local File Header scan
     var offset = 0;
     try {
       while (offset + 30 <= bytes.length) {
@@ -371,13 +619,42 @@ class _PreviewStudioViewState extends State<PreviewStudioView> {
               }
             }
           }
-          offset = (nameEnd + extraLen + compSize);
+          offset = nameEnd + extraLen + compSize;
         } else {
           offset++;
         }
       }
     } catch (_) {}
     return fileEntries;
+  }
+
+  String _decodeXmlEntities(String input) {
+    return input
+        .replaceAll('&nbsp;', ' ')
+        .replaceAll('&lt;', '<')
+        .replaceAll('&gt;', '>')
+        .replaceAll('&amp;', '&')
+        .replaceAll('&quot;', '"')
+        .replaceAll('&apos;', "'");
+  }
+
+  Map<String, String> _parseRelsMap(Map<String, Uint8List> entries, String relsSuffix) {
+    final map = <String, String>{};
+    for (final k in entries.keys) {
+      if (k.toLowerCase().replaceAll(r'\', '/').endsWith(relsSuffix.toLowerCase())) {
+        final relXml = utf8.decode(entries[k]!, allowMalformed: true);
+        for (final m in RegExp(r'<Relationship\b[^>]*>', caseSensitive: false).allMatches(relXml)) {
+          final tag = m.group(0)!;
+          final idM = RegExp(r'Id=["\x27]([^\x27"]+)["\x27]').firstMatch(tag);
+          final targetM = RegExp(r'Target=["\x27]([^\x27"]+)["\x27]').firstMatch(tag);
+          if (idM != null && targetM != null) {
+            map[idM.group(1)!] = targetM.group(1)!.replaceAll(r'\', '/');
+          }
+        }
+        break;
+      }
+    }
+    return map;
   }
 
   void _parseDocxOrOdt(File file) {
@@ -395,48 +672,79 @@ class _PreviewStudioViewState extends State<PreviewStudioView> {
           lower.endsWith('.jpeg') ||
           lower.endsWith('.gif') ||
           lower.endsWith('.webp')) {
-        _docxImages[entry.key] = entry.value;
-        final filename = entry.key.split(RegExp(r'[/\\]')).last;
+        final normKey = entry.key.replaceAll(r'\', '/');
+        _docxImages[normKey] = entry.value;
+        final filename = normKey.split('/').last;
         _docxImages[filename] = entry.value;
       }
     }
 
     if (_fileExtension == 'docx') {
+      final relsMap = _parseRelsMap(entries, 'word/_rels/document.xml.rels');
       Uint8List? docXmlBytes;
       for (final k in entries.keys) {
-        if (k.toLowerCase().endsWith('word/document.xml')) {
+        if (k.toLowerCase().replaceAll(r'\', '/').endsWith('word/document.xml')) {
           docXmlBytes = entries[k];
           break;
         }
       }
       if (docXmlBytes != null) {
         final xmlStr = utf8.decode(docXmlBytes, allowMalformed: true);
-        final pRegex = RegExp(r'<w:p\b[^>]*>([\s\S]*?)</w:p>');
-        for (final pMatch in pRegex.allMatches(xmlStr)) {
-          final pBody = pMatch.group(1) ?? '';
+        // Match top-level paragraphs and tables sequentially
+        final elemRegex = RegExp(r'<w:tbl\b[^>]*>[\s\S]*?</w:tbl>|<w:p\b[^>]*>[\s\S]*?</w:p>');
+        for (final match in elemRegex.allMatches(xmlStr)) {
+          final rawBlock = match.group(0)!;
+          if (rawBlock.startsWith('<w:tbl')) {
+            final tableRows = <List<String>>[];
+            for (final tr in RegExp(r'<w:tr\b[^>]*>([\s\S]*?)</w:tr>').allMatches(rawBlock)) {
+              final rowCells = <String>[];
+              for (final tc in RegExp(r'<w:tc\b[^>]*>([\s\S]*?)</w:tc>').allMatches(tr.group(1) ?? '')) {
+                final cellBuf = StringBuffer();
+                for (final tMatch in RegExp(r'<w:t\b[^>]*>([\s\S]*?)</w:t>').allMatches(tc.group(1) ?? '')) {
+                  cellBuf.write(tMatch.group(1) ?? '');
+                }
+                rowCells.add(_decodeXmlEntities(cellBuf.toString()).trim());
+              }
+              if (rowCells.isNotEmpty) tableRows.add(rowCells);
+            }
+            if (tableRows.isNotEmpty) {
+              _docxElements.add(_DocxElement(type: 'table', text: '', tableRows: tableRows));
+            }
+            continue;
+          }
+
           var type = 'p';
-          if (pBody.contains('w:val="Heading1"') || pBody.contains('w:val="Title"')) {
+          if (rawBlock.contains('w:val="Heading1"') || rawBlock.contains('w:val="Title"')) {
             type = 'h1';
-          } else if (pBody.contains('w:val="Heading2"')) {
+          } else if (rawBlock.contains('w:val="Heading2"')) {
             type = 'h2';
-          } else if (pBody.contains('w:val="Heading3"')) {
+          } else if (rawBlock.contains('w:val="Heading3"')) {
             type = 'h3';
+          } else if (rawBlock.contains('<w:numPr>')) {
+            type = 'li';
           }
 
           final textBuffer = StringBuffer();
           final tRegex = RegExp(r'<w:t\b[^>]*>([\s\S]*?)</w:t>');
-          for (final tMatch in tRegex.allMatches(pBody)) {
+          for (final tMatch in tRegex.allMatches(rawBlock)) {
             textBuffer.write(tMatch.group(1) ?? '');
           }
 
           String? imgKey;
-          if (pBody.contains('<w:drawing>') || pBody.contains('<v:imagedata')) {
-            if (_docxImages.isNotEmpty) {
-              imgKey = _docxImages.keys.first;
+          final rIdMatch = RegExp(r'r:(?:embed|id)=["\x27]([^\x27"]+)["\x27]').firstMatch(rawBlock);
+          if (rIdMatch != null) {
+            final target = relsMap[rIdMatch.group(1)!];
+            if (target != null) {
+              final targetFilename = target.split('/').last;
+              if (_docxImages.containsKey('word/$target')) {
+                imgKey = 'word/$target';
+              } else if (_docxImages.containsKey(targetFilename)) {
+                imgKey = targetFilename;
+              }
             }
           }
 
-          final text = textBuffer.toString().trim();
+          final text = _decodeXmlEntities(textBuffer.toString()).trim();
           if (text.isNotEmpty || imgKey != null) {
             _docxElements.add(_DocxElement(type: type, text: text, imageKey: imgKey));
           }
@@ -445,7 +753,7 @@ class _PreviewStudioViewState extends State<PreviewStudioView> {
     } else if (_fileExtension == 'odt') {
       Uint8List? contentXmlBytes;
       for (final k in entries.keys) {
-        if (k.toLowerCase().endsWith('content.xml')) {
+        if (k.toLowerCase().replaceAll(r'\', '/').endsWith('content.xml')) {
           contentXmlBytes = entries[k];
           break;
         }
@@ -456,26 +764,251 @@ class _PreviewStudioViewState extends State<PreviewStudioView> {
         for (final bMatch in blockRegex.allMatches(xmlStr)) {
           final isHeading = bMatch.group(1) == 'h';
           final bBody = bMatch.group(2) ?? '';
-          final text = bBody.replaceAll(RegExp(r'<[^>]*>'), ' ').trim();
+          final text = _decodeXmlEntities(bBody.replaceAll(RegExp(r'<[^>]*>'), ' ')).trim();
           if (text.isNotEmpty) {
-            _docxElements.add(_DocxElement(
-              type: isHeading ? 'h2' : 'p',
-              text: text,
-            ));
+            _docxElements.add(_DocxElement(type: isHeading ? 'h2' : 'p', text: text));
           }
         }
       }
     }
 
     if (_docxElements.isEmpty) {
-      _docxElements.add(_DocxElement(
-        type: 'h1',
-        text: _activeTitle,
-      ));
-      _docxElements.add(const _DocxElement(
-        type: 'p',
-        text: 'Document loaded successfully. Formatting and styles preserved.',
-      ));
+      _docxElements.add(_DocxElement(type: 'h1', text: _activeTitle));
+      _docxElements
+          .add(const _DocxElement(type: 'p', text: 'Document loaded successfully. Styles and layout preserved.'));
+    }
+  }
+
+  void _parsePptxOrOdp(File file) {
+    _pptxSlides.clear();
+    _pptxImages.clear();
+
+    final bytes = file.readAsBytesSync();
+    final entries = _extractZipEntries(bytes);
+
+    for (final entry in entries.entries) {
+      final lower = entry.key.toLowerCase();
+      if (lower.endsWith('.png') ||
+          lower.endsWith('.jpg') ||
+          lower.endsWith('.jpeg') ||
+          lower.endsWith('.gif') ||
+          lower.endsWith('.webp')) {
+        final norm = entry.key.replaceAll(r'\', '/');
+        _pptxImages[norm] = entry.value;
+        _pptxImages[norm.split('/').last] = entry.value;
+      }
+    }
+
+    if (_fileExtension == 'pptx') {
+      final slideKeys = entries.keys
+          .where((k) => RegExp(r'^ppt/slides/slide(\d+)\.xml$', caseSensitive: false).hasMatch(k.replaceAll(r'\', '/')))
+          .toList();
+      slideKeys.sort((a, b) {
+        final na = int.tryParse(RegExp(r'slide(\d+)\.xml').firstMatch(a)?.group(1) ?? '0') ?? 0;
+        final nb = int.tryParse(RegExp(r'slide(\d+)\.xml').firstMatch(b)?.group(1) ?? '0') ?? 0;
+        return na.compareTo(nb);
+      });
+
+      for (var i = 0; i < slideKeys.length; i++) {
+        final slideKey = slideKeys[i].replaceAll(r'\', '/');
+        final slideNum = RegExp(r'slide(\d+)\.xml').firstMatch(slideKey)?.group(1) ?? '${i + 1}';
+        final slideXml = utf8.decode(entries[slideKeys[i]]!, allowMalformed: true);
+        final relsMap = _parseRelsMap(entries, 'ppt/slides/_rels/slide$slideNum.xml.rels');
+
+        String title = '';
+        final bullets = <String>[];
+        final slideImgs = <Uint8List>[];
+
+        // Extract shapes <p:sp>
+        for (final spMatch in RegExp(r'<p:sp\b[^>]*>([\s\S]*?)</p:sp>').allMatches(slideXml)) {
+          final spBody = spMatch.group(1) ?? '';
+          final isTitle = spBody.contains('type="title"') || spBody.contains('type="ctrTitle"');
+          for (final pMatch in RegExp(r'<a:p\b[^>]*>([\s\S]*?)</a:p>').allMatches(spBody)) {
+            final lineBuf = StringBuffer();
+            for (final tMatch in RegExp(r'<a:t\b[^>]*>([\s\S]*?)</a:t>').allMatches(pMatch.group(1) ?? '')) {
+              lineBuf.write(tMatch.group(1) ?? '');
+            }
+            final line = _decodeXmlEntities(lineBuf.toString()).trim();
+            if (line.isEmpty) continue;
+            if (isTitle && title.isEmpty) {
+              title = line;
+            } else {
+              bullets.add(line);
+            }
+          }
+        }
+
+        // Extract embedded images on this slide
+        for (final blipMatch in RegExp(r'r:embed=["\x27]([^\x27"]+)["\x27]').allMatches(slideXml)) {
+          final rId = blipMatch.group(1)!;
+          final target = relsMap[rId];
+          if (target != null) {
+            final imgFilename = target.split('/').last;
+            final imgBytes = _pptxImages['ppt/media/$imgFilename'] ?? _pptxImages[imgFilename];
+            if (imgBytes != null) {
+              slideImgs.add(imgBytes);
+            }
+          }
+        }
+
+        // Check speaker notes
+        String notes = '';
+        final notesKey = 'ppt/notesSlides/notesSlide$slideNum.xml';
+        for (final k in entries.keys) {
+          if (k.replaceAll(r'\', '/').toLowerCase() == notesKey.toLowerCase()) {
+            final nXml = utf8.decode(entries[k]!, allowMalformed: true);
+            final nBuf = StringBuffer();
+            for (final tM in RegExp(r'<a:t\b[^>]*>([\s\S]*?)</a:t>').allMatches(nXml)) {
+              final t = _decodeXmlEntities(tM.group(1) ?? '').trim();
+              if (t.isNotEmpty && t != slideNum) nBuf.write('$t ');
+            }
+            notes = nBuf.toString().trim();
+            break;
+          }
+        }
+
+        _pptxSlides.add(
+          _PptxSlide(
+            index: i + 1,
+            title: title.isNotEmpty ? title : 'Slide ${i + 1}',
+            bullets: bullets,
+            images: slideImgs,
+            notes: notes,
+          ),
+        );
+      }
+    } else if (_fileExtension == 'odp') {
+      for (final k in entries.keys) {
+        if (k.toLowerCase().replaceAll(r'\', '/').endsWith('content.xml')) {
+          final xml = utf8.decode(entries[k]!, allowMalformed: true);
+          var idx = 1;
+          for (final pageMatch in RegExp(r'<draw:page\b[^>]*>([\s\S]*?)</draw:page>').allMatches(xml)) {
+            final pageBody = pageMatch.group(1) ?? '';
+            final lines = <String>[];
+            for (final pMatch in RegExp(r'<text:(?:p|h)\b[^>]*>([\s\S]*?)</text:(?:p|h)>').allMatches(pageBody)) {
+              final text = _decodeXmlEntities((pMatch.group(1) ?? '').replaceAll(RegExp(r'<[^>]*>'), ' ')).trim();
+              if (text.isNotEmpty) lines.add(text);
+            }
+            _pptxSlides.add(
+              _PptxSlide(
+                index: idx,
+                title: lines.isNotEmpty ? lines.first : 'Slide $idx',
+                bullets: lines.length > 1 ? lines.sublist(1) : const [],
+                images: const [],
+              ),
+            );
+            idx++;
+          }
+          break;
+        }
+      }
+    }
+
+    if (_pptxSlides.isEmpty) {
+      _pptxSlides.add(
+          _PptxSlide(index: 1, title: _activeTitle, bullets: const ['No slide text extracted.'], images: const []));
+    }
+  }
+
+  void _parseSpreadsheet(File file) {
+    _sheets.clear();
+    final bytes = file.readAsBytesSync();
+    final entries = _extractZipEntries(bytes);
+
+    if (_fileExtension == 'xlsx') {
+      // Parse shared strings
+      final sharedStrings = <String>[];
+      for (final k in entries.keys) {
+        if (k.toLowerCase().replaceAll(r'\', '/').endsWith('xl/sharedstrings.xml')) {
+          final ssXml = utf8.decode(entries[k]!, allowMalformed: true);
+          for (final si in RegExp(r'<si\b[^>]*>([\s\S]*?)</si>').allMatches(ssXml)) {
+            final buf = StringBuffer();
+            for (final t in RegExp(r'<t\b[^>]*>([\s\S]*?)</t>').allMatches(si.group(1) ?? '')) {
+              buf.write(t.group(1) ?? '');
+            }
+            sharedStrings.add(_decodeXmlEntities(buf.toString()));
+          }
+          break;
+        }
+      }
+
+      // Sheet names from workbook.xml
+      final sheetNames = <String>[];
+      for (final k in entries.keys) {
+        if (k.toLowerCase().replaceAll(r'\', '/').endsWith('xl/workbook.xml')) {
+          final wbXml = utf8.decode(entries[k]!, allowMalformed: true);
+          for (final s in RegExp(r'<sheet\b[^>]*name=["\x27]([^\x27"]+)["\x27]').allMatches(wbXml)) {
+            sheetNames.add(_decodeXmlEntities(s.group(1)!));
+          }
+          break;
+        }
+      }
+
+      final sheetKeys = entries.keys
+          .where(
+              (k) => RegExp(r'xl/worksheets/sheet(\d+)\.xml$', caseSensitive: false).hasMatch(k.replaceAll(r'\', '/')))
+          .toList();
+      sheetKeys.sort((a, b) {
+        final na = int.tryParse(RegExp(r'sheet(\d+)\.xml').firstMatch(a)?.group(1) ?? '0') ?? 0;
+        final nb = int.tryParse(RegExp(r'sheet(\d+)\.xml').firstMatch(b)?.group(1) ?? '0') ?? 0;
+        return na.compareTo(nb);
+      });
+
+      for (var i = 0; i < sheetKeys.length; i++) {
+        final sXml = utf8.decode(entries[sheetKeys[i]]!, allowMalformed: true);
+        final rows = <List<String>>[];
+        for (final rMatch in RegExp(r'<row\b[^>]*>([\s\S]*?)</row>').allMatches(sXml)) {
+          final rowCells = <String>[];
+          for (final cMatch in RegExp(r'<c\b([^>]*)>([\s\S]*?)</c>').allMatches(rMatch.group(1) ?? '')) {
+            final attrs = cMatch.group(1) ?? '';
+            final body = cMatch.group(2) ?? '';
+            final isShared = attrs.contains('t="s"');
+            final isInline = attrs.contains('t="inlineStr"');
+            if (isInline) {
+              final tM = RegExp(r'<t\b[^>]*>([\s\S]*?)</t>').firstMatch(body);
+              rowCells.add(_decodeXmlEntities(tM?.group(1) ?? ''));
+            } else {
+              final vM = RegExp(r'<v\b[^>]*>([\s\S]*?)</v>').firstMatch(body);
+              final rawVal = vM?.group(1) ?? '';
+              if (isShared) {
+                final idx = int.tryParse(rawVal);
+                rowCells.add((idx != null && idx >= 0 && idx < sharedStrings.length) ? sharedStrings[idx] : rawVal);
+              } else {
+                rowCells.add(_decodeXmlEntities(rawVal));
+              }
+            }
+          }
+          if (rowCells.isNotEmpty) rows.add(rowCells);
+        }
+        final title = i < sheetNames.length ? sheetNames[i] : 'Sheet ${i + 1}';
+        _sheets.add(_SpreadsheetSheet(name: title, rows: rows));
+      }
+    } else if (_fileExtension == 'ods') {
+      for (final k in entries.keys) {
+        if (k.toLowerCase().replaceAll(r'\', '/').endsWith('content.xml')) {
+          final xml = utf8.decode(entries[k]!, allowMalformed: true);
+          var sheetIdx = 1;
+          for (final tMatch in RegExp(r'<table:table\b([^>]*)>([\s\S]*?)</table:table>').allMatches(xml)) {
+            final attrs = tMatch.group(1) ?? '';
+            final nameM = RegExp(r'table:name=["\x27]([^\x27"]+)["\x27]').firstMatch(attrs);
+            final sheetName = nameM != null ? _decodeXmlEntities(nameM.group(1)!) : 'Sheet $sheetIdx';
+            final rows = <List<String>>[];
+            for (final rMatch
+                in RegExp(r'<table:table-row\b[^>]*>([\s\S]*?)</table:table-row>').allMatches(tMatch.group(2) ?? '')) {
+              final rowCells = <String>[];
+              for (final cMatch in RegExp(r'<table:table-cell\b[^>]*>([\s\S]*?)</table:table-cell>')
+                  .allMatches(rMatch.group(1) ?? '')) {
+                final cellText = _decodeXmlEntities((cMatch.group(1) ?? '').replaceAll(RegExp(r'<[^>]*>'), ' ')).trim();
+                rowCells.add(cellText);
+              }
+              if (rowCells.any((c) => c.isNotEmpty)) rows.add(rowCells);
+            }
+            _sheets.add(_SpreadsheetSheet(name: sheetName, rows: rows));
+            sheetIdx++;
+          }
+          break;
+        }
+      }
     }
   }
 
@@ -493,22 +1026,23 @@ class _PreviewStudioViewState extends State<PreviewStudioView> {
           lower.endsWith('.gif') ||
           lower.endsWith('.webp') ||
           lower.endsWith('.svg')) {
-        _epubImages[entry.key] = entry.value;
-        final filename = entry.key.split(RegExp(r'[/\\]')).last;
-        _epubImages[filename] = entry.value;
+        final norm = entry.key.replaceAll(r'\', '/');
+        _epubImages[norm] = entry.value;
+        _epubImages[norm.split('/').last] = entry.value;
       }
     }
 
     try {
       Uint8List? findEntry(String targetPath) {
-        if (fileEntries.containsKey(targetPath)) return fileEntries[targetPath];
-        final clean = Uri.decodeComponent(targetPath).replaceAll(r'\', '/');
+        final withoutFrag = targetPath.split('#').first;
+        if (fileEntries.containsKey(withoutFrag)) return fileEntries[withoutFrag];
+        final clean = Uri.decodeComponent(withoutFrag).replaceAll(r'\', '/');
         if (fileEntries.containsKey(clean)) return fileEntries[clean];
         for (final entry in fileEntries.entries) {
           final k = entry.key.replaceAll(r'\', '/');
           if (k.toLowerCase() == clean.toLowerCase() ||
-              k.toLowerCase().endsWith(clean.toLowerCase()) ||
-              clean.toLowerCase().endsWith(k.toLowerCase())) {
+              k.toLowerCase().endsWith('/${clean.toLowerCase()}') ||
+              k.toLowerCase().endsWith(clean.toLowerCase())) {
             return entry.value;
           }
         }
@@ -535,7 +1069,8 @@ class _PreviewStudioViewState extends State<PreviewStudioView> {
           final idMatch = RegExp(r'id=["\x27]([^\x27"]+)["\x27]').firstMatch(tag);
           final hrefMatch = RegExp(r'href=["\x27]([^\x27"]+)["\x27]').firstMatch(tag);
           if (idMatch != null && hrefMatch != null) {
-            manifest[idMatch.group(1)!] = opfDir + hrefMatch.group(1)!;
+            final resolved = (opfDir + hrefMatch.group(1)!).replaceAll('/./', '/');
+            manifest[idMatch.group(1)!] = resolved;
           }
         }
         for (final match in RegExp(r'<itemref\b[^>]*>', caseSensitive: false).allMatches(opfStr)) {
@@ -547,10 +1082,14 @@ class _PreviewStudioViewState extends State<PreviewStudioView> {
         }
       }
 
-      final chapterKeys = spineOrder.isNotEmpty
-          ? spineOrder
-          : (fileEntries.keys.where((k) => k.endsWith('.xhtml') || k.endsWith('.html') || k.endsWith('.htm')).toList()
-            ..sort());
+      // Fallback if spine is incomplete or empty
+      final allHtmlKeys = fileEntries.keys.where((k) {
+        final l = k.toLowerCase();
+        return (l.endsWith('.xhtml') || l.endsWith('.html') || l.endsWith('.htm')) && !l.endsWith('nav.xhtml');
+      }).toList()
+        ..sort();
+
+      final chapterKeys = spineOrder.isNotEmpty ? spineOrder : allHtmlKeys;
 
       for (var i = 0; i < chapterKeys.length; i++) {
         final key = chapterKeys[i];
@@ -586,7 +1125,7 @@ class _PreviewStudioViewState extends State<PreviewStudioView> {
         chapters.add(
           _PreviewEpubChapter(
             id: key,
-            title: title.length > 50 ? '${title.substring(0, 47)}...' : title,
+            title: title.length > 55 ? '${title.substring(0, 52)}...' : title,
             content: plainText,
             wordCount: words,
             rawHtml: html,
@@ -608,12 +1147,12 @@ class _PreviewStudioViewState extends State<PreviewStudioView> {
     }
 
     _epubChapters = chapters;
+    _epubChapterKeys = List.generate(chapters.length, (_) => GlobalKey());
     _currentEpubChapter = 0;
   }
 
   Uint8List? _findEmbeddedEpubImage(String src) {
-    if (_epubImages.containsKey(src)) return _epubImages[src];
-    final clean = Uri.decodeComponent(src).replaceAll(r'\', '/');
+    final clean = Uri.decodeComponent(src).replaceAll(r'\', '/').replaceAll('../', '');
     if (_epubImages.containsKey(clean)) return _epubImages[clean];
     final filename = clean.split('/').last;
     if (_epubImages.containsKey(filename)) return _epubImages[filename];
@@ -627,7 +1166,7 @@ class _PreviewStudioViewState extends State<PreviewStudioView> {
   }
 
   String _stripTags(String html) {
-    return html.replaceAll(RegExp(r'<[^>]*>'), ' ').replaceAll(RegExp(r'\s+'), ' ').trim();
+    return _decodeXmlEntities(html.replaceAll(RegExp(r'<[^>]*>'), ' ')).replaceAll(RegExp(r'\s+'), ' ').trim();
   }
 
   String _cleanEpubHtml(String html) {
@@ -636,12 +1175,7 @@ class _PreviewStudioViewState extends State<PreviewStudioView> {
     text = text.replaceAll(RegExp(r'<script[\s\S]*?</script>', caseSensitive: false), '');
     text = text.replaceAll(RegExp(r'</?(p|div|h1|h2|h3|h4|h5|h6|li|tr|br)[^>]*>', caseSensitive: false), '\n\n');
     text = text.replaceAll(RegExp(r'<[^>]*>'), '');
-    text = text.replaceAll('&nbsp;', ' ');
-    text = text.replaceAll('&lt;', '<');
-    text = text.replaceAll('&gt;', '>');
-    text = text.replaceAll('&amp;', '&');
-    text = text.replaceAll('&quot;', '"');
-    text = text.replaceAll('&apos;', "'");
+    text = _decodeXmlEntities(text);
     text = text.replaceAll(RegExp(r'\n{3,}'), '\n\n');
     return text.trim();
   }
@@ -655,7 +1189,6 @@ class _PreviewStudioViewState extends State<PreviewStudioView> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        // Studio Header
         const Padding(
           padding: EdgeInsets.fromLTRB(
             FileFusionSpacing.xl,
@@ -666,15 +1199,11 @@ class _PreviewStudioViewState extends State<PreviewStudioView> {
           child: StudioHeader(
             title: 'File Preview & Reader Studio',
             subtitle:
-                'Universal offline interactive reader, inspector, and visual verifier across EPUB, PDF, images, code, and documents.',
+                'Universal offline interactive reader across complete EPUB, PDF, Word, PowerPoint, Excel, images, and code.',
             icon: Icons.preview_rounded,
           ),
         ),
-
-        // File Switcher Bar
         _buildFileSwitcherBar(context, isDark, primaryColor),
-
-        // Main Viewer Canvas
         Expanded(
           child: _activePath == null
               ? _buildEmptyState(context, isDark, primaryColor)
@@ -703,16 +1232,11 @@ class _PreviewStudioViewState extends State<PreviewStudioView> {
     }
 
     return Container(
-      padding: const EdgeInsets.symmetric(
-        horizontal: FileFusionSpacing.xl,
-        vertical: FileFusionSpacing.xs,
-      ),
+      padding: const EdgeInsets.symmetric(horizontal: FileFusionSpacing.xl, vertical: FileFusionSpacing.xs),
       decoration: BoxDecoration(
         color: isDark ? const Color(0xFF131B26) : const Color(0xFFEEF2F6),
         border: Border(
-          bottom: BorderSide(
-            color: isDark ? const Color(0xFF233246) : const Color(0xFFD6DFEA),
-          ),
+          bottom: BorderSide(color: isDark ? const Color(0xFF233246) : const Color(0xFFD6DFEA)),
         ),
       ),
       child: SingleChildScrollView(
@@ -760,10 +1284,7 @@ class _PreviewStudioViewState extends State<PreviewStudioView> {
                       const SizedBox(width: 6),
                       Text(
                         fileName.length > 25 ? '${fileName.substring(0, 22)}...' : fileName,
-                        style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
-                        ),
+                        style: TextStyle(fontSize: 12, fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500),
                       ),
                     ],
                   ),
@@ -786,21 +1307,13 @@ class _PreviewStudioViewState extends State<PreviewStudioView> {
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Icon(
-            Icons.preview_rounded,
-            size: 64,
-            color: primaryColor.withValues(alpha: 0.6),
-          ),
+          Icon(Icons.preview_rounded, size: 64, color: primaryColor.withValues(alpha: 0.6)),
           const SizedBox(height: FileFusionSpacing.md),
-          Text(
-            'No File Selected for Preview',
-            style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                  fontWeight: FontWeight.bold,
-                ),
-          ),
+          Text('No File Selected for Preview',
+              style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold)),
           const SizedBox(height: FileFusionSpacing.xs),
           Text(
-            'Select a file from active workspace or browse any EPUB, PDF, image, or document.',
+            'Select a file from active workspace or browse any EPUB, PDF, Word, PowerPoint, Excel, or image.',
             style: Theme.of(context).textTheme.bodySmall,
           ),
           const SizedBox(height: FileFusionSpacing.lg),
@@ -816,9 +1329,7 @@ class _PreviewStudioViewState extends State<PreviewStudioView> {
 
   Widget _buildMainViewer(BuildContext context, bool isDark, Color primaryColor) {
     if (_loading) {
-      return const Center(
-        child: CircularProgressIndicator(),
-      );
+      return const Center(child: CircularProgressIndicator());
     }
 
     if (_errorMessage != null) {
@@ -830,16 +1341,11 @@ class _PreviewStudioViewState extends State<PreviewStudioView> {
             children: [
               const Icon(Icons.error_outline_rounded, color: Colors.redAccent, size: 48),
               const SizedBox(height: FileFusionSpacing.md),
-              Text(
-                _errorMessage!,
-                textAlign: TextAlign.center,
-                style: const TextStyle(color: Colors.redAccent, fontWeight: FontWeight.bold),
-              ),
+              Text(_errorMessage!,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(color: Colors.redAccent, fontWeight: FontWeight.bold)),
               const SizedBox(height: FileFusionSpacing.lg),
-              ElevatedButton(
-                onPressed: _loadFile,
-                child: const Text('Retry'),
-              ),
+              ElevatedButton(onPressed: _loadFile, child: const Text('Retry')),
             ],
           ),
         ),
@@ -848,13 +1354,8 @@ class _PreviewStudioViewState extends State<PreviewStudioView> {
 
     return Column(
       children: [
-        // Viewer Action & Metadata Header
         _buildViewerHeader(context, isDark, primaryColor),
-
-        // Viewer Canvas
-        Expanded(
-          child: _buildFormatViewer(context, isDark, primaryColor),
-        ),
+        Expanded(child: _buildFormatViewer(context, isDark, primaryColor)),
       ],
     );
   }
@@ -865,16 +1366,11 @@ class _PreviewStudioViewState extends State<PreviewStudioView> {
         : '${(_byteSize / 1024).toStringAsFixed(1)} KB';
 
     return Container(
-      padding: const EdgeInsets.symmetric(
-        horizontal: FileFusionSpacing.xl,
-        vertical: FileFusionSpacing.sm,
-      ),
+      padding: const EdgeInsets.symmetric(horizontal: FileFusionSpacing.xl, vertical: FileFusionSpacing.sm),
       decoration: BoxDecoration(
         color: isDark ? const Color(0xFF0F1722) : const Color(0xFFF6F8FA),
         border: Border(
-          bottom: BorderSide(
-            color: isDark ? const Color(0xFF233246) : const Color(0xFFE1E7EE),
-          ),
+          bottom: BorderSide(color: isDark ? const Color(0xFF233246) : const Color(0xFFE1E7EE)),
         ),
       ),
       child: Row(
@@ -886,14 +1382,8 @@ class _PreviewStudioViewState extends State<PreviewStudioView> {
               borderRadius: BorderRadius.circular(4),
               border: Border.all(color: primaryColor.withValues(alpha: 0.4)),
             ),
-            child: Text(
-              _fileExtension.toUpperCase(),
-              style: TextStyle(
-                fontSize: 11,
-                fontWeight: FontWeight.bold,
-                color: primaryColor,
-              ),
-            ),
+            child: Text(_fileExtension.toUpperCase(),
+                style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: primaryColor)),
           ),
           const SizedBox(width: FileFusionSpacing.sm),
           Expanded(
@@ -901,11 +1391,8 @@ class _PreviewStudioViewState extends State<PreviewStudioView> {
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
               children: [
-                Text(
-                  _activeTitle,
-                  style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
-                  overflow: TextOverflow.ellipsis,
-                ),
+                Text(_activeTitle,
+                    style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14), overflow: TextOverflow.ellipsis),
                 Text(
                   '${_activePath!} • $sizeStr',
                   style: TextStyle(
@@ -917,7 +1404,6 @@ class _PreviewStudioViewState extends State<PreviewStudioView> {
               ],
             ),
           ),
-          // Actions
           if (widget.onOpenFile != null)
             IconButton(
               icon: const Icon(Icons.open_in_new_rounded, size: 18),
@@ -934,18 +1420,15 @@ class _PreviewStudioViewState extends State<PreviewStudioView> {
           OutlinedButton.icon(
             icon: const Icon(Icons.transform_rounded, size: 16),
             label: const Text('Convert'),
-            onPressed: () {
-              widget.onNavigateStudio?.call(StudioDestination.convert);
-            },
+            onPressed: () => widget.onNavigateStudio?.call(StudioDestination.convert),
           ),
           const SizedBox(width: FileFusionSpacing.xs),
           ElevatedButton.icon(
             icon: const Icon(Icons.compress_rounded, size: 16),
             label: const Text('Compress'),
             onPressed: () {
-              widget.onNavigateStudio?.call(
-                _fileExtension == 'pdf' ? StudioDestination.pdf : StudioDestination.compress,
-              );
+              widget.onNavigateStudio
+                  ?.call(_fileExtension == 'pdf' ? StudioDestination.pdf : StudioDestination.compress);
             },
           ),
         ],
@@ -963,11 +1446,35 @@ class _PreviewStudioViewState extends State<PreviewStudioView> {
     if (_fileExtension == 'pdf') {
       return _buildPdfInspector(context, isDark, primaryColor);
     }
-    if (['docx', 'odt'].contains(_fileExtension)) {
+    if (['docx', 'odt', 'rtf'].contains(_fileExtension)) {
       return _buildDocxReader(context, isDark, primaryColor);
     }
-    if (['txt', 'md', 'markdown', 'json', 'xml', 'yaml', 'yml', 'html', 'csv', 'rs', 'dart', 'py', 'js', 'ts', 'toml']
-        .contains(_fileExtension)) {
+    if (['pptx', 'odp'].contains(_fileExtension)) {
+      return _buildPptxReader(context, isDark, primaryColor);
+    }
+    if (['xlsx', 'ods'].contains(_fileExtension)) {
+      return _buildSpreadsheetReader(context, isDark, primaryColor);
+    }
+    if ([
+      'txt',
+      'md',
+      'markdown',
+      'json',
+      'xml',
+      'yaml',
+      'yml',
+      'html',
+      'htm',
+      'csv',
+      'rs',
+      'dart',
+      'py',
+      'js',
+      'ts',
+      'toml',
+      'css',
+      'log',
+    ].contains(_fileExtension)) {
       return _buildTextView(context, isDark, primaryColor);
     }
     if (['zip', 'tar', 'gz', 'zst', '7z', 'bz2', 'xz'].contains(_fileExtension)) {
@@ -1028,7 +1535,7 @@ class _PreviewStudioViewState extends State<PreviewStudioView> {
               transformationController: _transformController,
               minScale: 0.2,
               maxScale: 6.0,
-              onInteractionUpdate: (details) {
+              onInteractionUpdate: (_) {
                 setState(() {
                   _currentScale = _transformController.value.getMaxScaleOnAxis();
                 });
@@ -1036,9 +1543,7 @@ class _PreviewStudioViewState extends State<PreviewStudioView> {
               child: Image.file(
                 file,
                 fit: BoxFit.contain,
-                errorBuilder: (ctx, err, stack) => Center(
-                  child: Text('Failed to render image: $err'),
-                ),
+                errorBuilder: (ctx, err, stack) => Center(child: Text('Failed to render image: $err')),
               ),
             ),
           ),
@@ -1048,14 +1553,13 @@ class _PreviewStudioViewState extends State<PreviewStudioView> {
   }
 
   // ==========================================================================
-  // EPUB READER
+  // EPUB CONTINUOUS FULL-BOOK READER (Scrollable, No Interrupting Chapter Buttons)
   // ==========================================================================
   Widget _buildEpubReader(BuildContext context, bool isDark, Color primaryColor) {
     if (_epubChapters.isEmpty) {
       return const Center(child: Text('No readable chapters found in this EPUB.'));
     }
 
-    final chapter = _epubChapters[_currentEpubChapter];
     final effectiveTheme = _userExplicitEpubTheme ?? (isDark ? 'dark' : 'light');
 
     Color pageBgColor;
@@ -1085,6 +1589,8 @@ class _PreviewStudioViewState extends State<PreviewStudioView> {
         break;
     }
 
+    final scrollPct = (_epubScrollProgress * 100).round();
+
     return Row(
       children: [
         if (_showToc)
@@ -1093,9 +1599,7 @@ class _PreviewStudioViewState extends State<PreviewStudioView> {
             decoration: BoxDecoration(
               color: isDark ? const Color(0xFF101622) : const Color(0xFFF1F5F9),
               border: Border(
-                right: BorderSide(
-                  color: isDark ? const Color(0xFF233246) : const Color(0xFFD6DFEA),
-                ),
+                right: BorderSide(color: isDark ? const Color(0xFF233246) : const Color(0xFFD6DFEA)),
               ),
             ),
             child: Column(
@@ -1107,8 +1611,9 @@ class _PreviewStudioViewState extends State<PreviewStudioView> {
                     children: [
                       const Icon(Icons.list_rounded, size: 18),
                       const SizedBox(width: 8),
-                      const Text('Table of Contents', style: TextStyle(fontWeight: FontWeight.bold)),
-                      const Spacer(),
+                      Expanded(
+                          child: Text('Contents (${_epubChapters.length})',
+                              style: const TextStyle(fontWeight: FontWeight.bold))),
                       IconButton(
                         icon: const Icon(Icons.close_rounded, size: 16),
                         onPressed: () => setState(() => _showToc = false),
@@ -1129,17 +1634,10 @@ class _PreviewStudioViewState extends State<PreviewStudioView> {
                         selectedTileColor: primaryColor.withValues(alpha: 0.15),
                         title: Text(
                           ch.title,
-                          style: TextStyle(
-                            fontSize: 12,
-                            fontWeight: isSel ? FontWeight.bold : FontWeight.normal,
-                          ),
+                          style: TextStyle(fontSize: 12, fontWeight: isSel ? FontWeight.bold : FontWeight.normal),
                         ),
                         subtitle: Text('${ch.wordCount} words', style: const TextStyle(fontSize: 10)),
-                        onTap: () {
-                          setState(() {
-                            _currentEpubChapter = idx;
-                          });
-                        },
+                        onTap: () => _jumpToEpubChapter(idx),
                       );
                     },
                   ),
@@ -1150,150 +1648,183 @@ class _PreviewStudioViewState extends State<PreviewStudioView> {
         Expanded(
           child: Column(
             children: [
-              // Reader Controls Bar
+              // Reader Controls Bar with Jump Dropdown & Live Reading Progress
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
                 color: isDark ? const Color(0xFF131B26) : const Color(0xFFEEF2F6),
-                child: Row(
+                child: Wrap(
+                  spacing: 10,
+                  runSpacing: 6,
+                  crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
                     IconButton(
                       icon: Icon(_showToc ? Icons.menu_open_rounded : Icons.menu_rounded, size: 18),
                       tooltip: 'Table of Contents',
                       onPressed: () => setState(() => _showToc = !_showToc),
                     ),
-                    const SizedBox(width: 8),
-                    Text(
-                      'Chapter ${_currentEpubChapter + 1} of ${_epubChapters.length}',
-                      style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
+                    // Interactive Chapter Jump Dropdown
+                    DropdownButton<int>(
+                      value: _currentEpubChapter.clamp(0, _epubChapters.length - 1),
+                      isDense: true,
+                      underline: const SizedBox(),
+                      items: List.generate(_epubChapters.length, (idx) {
+                        return DropdownMenuItem(
+                          value: idx,
+                          child: Text(
+                            'Ch ${idx + 1}/${_epubChapters.length}: ${_epubChapters[idx].title}',
+                            style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        );
+                      }),
+                      onChanged: (idx) {
+                        if (idx != null) _jumpToEpubChapter(idx);
+                      },
                     ),
-                    const SizedBox(width: 12),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                      decoration: BoxDecoration(
+                        color: primaryColor.withValues(alpha: 0.12),
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Text(
+                        '$scrollPct% read • All ${_epubChapters.length} chapters',
+                        style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: primaryColor),
+                      ),
+                    ),
                     FilterChip(
-                      label: Text(_epubFormattedView ? 'Visual View' : 'Text View'),
+                      label:
+                          Text(_epubFormattedView ? 'Visual View' : 'Text View', style: const TextStyle(fontSize: 11)),
                       selected: _epubFormattedView,
                       onSelected: (val) => setState(() => _epubFormattedView = val),
                     ),
-                    const Spacer(),
-                    // Theme selector
-                    ...['dark', 'sepia', 'light', 'black'].map((t) {
-                      final isSelected = effectiveTheme == t;
-                      return Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 2),
-                        child: InkWell(
-                          onTap: () => setState(() => _userExplicitEpubTheme = t),
-                          child: Container(
-                            width: 22,
-                            height: 22,
-                            decoration: BoxDecoration(
-                              shape: BoxShape.circle,
-                              color: t == 'sepia'
-                                  ? const Color(0xFFFBF0D9)
-                                  : (t == 'light'
-                                      ? Colors.white
-                                      : (t == 'black' ? Colors.black : const Color(0xFF141923))),
-                              border: Border.all(
-                                color: isSelected ? primaryColor : Colors.grey.shade500,
-                                width: isSelected ? 2.5 : 1,
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        ...['dark', 'sepia', 'light', 'black'].map((t) {
+                          final isSelected = effectiveTheme == t;
+                          return Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 2),
+                            child: InkWell(
+                              onTap: () => setState(() => _userExplicitEpubTheme = t),
+                              child: Container(
+                                width: 20,
+                                height: 20,
+                                decoration: BoxDecoration(
+                                  shape: BoxShape.circle,
+                                  color: t == 'sepia'
+                                      ? const Color(0xFFFBF0D9)
+                                      : (t == 'light'
+                                          ? Colors.white
+                                          : (t == 'black' ? Colors.black : const Color(0xFF141923))),
+                                  border: Border.all(
+                                    color: isSelected ? primaryColor : Colors.grey.shade500,
+                                    width: isSelected ? 2.5 : 1,
+                                  ),
+                                ),
                               ),
                             ),
-                          ),
+                          );
+                        }),
+                        const SizedBox(width: 8),
+                        IconButton(
+                          icon: const Icon(Icons.text_decrease_rounded, size: 16),
+                          onPressed: () => setState(() => _epubFontSize = math.max(12.0, _epubFontSize - 2)),
                         ),
-                      );
-                    }),
-                    const SizedBox(width: 12),
-                    // Font size
-                    IconButton(
-                      icon: const Icon(Icons.text_decrease_rounded, size: 16),
-                      onPressed: () {
-                        setState(() {
-                          _epubFontSize = math.max(12.0, _epubFontSize - 2);
-                        });
-                      },
-                    ),
-                    Text('${_epubFontSize.round()}pt', style: const TextStyle(fontSize: 12)),
-                    IconButton(
-                      icon: const Icon(Icons.text_increase_rounded, size: 16),
-                      onPressed: () {
-                        setState(() {
-                          _epubFontSize = math.min(32.0, _epubFontSize + 2);
-                        });
-                      },
+                        Text('${_epubFontSize.round()}pt', style: const TextStyle(fontSize: 12)),
+                        IconButton(
+                          icon: const Icon(Icons.text_increase_rounded, size: 16),
+                          onPressed: () => setState(() => _epubFontSize = math.min(32.0, _epubFontSize + 2)),
+                        ),
+                      ],
                     ),
                   ],
                 ),
               ),
-              // Reader Content
+              // Continuous Scrollable Full Book Canvas
               Expanded(
                 child: Container(
                   color: canvasBgColor,
-                  child: SingleChildScrollView(
-                    padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 24),
-                    child: Center(
-                      child: Container(
-                        constraints: const BoxConstraints(maxWidth: 780),
-                        padding: const EdgeInsets.symmetric(horizontal: 48, vertical: 40),
-                        decoration: BoxDecoration(
-                          color: pageBgColor,
-                          borderRadius: BorderRadius.circular(FileFusionRadii.md),
-                          boxShadow: [
-                            BoxShadow(
-                              color: Colors.black.withValues(alpha: isDark ? 0.35 : 0.08),
-                              blurRadius: 16,
-                              offset: const Offset(0, 4),
+                  child: SelectionArea(
+                    child: SingleChildScrollView(
+                      controller: _epubScrollController,
+                      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
+                      child: Center(
+                        child: Container(
+                          constraints: const BoxConstraints(maxWidth: 820),
+                          padding: const EdgeInsets.symmetric(horizontal: 48, vertical: 40),
+                          decoration: BoxDecoration(
+                            color: pageBgColor,
+                            borderRadius: BorderRadius.circular(FileFusionRadii.md),
+                            boxShadow: [
+                              BoxShadow(
+                                color: Colors.black.withValues(alpha: isDark ? 0.35 : 0.08),
+                                blurRadius: 16,
+                                offset: const Offset(0, 4),
+                              ),
+                            ],
+                            border: Border.all(
+                              color: isDark ? const Color(0xFF243245) : const Color(0xFFE2E8F0),
                             ),
-                          ],
-                          border: Border.all(
-                            color: isDark ? const Color(0xFF243245) : const Color(0xFFE2E8F0),
                           ),
-                        ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              chapter.title,
-                              style: TextStyle(
-                                fontSize: _epubFontSize + 8,
-                                fontWeight: FontWeight.bold,
-                                color: textColor,
-                              ),
-                            ),
-                            const SizedBox(height: 24),
-                            if (_epubFormattedView)
-                              _buildFormattedEpubChapter(chapter, textColor, pageBgColor, primaryColor, isDark)
-                            else
-                              SelectableText(
-                                chapter.content,
-                                style: TextStyle(
-                                  fontSize: _epubFontSize,
-                                  height: 1.75,
-                                  color: textColor,
-                                ),
-                              ),
-                            const SizedBox(height: 48),
-                            // Next / Prev Navigation
-                            Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                              children: [
-                                if (_currentEpubChapter > 0)
-                                  OutlinedButton.icon(
-                                    onPressed: () {
-                                      setState(() => _currentEpubChapter--);
-                                    },
-                                    icon: const Icon(Icons.arrow_back_rounded, size: 16),
-                                    label: const Text('Previous Chapter'),
-                                  )
-                                else
-                                  const SizedBox.shrink(),
-                                if (_currentEpubChapter + 1 < _epubChapters.length)
-                                  ElevatedButton.icon(
-                                    onPressed: () {
-                                      setState(() => _currentEpubChapter++);
-                                    },
-                                    icon: const Icon(Icons.arrow_forward_rounded, size: 16),
-                                    label: const Text('Next Chapter'),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              for (var i = 0; i < _epubChapters.length; i++) ...[
+                                if (i > 0) ...[
+                                  const SizedBox(height: 32),
+                                  Row(
+                                    children: [
+                                      Expanded(child: Divider(color: textColor.withValues(alpha: 0.18))),
+                                      Padding(
+                                        padding: const EdgeInsets.symmetric(horizontal: 12),
+                                        child: Text(
+                                          'Chapter ${i + 1} of ${_epubChapters.length}',
+                                          style: TextStyle(
+                                            fontSize: 11,
+                                            fontWeight: FontWeight.w600,
+                                            color: textColor.withValues(alpha: 0.5),
+                                          ),
+                                        ),
+                                      ),
+                                      Expanded(child: Divider(color: textColor.withValues(alpha: 0.18))),
+                                    ],
                                   ),
+                                  const SizedBox(height: 28),
+                                ],
+                                Container(
+                                  key: i < _epubChapterKeys.length ? _epubChapterKeys[i] : null,
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        _epubChapters[i].title,
+                                        style: TextStyle(
+                                          fontSize: _epubFontSize + 8,
+                                          fontWeight: FontWeight.bold,
+                                          color: textColor,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 18),
+                                      if (_epubFormattedView)
+                                        _buildFormattedEpubChapter(
+                                          _epubChapters[i],
+                                          textColor,
+                                          pageBgColor,
+                                          primaryColor,
+                                          isDark,
+                                        )
+                                      else
+                                        Text(
+                                          _epubChapters[i].content,
+                                          style: TextStyle(fontSize: _epubFontSize, height: 1.75, color: textColor),
+                                        ),
+                                    ],
+                                  ),
+                                ),
                               ],
-                            ),
-                          ],
+                            ],
+                          ),
                         ),
                       ),
                     ),
@@ -1316,19 +1847,12 @@ class _PreviewStudioViewState extends State<PreviewStudioView> {
   ) {
     final widgets = _parseHtmlToWidgets(chapter.rawHtml, textColor, pageBgColor, primaryColor, isDark);
     if (widgets.isEmpty) {
-      return SelectableText(
+      return Text(
         chapter.content,
-        style: TextStyle(
-          fontSize: _epubFontSize,
-          height: 1.75,
-          color: textColor,
-        ),
+        style: TextStyle(fontSize: _epubFontSize, height: 1.75, color: textColor),
       );
     }
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: widgets,
-    );
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: widgets);
   }
 
   List<Widget> _parseHtmlToWidgets(
@@ -1364,11 +1888,8 @@ class _PreviewStudioViewState extends State<PreviewStudioView> {
         final text = _cleanEpubHtml(p);
         if (text.isNotEmpty) {
           widgets.add(Padding(
-            padding: const EdgeInsets.only(bottom: 16),
-            child: SelectableText(
-              text,
-              style: TextStyle(fontSize: _epubFontSize, height: 1.75, color: textColor),
-            ),
+            padding: const EdgeInsets.only(bottom: 14),
+            child: Text(text, style: TextStyle(fontSize: _epubFontSize, height: 1.75, color: textColor)),
           ));
         }
       }
@@ -1389,13 +1910,14 @@ class _PreviewStudioViewState extends State<PreviewStudioView> {
           if (imgBytes != null) {
             widgets.add(
               Padding(
-                padding: const EdgeInsets.symmetric(vertical: 20),
+                padding: const EdgeInsets.symmetric(vertical: 16),
                 child: Center(
                   child: ClipRRect(
                     borderRadius: BorderRadius.circular(8),
                     child: Image.memory(
                       imgBytes,
                       fit: BoxFit.contain,
+                      cacheWidth: 900,
                       errorBuilder: (ctx, err, stack) => const SizedBox.shrink(),
                     ),
                   ),
@@ -1409,18 +1931,14 @@ class _PreviewStudioViewState extends State<PreviewStudioView> {
       if (tagName == 'img') {
         continue;
       } else if (tagName == 'hr') {
-        widgets.add(Divider(
-          height: 36,
-          thickness: 1,
-          color: textColor.withValues(alpha: 0.2),
-        ));
+        widgets.add(Divider(height: 32, thickness: 1, color: textColor.withValues(alpha: 0.2)));
       } else if (tagName.startsWith('h')) {
         final level = int.tryParse(tagName.substring(1)) ?? 1;
         final hText = _stripTags(innerContent.isNotEmpty ? innerContent : fullTag);
         if (hText.isNotEmpty) {
           final delta = level == 1 ? 8.0 : (level == 2 ? 5.0 : 2.0);
           widgets.add(Padding(
-            padding: const EdgeInsets.only(top: 24, bottom: 12),
+            padding: const EdgeInsets.only(top: 20, bottom: 10),
             child: Text(
               hText,
               style: TextStyle(
@@ -1435,26 +1953,16 @@ class _PreviewStudioViewState extends State<PreviewStudioView> {
         final bText = _stripTags(innerContent);
         if (bText.isNotEmpty) {
           widgets.add(Container(
-            margin: const EdgeInsets.symmetric(vertical: 16),
+            margin: const EdgeInsets.symmetric(vertical: 14),
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
             decoration: BoxDecoration(
-              border: Border(
-                left: BorderSide(color: primaryColor, width: 4),
-              ),
+              border: Border(left: BorderSide(color: primaryColor, width: 4)),
               color: primaryColor.withValues(alpha: 0.08),
-              borderRadius: const BorderRadius.only(
-                topRight: Radius.circular(6),
-                bottomRight: Radius.circular(6),
-              ),
+              borderRadius: const BorderRadius.only(topRight: Radius.circular(6), bottomRight: Radius.circular(6)),
             ),
-            child: SelectableText(
+            child: Text(
               bText,
-              style: TextStyle(
-                fontSize: _epubFontSize,
-                fontStyle: FontStyle.italic,
-                height: 1.6,
-                color: textColor,
-              ),
+              style: TextStyle(fontSize: _epubFontSize, fontStyle: FontStyle.italic, height: 1.6, color: textColor),
             ),
           ));
         }
@@ -1463,37 +1971,39 @@ class _PreviewStudioViewState extends State<PreviewStudioView> {
         if (pText.isNotEmpty) {
           widgets.add(Container(
             width: double.infinity,
-            margin: const EdgeInsets.symmetric(vertical: 16),
+            margin: const EdgeInsets.symmetric(vertical: 14),
             padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(
               color: isDark ? const Color(0xFF0F1520) : const Color(0xFFF1F5F9),
               borderRadius: BorderRadius.circular(6),
               border: Border.all(color: isDark ? const Color(0xFF243245) : const Color(0xFFCBD5E1)),
             ),
-            child: SelectableText(
+            child: Text(
               pText,
               style: TextStyle(
-                fontFamily: 'monospace',
-                fontSize: math.max(11.0, _epubFontSize - 2),
-                height: 1.5,
-                color: textColor,
-              ),
+                  fontFamily: 'monospace', fontSize: math.max(11.0, _epubFontSize - 2), height: 1.5, color: textColor),
             ),
           ));
+        }
+      } else if (tagName == 'table') {
+        final rows = <List<String>>[];
+        for (final tr in RegExp(r'<tr\b[^>]*>([\s\S]*?)</tr>', caseSensitive: false).allMatches(innerContent)) {
+          final cells = <String>[];
+          for (final td
+              in RegExp(r'<t[dh]\b[^>]*>([\s\S]*?)</t[dh]>', caseSensitive: false).allMatches(tr.group(1) ?? '')) {
+            cells.add(_stripTags(td.group(1) ?? ''));
+          }
+          if (cells.isNotEmpty) rows.add(cells);
+        }
+        if (rows.isNotEmpty) {
+          widgets.add(_buildStyledTable(rows, textColor, primaryColor, isDark));
         }
       } else {
         final pText = _cleanEpubHtml(innerContent.isNotEmpty ? innerContent : fullTag);
         if (pText.isNotEmpty) {
           widgets.add(Padding(
-            padding: const EdgeInsets.only(bottom: 16),
-            child: SelectableText(
-              pText,
-              style: TextStyle(
-                fontSize: _epubFontSize,
-                height: 1.75,
-                color: textColor,
-              ),
-            ),
+            padding: const EdgeInsets.only(bottom: 14),
+            child: Text(pText, style: TextStyle(fontSize: _epubFontSize, height: 1.75, color: textColor)),
           ));
         }
       }
@@ -1502,8 +2012,50 @@ class _PreviewStudioViewState extends State<PreviewStudioView> {
     return widgets;
   }
 
+  Widget _buildStyledTable(List<List<String>> rows, Color textColor, Color primaryColor, bool isDark) {
+    final maxCols = rows.map((r) => r.length).fold<int>(1, math.max);
+    return Container(
+      margin: const EdgeInsets.symmetric(vertical: 14),
+      decoration: BoxDecoration(
+        border: Border.all(color: textColor.withValues(alpha: 0.2)),
+        borderRadius: BorderRadius.circular(6),
+      ),
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: Table(
+          defaultColumnWidth: const IntrinsicColumnWidth(),
+          border: TableBorder.symmetric(inside: BorderSide(color: textColor.withValues(alpha: 0.12))),
+          children: [
+            for (var rIdx = 0; rIdx < rows.length; rIdx++)
+              TableRow(
+                decoration: BoxDecoration(
+                  color: rIdx == 0
+                      ? primaryColor.withValues(alpha: 0.12)
+                      : (rIdx.isOdd ? textColor.withValues(alpha: 0.03) : Colors.transparent),
+                ),
+                children: List.generate(maxCols, (cIdx) {
+                  final cellText = cIdx < rows[rIdx].length ? rows[rIdx][cIdx] : '';
+                  return Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                    child: Text(
+                      cellText,
+                      style: TextStyle(
+                        fontSize: math.max(12.0, _epubFontSize - 2),
+                        fontWeight: rIdx == 0 ? FontWeight.bold : FontWeight.normal,
+                        color: textColor,
+                      ),
+                    ),
+                  );
+                }),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
   // ==========================================================================
-  // WORD (DOCX / ODT) READER
+  // WORD (DOCX / ODT / RTF) FULL-DOCUMENT READER
   // ==========================================================================
   Widget _buildDocxReader(BuildContext context, bool isDark, Color primaryColor) {
     final pageBgColor = isDark ? const Color(0xFF141C2B) : Colors.white;
@@ -1517,14 +2069,11 @@ class _PreviewStudioViewState extends State<PreviewStudioView> {
           color: isDark ? const Color(0xFF131B26) : const Color(0xFFEEF2F6),
           child: Row(
             children: [
-              Icon(
-                _fileExtension == 'docx' ? Icons.description_rounded : Icons.article_rounded,
-                size: 18,
-                color: primaryColor,
-              ),
+              Icon(_fileExtension == 'docx' ? Icons.description_rounded : Icons.article_rounded,
+                  size: 18, color: primaryColor),
               const SizedBox(width: 8),
               Text(
-                'Document Reader (${_docxElements.length} elements, ${_docxImages.length} images)',
+                'Full Document (${_docxElements.length} blocks, ${_docxImages.length} images)',
                 style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
               ),
               const Spacer(),
@@ -1555,101 +2104,118 @@ class _PreviewStudioViewState extends State<PreviewStudioView> {
         Expanded(
           child: Container(
             color: canvasBgColor,
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
-              child: Center(
-                child: Container(
-                  constraints: BoxConstraints(maxWidth: 750 * _pdfZoom),
-                  padding: EdgeInsets.symmetric(
-                    horizontal: 48 * _pdfZoom,
-                    vertical: 48 * _pdfZoom,
-                  ),
-                  decoration: BoxDecoration(
-                    color: pageBgColor,
-                    borderRadius: BorderRadius.circular(FileFusionRadii.md),
-                    boxShadow: [
-                      BoxShadow(
-                        color: Colors.black.withValues(alpha: isDark ? 0.35 : 0.08),
-                        blurRadius: 16,
-                        offset: const Offset(0, 4),
+            child: SelectionArea(
+              child: ListView(
+                padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
+                children: [
+                  Center(
+                    child: Container(
+                      constraints: BoxConstraints(maxWidth: 780 * _pdfZoom),
+                      padding: EdgeInsets.symmetric(horizontal: 48 * _pdfZoom, vertical: 48 * _pdfZoom),
+                      decoration: BoxDecoration(
+                        color: pageBgColor,
+                        borderRadius: BorderRadius.circular(FileFusionRadii.md),
+                        boxShadow: [
+                          BoxShadow(
+                            color: Colors.black.withValues(alpha: isDark ? 0.35 : 0.08),
+                            blurRadius: 16,
+                            offset: const Offset(0, 4),
+                          ),
+                        ],
+                        border: Border.all(color: isDark ? const Color(0xFF243245) : const Color(0xFFE2E8F0)),
                       ),
-                    ],
-                    border: Border.all(
-                      color: isDark ? const Color(0xFF243245) : const Color(0xFFE2E8F0),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          for (final el in _docxElements) ...[
+                            if (el.imageKey != null && _docxImages.containsKey(el.imageKey))
+                              Padding(
+                                padding: const EdgeInsets.symmetric(vertical: 16),
+                                child: Center(
+                                  child: ClipRRect(
+                                    borderRadius: BorderRadius.circular(6),
+                                    child: Image.memory(
+                                      _docxImages[el.imageKey]!,
+                                      fit: BoxFit.contain,
+                                      cacheWidth: 900,
+                                      errorBuilder: (ctx, err, stack) => const SizedBox.shrink(),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            if (el.type == 'table' && el.tableRows != null)
+                              _buildStyledTable(el.tableRows!, textColor, primaryColor, isDark)
+                            else if (el.text.isNotEmpty) ...[
+                              if (el.type == 'h1')
+                                Padding(
+                                  padding: const EdgeInsets.only(top: 20, bottom: 8),
+                                  child: Text(
+                                    el.text,
+                                    style: TextStyle(
+                                        fontSize: (_epubFontSize + 8) * _pdfZoom,
+                                        fontWeight: FontWeight.bold,
+                                        color: primaryColor),
+                                  ),
+                                )
+                              else if (el.type == 'h2')
+                                Padding(
+                                  padding: const EdgeInsets.only(top: 16, bottom: 6),
+                                  child: Text(
+                                    el.text,
+                                    style: TextStyle(
+                                        fontSize: (_epubFontSize + 4) * _pdfZoom,
+                                        fontWeight: FontWeight.bold,
+                                        color: textColor),
+                                  ),
+                                )
+                              else if (el.type == 'h3')
+                                Padding(
+                                  padding: const EdgeInsets.only(top: 12, bottom: 4),
+                                  child: Text(
+                                    el.text,
+                                    style: TextStyle(
+                                        fontSize: (_epubFontSize + 2) * _pdfZoom,
+                                        fontWeight: FontWeight.w600,
+                                        color: textColor),
+                                  ),
+                                )
+                              else if (el.type == 'li')
+                                Padding(
+                                  padding: const EdgeInsets.only(left: 16, top: 3, bottom: 3),
+                                  child: Row(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Text('•  ',
+                                          style: TextStyle(
+                                              fontSize: _epubFontSize * _pdfZoom,
+                                              color: primaryColor,
+                                              fontWeight: FontWeight.bold)),
+                                      Expanded(
+                                        child: Text(
+                                          el.text,
+                                          style: TextStyle(
+                                              fontSize: _epubFontSize * _pdfZoom, height: 1.65, color: textColor),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                )
+                              else
+                                Padding(
+                                  padding: const EdgeInsets.symmetric(vertical: 4),
+                                  child: Text(
+                                    el.text,
+                                    style:
+                                        TextStyle(fontSize: _epubFontSize * _pdfZoom, height: 1.65, color: textColor),
+                                  ),
+                                ),
+                            ],
+                          ],
+                        ],
+                      ),
                     ),
                   ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      for (final el in _docxElements) ...[
-                        if (el.imageKey != null && _docxImages.containsKey(el.imageKey))
-                          Padding(
-                            padding: const EdgeInsets.symmetric(vertical: 16),
-                            child: Center(
-                              child: ClipRRect(
-                                borderRadius: BorderRadius.circular(6),
-                                child: Image.memory(
-                                  _docxImages[el.imageKey]!,
-                                  fit: BoxFit.contain,
-                                  errorBuilder: (ctx, err, stack) => const SizedBox.shrink(),
-                                ),
-                              ),
-                            ),
-                          ),
-                        if (el.text.isNotEmpty) ...[
-                          if (el.type == 'h1')
-                            Padding(
-                              padding: const EdgeInsets.only(top: 20, bottom: 8),
-                              child: Text(
-                                el.text,
-                                style: TextStyle(
-                                  fontSize: (_epubFontSize + 8) * _pdfZoom,
-                                  fontWeight: FontWeight.bold,
-                                  color: primaryColor,
-                                ),
-                              ),
-                            )
-                          else if (el.type == 'h2')
-                            Padding(
-                              padding: const EdgeInsets.only(top: 16, bottom: 6),
-                              child: Text(
-                                el.text,
-                                style: TextStyle(
-                                  fontSize: (_epubFontSize + 4) * _pdfZoom,
-                                  fontWeight: FontWeight.bold,
-                                  color: textColor,
-                                ),
-                              ),
-                            )
-                          else if (el.type == 'h3')
-                            Padding(
-                              padding: const EdgeInsets.only(top: 12, bottom: 4),
-                              child: Text(
-                                el.text,
-                                style: TextStyle(
-                                  fontSize: (_epubFontSize + 2) * _pdfZoom,
-                                  fontWeight: FontWeight.w600,
-                                  color: textColor,
-                                ),
-                              ),
-                            )
-                          else
-                            Padding(
-                              padding: const EdgeInsets.symmetric(vertical: 4),
-                              child: SelectableText(
-                                el.text,
-                                style: TextStyle(
-                                  fontSize: _epubFontSize * _pdfZoom,
-                                  height: 1.65,
-                                  color: textColor,
-                                ),
-                              ),
-                            ),
-                        ],
-                      ],
-                    ],
-                  ),
-                ),
+                ],
               ),
             ),
           ),
@@ -1659,9 +2225,14 @@ class _PreviewStudioViewState extends State<PreviewStudioView> {
   }
 
   // ==========================================================================
-  // PDF INSPECTOR & READER
+  // POWERPOINT (PPTX / ODP) CONTINUOUS SLIDE DECK READER
   // ==========================================================================
-  Widget _buildPdfInspector(BuildContext context, bool isDark, Color primaryColor) {
+  Widget _buildPptxReader(BuildContext context, bool isDark, Color primaryColor) {
+    final slideBgColor = isDark ? const Color(0xFF141C2B) : Colors.white;
+    final textColor = isDark ? const Color(0xFFE2E8F0) : const Color(0xFF1E293B);
+    final canvasBgColor = isDark ? const Color(0xFF0C101A) : const Color(0xFFE2E8F0);
+    final muted = isDark ? FileFusionColors.darkTextSecondary : FileFusionColors.lightTextSecondary;
+
     return Column(
       children: [
         Container(
@@ -1669,39 +2240,355 @@ class _PreviewStudioViewState extends State<PreviewStudioView> {
           color: isDark ? const Color(0xFF131B26) : const Color(0xFFEEF2F6),
           child: Row(
             children: [
+              IconButton(
+                icon: Icon(_showSlideThumbnails ? Icons.view_sidebar_rounded : Icons.view_sidebar_outlined, size: 18),
+                tooltip: 'Slide Thumbnails',
+                onPressed: () => setState(() => _showSlideThumbnails = !_showSlideThumbnails),
+              ),
+              const SizedBox(width: 8),
+              Icon(Icons.slideshow_rounded, size: 18, color: primaryColor),
+              const SizedBox(width: 8),
+              Text(
+                'Slide ${_currentPptxSlide + 1} of ${_pptxSlides.length} (${_pptxImages.length} media)',
+                style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
+              ),
+              const Spacer(),
+              IconButton(
+                icon: const Icon(Icons.zoom_out_rounded, size: 16),
+                onPressed: () => setState(() => _pdfZoom = math.max(0.6, _pdfZoom - 0.15)),
+              ),
+              Text('${(_pdfZoom * 100).round()}%', style: const TextStyle(fontSize: 12)),
+              IconButton(
+                icon: const Icon(Icons.zoom_in_rounded, size: 16),
+                onPressed: () => setState(() => _pdfZoom = math.min(1.6, _pdfZoom + 0.15)),
+              ),
+            ],
+          ),
+        ),
+        Expanded(
+          child: Row(
+            children: [
+              if (_showSlideThumbnails)
+                Container(
+                  width: 190,
+                  decoration: BoxDecoration(
+                    color: isDark ? const Color(0xFF101622) : const Color(0xFFF1F5F9),
+                    border:
+                        Border(right: BorderSide(color: isDark ? const Color(0xFF233246) : const Color(0xFFD6DFEA))),
+                  ),
+                  child: ListView.builder(
+                    padding: const EdgeInsets.all(8),
+                    itemCount: _pptxSlides.length,
+                    itemBuilder: (ctx, idx) {
+                      final slide = _pptxSlides[idx];
+                      final isSel = idx == _currentPptxSlide;
+                      return Padding(
+                        padding: const EdgeInsets.only(bottom: 8),
+                        child: InkWell(
+                          onTap: () => _jumpToPptxSlide(idx),
+                          child: Container(
+                            padding: const EdgeInsets.all(8),
+                            decoration: BoxDecoration(
+                              color: isSel
+                                  ? primaryColor.withValues(alpha: 0.15)
+                                  : (isDark ? const Color(0xFF141C2B) : Colors.white),
+                              borderRadius: BorderRadius.circular(6),
+                              border: Border.all(
+                                color: isSel ? primaryColor : (isDark ? Colors.white12 : Colors.black12),
+                                width: isSel ? 2 : 1,
+                              ),
+                            ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  'Slide ${slide.index}',
+                                  style: TextStyle(
+                                      fontSize: 10, fontWeight: FontWeight.bold, color: isSel ? primaryColor : muted),
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  slide.title,
+                                  style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600),
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+                ),
+              Expanded(
+                child: Container(
+                  color: canvasBgColor,
+                  child: SelectionArea(
+                    child: ListView.separated(
+                      controller: _pptxScrollController,
+                      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
+                      itemCount: _pptxSlides.length,
+                      separatorBuilder: (_, __) => const SizedBox(height: 24),
+                      itemBuilder: (ctx, idx) {
+                        final slide = _pptxSlides[idx];
+                        return Center(
+                          child: Container(
+                            constraints: BoxConstraints(maxWidth: 860 * _pdfZoom, minHeight: 460 * _pdfZoom),
+                            padding: EdgeInsets.all(36 * _pdfZoom),
+                            decoration: BoxDecoration(
+                              color: slideBgColor,
+                              borderRadius: BorderRadius.circular(FileFusionRadii.md),
+                              boxShadow: [
+                                BoxShadow(
+                                  color: Colors.black.withValues(alpha: isDark ? 0.35 : 0.08),
+                                  blurRadius: 16,
+                                  offset: const Offset(0, 4),
+                                ),
+                              ],
+                              border: Border.all(color: isDark ? const Color(0xFF243245) : const Color(0xFFE2E8F0)),
+                            ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Row(
+                                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                  children: [
+                                    Expanded(
+                                      child: Text(
+                                        slide.title,
+                                        style: TextStyle(
+                                          fontSize: 22 * _pdfZoom,
+                                          fontWeight: FontWeight.bold,
+                                          color: primaryColor,
+                                        ),
+                                      ),
+                                    ),
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                      decoration: BoxDecoration(
+                                        color: primaryColor.withValues(alpha: 0.12),
+                                        borderRadius: BorderRadius.circular(4),
+                                      ),
+                                      child: Text(
+                                        'Slide ${slide.index} / ${_pptxSlides.length}',
+                                        style: TextStyle(
+                                            fontSize: 11 * _pdfZoom, fontWeight: FontWeight.bold, color: primaryColor),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                Divider(height: 28 * _pdfZoom, color: textColor.withValues(alpha: 0.12)),
+                                if (slide.images.isNotEmpty)
+                                  Wrap(
+                                    spacing: 12,
+                                    runSpacing: 12,
+                                    children: slide.images.map((imgBytes) {
+                                      return ClipRRect(
+                                        borderRadius: BorderRadius.circular(6),
+                                        child: Image.memory(
+                                          imgBytes,
+                                          height: 220 * _pdfZoom,
+                                          fit: BoxFit.contain,
+                                          cacheWidth: 900,
+                                          errorBuilder: (ctx, err, stack) => const SizedBox.shrink(),
+                                        ),
+                                      );
+                                    }).toList(),
+                                  ),
+                                if (slide.images.isNotEmpty) SizedBox(height: 16 * _pdfZoom),
+                                for (final b in slide.bullets)
+                                  Padding(
+                                    padding: EdgeInsets.symmetric(vertical: 4 * _pdfZoom),
+                                    child: Row(
+                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      children: [
+                                        Text('•  ',
+                                            style: TextStyle(
+                                                fontSize: 15 * _pdfZoom,
+                                                fontWeight: FontWeight.bold,
+                                                color: primaryColor)),
+                                        Expanded(
+                                          child: Text(
+                                            b,
+                                            style: TextStyle(fontSize: 15 * _pdfZoom, height: 1.5, color: textColor),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                if (slide.notes.isNotEmpty) ...[
+                                  SizedBox(height: 20 * _pdfZoom),
+                                  Container(
+                                    width: double.infinity,
+                                    padding: const EdgeInsets.all(10),
+                                    decoration: BoxDecoration(
+                                      color: textColor.withValues(alpha: 0.04),
+                                      borderRadius: BorderRadius.circular(6),
+                                      border: Border.all(color: textColor.withValues(alpha: 0.1)),
+                                    ),
+                                    child: Text(
+                                      'Speaker Notes: ${slide.notes}',
+                                      style:
+                                          TextStyle(fontSize: 12 * _pdfZoom, fontStyle: FontStyle.italic, color: muted),
+                                    ),
+                                  ),
+                                ],
+                              ],
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  // ==========================================================================
+  // SPREADSHEET (XLSX / ODS) FULL-WORKBOOK READER
+  // ==========================================================================
+  Widget _buildSpreadsheetReader(BuildContext context, bool isDark, Color primaryColor) {
+    if (_sheets.isEmpty) {
+      return const Center(child: Text('No readable worksheets found in this workbook.'));
+    }
+
+    final textColor = isDark ? const Color(0xFFE2E8F0) : const Color(0xFF1E293B);
+    final sheetsToShow = _selectedSheetIndex < 0 ? _sheets : [_sheets[_selectedSheetIndex]];
+
+    return Column(
+      children: [
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+          color: isDark ? const Color(0xFF131B26) : const Color(0xFFEEF2F6),
+          child: SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              children: [
+                Icon(Icons.table_chart_rounded, size: 18, color: primaryColor),
+                const SizedBox(width: 8),
+                ChoiceChip(
+                  label: Text('All Sheets (${_sheets.length})', style: const TextStyle(fontSize: 11)),
+                  selected: _selectedSheetIndex == -1,
+                  onSelected: (_) => setState(() => _selectedSheetIndex = -1),
+                ),
+                const SizedBox(width: 6),
+                for (var i = 0; i < _sheets.length; i++)
+                  Padding(
+                    padding: const EdgeInsets.only(right: 6),
+                    child: ChoiceChip(
+                      label: Text('${_sheets[i].name} (${_sheets[i].rows.length} rows)',
+                          style: const TextStyle(fontSize: 11)),
+                      selected: _selectedSheetIndex == i,
+                      onSelected: (_) => setState(() => _selectedSheetIndex = i),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
+        Expanded(
+          child: ListView.builder(
+            padding: const EdgeInsets.all(20),
+            itemCount: sheetsToShow.length,
+            itemBuilder: (ctx, sIdx) {
+              final sheet = sheetsToShow[sIdx];
+              return Container(
+                margin: const EdgeInsets.only(bottom: 24),
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(
+                  color: isDark ? const Color(0xFF141C2B) : Colors.white,
+                  borderRadius: BorderRadius.circular(FileFusionRadii.md),
+                  border: Border.all(color: isDark ? const Color(0xFF243245) : const Color(0xFFE2E8F0)),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      '${sheet.name} (${sheet.rows.length} rows)',
+                      style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15, color: primaryColor),
+                    ),
+                    const SizedBox(height: 12),
+                    if (sheet.rows.isEmpty)
+                      Text('(Empty worksheet)', style: TextStyle(color: textColor.withValues(alpha: 0.6)))
+                    else
+                      _buildStyledTable(sheet.rows, textColor, primaryColor, isDark),
+                  ],
+                ),
+              );
+            },
+          ),
+        ),
+      ],
+    );
+  }
+
+  // ==========================================================================
+  // PDF FULL-DOCUMENT CONTINUOUS INSPECTOR & READER
+  // ==========================================================================
+  Widget _buildPdfInspector(BuildContext context, bool isDark, Color primaryColor) {
+    final totalPages = math.max(1, math.max(_pdfPages.length, _pdfEstimatedPages));
+
+    return Column(
+      children: [
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+          color: isDark ? const Color(0xFF131B26) : const Color(0xFFEEF2F6),
+          child: Wrap(
+            spacing: 8,
+            runSpacing: 6,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
               FilterChip(
                 label: const Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Icon(Icons.auto_stories_rounded, size: 14),
                     SizedBox(width: 4),
-                    Text('Visual Reader Sheet'),
+                    Text('Full Document Reader', style: TextStyle(fontSize: 12)),
                   ],
                 ),
                 selected: _pdfVisualReaderMode,
-                onSelected: (val) => setState(() => _pdfVisualReaderMode = true),
+                onSelected: (_) => setState(() => _pdfVisualReaderMode = true),
               ),
-              const SizedBox(width: 8),
               FilterChip(
                 label: const Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Icon(Icons.insights_rounded, size: 14),
                     SizedBox(width: 4),
-                    Text('Health & Structure'),
+                    Text('Health & Structure', style: TextStyle(fontSize: 12)),
                   ],
                 ),
                 selected: !_pdfVisualReaderMode,
-                onSelected: (val) => setState(() => _pdfVisualReaderMode = false),
+                onSelected: (_) => setState(() => _pdfVisualReaderMode = false),
               ),
-              const Spacer(),
               if (_pdfVisualReaderMode) ...[
                 IconButton(
                   icon: Icon(_showPdfThumbnails ? Icons.view_sidebar_rounded : Icons.view_sidebar_outlined, size: 18),
                   tooltip: 'Toggle Page Thumbnails',
                   onPressed: () => setState(() => _showPdfThumbnails = !_showPdfThumbnails),
                 ),
-                const SizedBox(width: 4),
+                DropdownButton<int>(
+                  value: _currentPdfPage.clamp(0, totalPages - 1),
+                  isDense: true,
+                  underline: const SizedBox(),
+                  items: List.generate(totalPages, (idx) {
+                    return DropdownMenuItem(
+                      value: idx,
+                      child: Text('Page ${idx + 1} of $totalPages',
+                          style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+                    );
+                  }),
+                  onChanged: (idx) {
+                    if (idx != null) _jumpToPdfPage(idx);
+                  },
+                ),
                 IconButton(
                   icon: const Icon(Icons.zoom_out_rounded, size: 16),
                   tooltip: 'Zoom Out',
@@ -1713,12 +2600,11 @@ class _PreviewStudioViewState extends State<PreviewStudioView> {
                   tooltip: 'Zoom In',
                   onPressed: () => setState(() => _pdfZoom = math.min(1.8, _pdfZoom + 0.15)),
                 ),
-                const SizedBox(width: 8),
               ],
               if (_activePath != null && widget.onOpenFile != null)
                 OutlinedButton.icon(
                   icon: const Icon(Icons.open_in_new_rounded, size: 14),
-                  label: const Text('Open External'),
+                  label: const Text('Open External', style: TextStyle(fontSize: 12)),
                   onPressed: () => widget.onOpenFile?.call(_activePath!),
                 ),
             ],
@@ -1735,13 +2621,10 @@ class _PreviewStudioViewState extends State<PreviewStudioView> {
 
   Widget _buildPdfVisualReader(BuildContext context, bool isDark, Color primaryColor) {
     final totalPages = math.max(1, math.max(_pdfPages.length, _pdfEstimatedPages));
-    final currentPage = math.min(_currentPdfPage, totalPages - 1);
+    final currentPage = _currentPdfPage.clamp(0, totalPages - 1);
     final pageBgColor = isDark ? const Color(0xFF141C2B) : Colors.white;
     final textColor = isDark ? const Color(0xFFE2E8F0) : const Color(0xFF1E293B);
     final canvasBgColor = isDark ? const Color(0xFF0C101A) : const Color(0xFFE2E8F0);
-
-    final currentPageText = currentPage < _pdfPages.length ? _pdfPages[currentPage] : '';
-    final currentPageImgs = _pdfPageImages[currentPage] ?? [];
 
     return Row(
       children: [
@@ -1750,11 +2633,7 @@ class _PreviewStudioViewState extends State<PreviewStudioView> {
             width: 180,
             decoration: BoxDecoration(
               color: isDark ? const Color(0xFF101622) : const Color(0xFFF1F5F9),
-              border: Border(
-                right: BorderSide(
-                  color: isDark ? const Color(0xFF233246) : const Color(0xFFD6DFEA),
-                ),
-              ),
+              border: Border(right: BorderSide(color: isDark ? const Color(0xFF233246) : const Color(0xFFD6DFEA))),
             ),
             child: ListView.builder(
               padding: const EdgeInsets.all(8),
@@ -1765,9 +2644,9 @@ class _PreviewStudioViewState extends State<PreviewStudioView> {
                 return Padding(
                   padding: const EdgeInsets.only(bottom: 8),
                   child: InkWell(
-                    onTap: () => setState(() => _currentPdfPage = idx),
+                    onTap: () => _jumpToPdfPage(idx),
                     child: Container(
-                      height: 120,
+                      height: 112,
                       padding: const EdgeInsets.all(6),
                       decoration: BoxDecoration(
                         color: isSel
@@ -1775,9 +2654,8 @@ class _PreviewStudioViewState extends State<PreviewStudioView> {
                             : (isDark ? const Color(0xFF141C2B) : Colors.white),
                         borderRadius: BorderRadius.circular(6),
                         border: Border.all(
-                          color: isSel ? primaryColor : (isDark ? Colors.white12 : Colors.black12),
-                          width: isSel ? 2 : 1,
-                        ),
+                            color: isSel ? primaryColor : (isDark ? Colors.white12 : Colors.black12),
+                            width: isSel ? 2 : 1),
                       ),
                       child: Column(
                         mainAxisAlignment: MainAxisAlignment.center,
@@ -1789,24 +2667,21 @@ class _PreviewStudioViewState extends State<PreviewStudioView> {
                                 child: Image.memory(
                                   thumbImgs.first,
                                   fit: BoxFit.contain,
+                                  cacheWidth: 240,
                                   errorBuilder: (ctx, err, stack) => const Icon(Icons.picture_as_pdf_rounded, size: 28),
                                 ),
                               ),
                             )
                           else
                             const Expanded(
-                              child: Center(
-                                child: Icon(Icons.description_rounded, size: 32, color: Colors.grey),
-                              ),
-                            ),
+                                child: Center(child: Icon(Icons.description_rounded, size: 28, color: Colors.grey))),
                           const SizedBox(height: 4),
                           Text(
                             'Page ${idx + 1}',
                             style: TextStyle(
-                              fontSize: 11,
-                              fontWeight: isSel ? FontWeight.bold : FontWeight.normal,
-                              color: isSel ? primaryColor : null,
-                            ),
+                                fontSize: 11,
+                                fontWeight: isSel ? FontWeight.bold : FontWeight.normal,
+                                color: isSel ? primaryColor : null),
                           ),
                         ],
                       ),
@@ -1817,180 +2692,122 @@ class _PreviewStudioViewState extends State<PreviewStudioView> {
             ),
           ),
         Expanded(
-          child: Column(
-            children: [
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-                color: isDark ? const Color(0xFF0F1520) : const Color(0xFFEAEEF3),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    IconButton(
-                      icon: const Icon(Icons.first_page_rounded, size: 18),
-                      tooltip: 'First Page',
-                      onPressed: currentPage > 0 ? () => setState(() => _currentPdfPage = 0) : null,
-                    ),
-                    IconButton(
-                      icon: const Icon(Icons.arrow_back_rounded, size: 18),
-                      tooltip: 'Previous Page',
-                      onPressed: currentPage > 0 ? () => setState(() => _currentPdfPage--) : null,
-                    ),
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 16),
-                      child: Text(
-                        'Page ${currentPage + 1} of $totalPages',
-                        style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
-                      ),
-                    ),
-                    IconButton(
-                      icon: const Icon(Icons.arrow_forward_rounded, size: 18),
-                      tooltip: 'Next Page',
-                      onPressed: currentPage + 1 < totalPages ? () => setState(() => _currentPdfPage++) : null,
-                    ),
-                    IconButton(
-                      icon: const Icon(Icons.last_page_rounded, size: 18),
-                      tooltip: 'Last Page',
-                      onPressed: currentPage + 1 < totalPages ? () => setState(() => _currentPdfPage = totalPages - 1) : null,
-                    ),
-                  ],
-                ),
-              ),
-              Expanded(
-                child: Container(
-                  color: canvasBgColor,
-                  child: SingleChildScrollView(
-                    padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
-                    child: Center(
-                      child: Container(
-                        constraints: BoxConstraints(
-                          maxWidth: 750 * _pdfZoom,
-                          minHeight: 900 * _pdfZoom,
-                        ),
-                        padding: EdgeInsets.symmetric(
-                          horizontal: 48 * _pdfZoom,
-                          vertical: 40 * _pdfZoom,
-                        ),
-                        decoration: BoxDecoration(
-                          color: pageBgColor,
-                          borderRadius: BorderRadius.circular(FileFusionRadii.md),
-                          boxShadow: [
-                            BoxShadow(
-                              color: Colors.black.withValues(alpha: isDark ? 0.35 : 0.08),
-                              blurRadius: 16,
-                              offset: const Offset(0, 4),
-                            ),
-                          ],
-                          border: Border.all(
-                            color: isDark ? const Color(0xFF243245) : const Color(0xFFE2E8F0),
+          child: Container(
+            color: canvasBgColor,
+            child: SelectionArea(
+              child: ListView.separated(
+                controller: _pdfScrollController,
+                padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
+                itemCount: totalPages,
+                separatorBuilder: (_, __) => const SizedBox(height: 20),
+                itemBuilder: (ctx, pageIndex) {
+                  final pageText = pageIndex < _pdfPages.length ? _pdfPages[pageIndex] : '';
+                  final pageImgs = _pdfPageImages[pageIndex] ?? [];
+
+                  return Center(
+                    child: Container(
+                      constraints: BoxConstraints(maxWidth: 760 * _pdfZoom, minHeight: 540 * _pdfZoom),
+                      padding: EdgeInsets.symmetric(horizontal: 48 * _pdfZoom, vertical: 36 * _pdfZoom),
+                      decoration: BoxDecoration(
+                        color: pageBgColor,
+                        borderRadius: BorderRadius.circular(FileFusionRadii.md),
+                        boxShadow: [
+                          BoxShadow(
+                            color: Colors.black.withValues(alpha: isDark ? 0.35 : 0.08),
+                            blurRadius: 14,
+                            offset: const Offset(0, 4),
                           ),
-                        ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                              children: [
-                                Text(
+                        ],
+                        border: Border.all(color: isDark ? const Color(0xFF243245) : const Color(0xFFE2E8F0)),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              Expanded(
+                                child: Text(
                                   _activeTitle,
                                   style: TextStyle(
                                     fontSize: 11 * _pdfZoom,
-                                    color: isDark ? FileFusionColors.darkTextSecondary : FileFusionColors.lightTextSecondary,
+                                    color: isDark
+                                        ? FileFusionColors.darkTextSecondary
+                                        : FileFusionColors.lightTextSecondary,
                                   ),
+                                  overflow: TextOverflow.ellipsis,
                                 ),
-                                Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                                  decoration: BoxDecoration(
-                                    color: primaryColor.withValues(alpha: 0.12),
-                                    borderRadius: BorderRadius.circular(4),
-                                  ),
-                                  child: Text(
-                                    'Page ${currentPage + 1}',
-                                    style: TextStyle(
-                                      fontSize: 11 * _pdfZoom,
-                                      fontWeight: FontWeight.bold,
-                                      color: primaryColor,
-                                    ),
-                                  ),
+                              ),
+                              Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                                decoration: BoxDecoration(
+                                  color: primaryColor.withValues(alpha: 0.12),
+                                  borderRadius: BorderRadius.circular(4),
                                 ),
-                              ],
-                            ),
-                            Divider(
-                              height: 24 * _pdfZoom,
-                              thickness: 1,
-                              color: isDark ? const Color(0xFF233246) : const Color(0xFFE2E8F0),
-                            ),
-                            if (currentPageImgs.isNotEmpty) ...[
-                              for (final imgBytes in currentPageImgs) ...[
-                                Padding(
-                                  padding: EdgeInsets.symmetric(vertical: 16 * _pdfZoom),
-                                  child: Center(
-                                    child: ClipRRect(
-                                      borderRadius: BorderRadius.circular(6),
-                                      child: Image.memory(
-                                        imgBytes,
-                                        fit: BoxFit.contain,
-                                        errorBuilder: (ctx, err, stack) => const SizedBox.shrink(),
-                                      ),
-                                    ),
-                                  ),
+                                child: Text(
+                                  'Page ${pageIndex + 1} / $totalPages',
+                                  style: TextStyle(
+                                      fontSize: 11 * _pdfZoom, fontWeight: FontWeight.bold, color: primaryColor),
                                 ),
-                              ],
+                              ),
                             ],
-                            if (currentPageText.isNotEmpty)
-                              SelectableText(
-                                currentPageText,
-                                style: TextStyle(
-                                  fontSize: 14 * _pdfZoom,
-                                  height: 1.65,
-                                  color: textColor,
-                                ),
-                              )
-                            else if (currentPageImgs.isEmpty)
+                          ),
+                          Divider(
+                              height: 22 * _pdfZoom,
+                              thickness: 1,
+                              color: isDark ? const Color(0xFF233246) : const Color(0xFFE2E8F0)),
+                          if (pageImgs.isNotEmpty)
+                            for (final imgBytes in pageImgs)
                               Padding(
-                                padding: EdgeInsets.symmetric(vertical: 60 * _pdfZoom),
+                                padding: EdgeInsets.symmetric(vertical: 14 * _pdfZoom),
                                 child: Center(
-                                  child: Column(
-                                    children: [
-                                      Icon(
-                                        Icons.document_scanner_rounded,
-                                        size: 48 * _pdfZoom,
-                                        color: primaryColor.withValues(alpha: 0.6),
-                                      ),
-                                      const SizedBox(height: 16),
-                                      Text(
-                                        'Page ${currentPage + 1} contains vector artwork or scanned content',
-                                        style: TextStyle(
-                                          fontWeight: FontWeight.w600,
-                                          fontSize: 14 * _pdfZoom,
-                                          color: textColor,
-                                        ),
-                                      ),
-                                      const SizedBox(height: 8),
-                                      Text(
-                                        'Use OCR Studio to extract searchable text layers, or open in system reader.',
-                                        style: TextStyle(
-                                          fontSize: 12 * _pdfZoom,
-                                          color: isDark ? FileFusionColors.darkTextSecondary : FileFusionColors.lightTextSecondary,
-                                        ),
-                                      ),
-                                      const SizedBox(height: 20),
-                                      ElevatedButton.icon(
-                                        icon: const Icon(Icons.document_scanner_rounded, size: 16),
-                                        label: const Text('Run OCR in OCR Studio'),
-                                        onPressed: () => widget.onNavigateStudio?.call(StudioDestination.ocr),
-                                      ),
-                                    ],
+                                  child: ClipRRect(
+                                    borderRadius: BorderRadius.circular(6),
+                                    child: Image.memory(
+                                      imgBytes,
+                                      fit: BoxFit.contain,
+                                      cacheWidth: 900,
+                                      errorBuilder: (ctx, err, stack) => const SizedBox.shrink(),
+                                    ),
                                   ),
                                 ),
                               ),
-                          ],
-                        ),
+                          if (pageText.isNotEmpty)
+                            Text(
+                              pageText,
+                              style: TextStyle(fontSize: 14 * _pdfZoom, height: 1.65, color: textColor),
+                            )
+                          else if (pageImgs.isEmpty)
+                            Padding(
+                              padding: EdgeInsets.symmetric(vertical: 48 * _pdfZoom),
+                              child: Center(
+                                child: Column(
+                                  children: [
+                                    Icon(Icons.document_scanner_rounded,
+                                        size: 42 * _pdfZoom, color: primaryColor.withValues(alpha: 0.6)),
+                                    const SizedBox(height: 12),
+                                    Text(
+                                      'Page ${pageIndex + 1} contains vector graphics or scanned content',
+                                      style: TextStyle(
+                                          fontWeight: FontWeight.w600, fontSize: 13 * _pdfZoom, color: textColor),
+                                    ),
+                                    const SizedBox(height: 8),
+                                    ElevatedButton.icon(
+                                      icon: const Icon(Icons.document_scanner_rounded, size: 15),
+                                      label: const Text('Run OCR in OCR Studio', style: TextStyle(fontSize: 12)),
+                                      onPressed: () => widget.onNavigateStudio?.call(StudioDestination.ocr),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                        ],
                       ),
                     ),
-                  ),
-                ),
+                  );
+                },
               ),
-            ],
+            ),
           ),
         ),
       ],
@@ -2021,103 +2838,8 @@ class _PreviewStudioViewState extends State<PreviewStudioView> {
             ],
           ),
           const SizedBox(height: FileFusionSpacing.lg),
-          Container(
-            padding: const EdgeInsets.all(FileFusionSpacing.md),
-            decoration: BoxDecoration(
-              color: isDark ? const Color(0xFF131B26) : const Color(0xFFF1F5F9),
-              borderRadius: BorderRadius.circular(FileFusionRadii.md),
-              border: Border.all(color: isDark ? const Color(0xFF233246) : const Color(0xFFD6DFEA)),
-            ),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Visual Rendering & Page Actions',
-                        style: Theme.of(context).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.bold),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        'Open in your preferred desktop PDF reader for full layout or process in PDF Studio.',
-                        style: TextStyle(
-                          fontSize: 12,
-                          color: isDark ? FileFusionColors.darkTextSecondary : FileFusionColors.lightTextSecondary,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                if (_activePath != null && widget.onOpenFile != null)
-                  ElevatedButton.icon(
-                    icon: const Icon(Icons.open_in_new_rounded, size: 16),
-                    label: const Text('Open System PDF Reader'),
-                    onPressed: () => widget.onOpenFile?.call(_activePath!),
-                  ),
-                const SizedBox(width: FileFusionSpacing.sm),
-                OutlinedButton.icon(
-                  icon: const Icon(Icons.picture_as_pdf_rounded, size: 16),
-                  label: const Text('PDF Studio (Resize/DPI)'),
-                  onPressed: () => widget.onNavigateStudio?.call(StudioDestination.pdf),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: FileFusionSpacing.xl),
-          if (_pdfPages.isNotEmpty) ...[
-            Row(
-              children: [
-                Text(
-                  'Extracted Page Content',
-                  style: Theme.of(context).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.bold),
-                ),
-                const Spacer(),
-                IconButton(
-                  icon: const Icon(Icons.arrow_back_rounded, size: 16),
-                  onPressed: _currentPdfPage > 0 ? () => setState(() => _currentPdfPage--) : null,
-                ),
-                Text(
-                  'Page ${_currentPdfPage + 1} of ${_pdfPages.length}',
-                  style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
-                ),
-                IconButton(
-                  icon: const Icon(Icons.arrow_forward_rounded, size: 16),
-                  onPressed: _currentPdfPage + 1 < _pdfPages.length ? () => setState(() => _currentPdfPage++) : null,
-                ),
-              ],
-            ),
-            const SizedBox(height: FileFusionSpacing.sm),
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.all(FileFusionSpacing.lg),
-              decoration: BoxDecoration(
-                color: isDark ? const Color(0xFF141C2B) : Colors.white,
-                borderRadius: BorderRadius.circular(FileFusionRadii.md),
-                border: Border.all(color: isDark ? const Color(0xFF243245) : const Color(0xFFE2E8F0)),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withValues(alpha: isDark ? 0.3 : 0.05),
-                    blurRadius: 12,
-                    offset: const Offset(0, 4),
-                  ),
-                ],
-              ),
-              child: SelectableText(
-                _pdfPages[_currentPdfPage],
-                style: TextStyle(
-                  fontSize: 14,
-                  height: 1.6,
-                  color: isDark ? const Color(0xFFE2E8F0) : const Color(0xFF1E293B),
-                ),
-              ),
-            ),
-            const SizedBox(height: FileFusionSpacing.xl),
-          ],
-          Text(
-            'PDF Document Health & Structure',
-            style: Theme.of(context).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.bold),
-          ),
+          Text('PDF Document Health & Structure',
+              style: Theme.of(context).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.bold)),
           const SizedBox(height: FileFusionSpacing.sm),
           Container(
             padding: const EdgeInsets.all(FileFusionSpacing.md),
@@ -2133,15 +2855,15 @@ class _PreviewStudioViewState extends State<PreviewStudioView> {
                     'Security / Encryption', _isEncrypted ? 'Password Protected' : 'Unencrypted (Open Access)'),
                 _buildInfoRow(
                     'Fast Web View Linearization', _isLinearized ? 'Yes (Optimized)' : 'No (Requires Full Download)'),
-                _buildInfoRow('Internal Raster Images', '$_pdfImageCount objects found in trailer streams'),
+                _buildInfoRow('Extracted Text Streams', '${_pdfPages.length} text page blocks decoded'),
+                _buildInfoRow('Internal Raster Images',
+                    '$_pdfImageCount image objects (${_pdfExtractedImages.length} JPEG streams rendered)'),
               ],
             ),
           ),
           const SizedBox(height: FileFusionSpacing.xl),
-          Text(
-            'Extracted Raw Text Stream',
-            style: Theme.of(context).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.bold),
-          ),
+          Text('Complete Extracted Text Stream',
+              style: Theme.of(context).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.bold)),
           const SizedBox(height: FileFusionSpacing.sm),
           Container(
             width: double.infinity,
@@ -2154,11 +2876,7 @@ class _PreviewStudioViewState extends State<PreviewStudioView> {
               _pdfExtractedText.isNotEmpty
                   ? _pdfExtractedText
                   : '(No uncompressed body text extracted; document may be scanned or compressed)',
-              style: TextStyle(
-                fontFamily: 'monospace',
-                fontSize: 12,
-                color: isDark ? Colors.white70 : Colors.black87,
-              ),
+              style: TextStyle(fontFamily: 'monospace', fontSize: 12, color: isDark ? Colors.white70 : Colors.black87),
             ),
           ),
         ],
@@ -2167,9 +2885,10 @@ class _PreviewStudioViewState extends State<PreviewStudioView> {
   }
 
   // ==========================================================================
-  // TEXT & CODE VIEWER
+  // TEXT, MARKDOWN, HTML & CODE FULL-DOCUMENT VIEWER
   // ==========================================================================
   Widget _buildTextView(BuildContext context, bool isDark, Color primaryColor) {
+    final isRichMarkup = ['html', 'htm', 'md', 'markdown'].contains(_fileExtension);
     final filteredLines = _searchFilter.isEmpty
         ? _textLines
         : _textLines.where((l) => l.toLowerCase().contains(_searchFilter.toLowerCase())).toList();
@@ -2198,6 +2917,14 @@ class _PreviewStudioViewState extends State<PreviewStudioView> {
               const SizedBox(width: 12),
               Text('${filteredLines.length} lines • ${_textContent.length} chars'),
               const Spacer(),
+              if (isRichMarkup) ...[
+                FilterChip(
+                  label: Text(_markupVisualView ? 'Visual View' : 'Raw Source'),
+                  selected: _markupVisualView,
+                  onSelected: (val) => setState(() => _markupVisualView = val),
+                ),
+                const SizedBox(width: 8),
+              ],
               FilterChip(
                 label: const Text('Wrap Lines'),
                 selected: _wrapLines,
@@ -2207,44 +2934,174 @@ class _PreviewStudioViewState extends State<PreviewStudioView> {
           ),
         ),
         Expanded(
-          child: Container(
-            color: isDark ? const Color(0xFF0D121C) : const Color(0xFFF9FBFC),
-            child: ListView.builder(
-              padding: const EdgeInsets.all(16),
-              itemCount: filteredLines.length,
-              itemBuilder: (ctx, idx) {
-                final line = filteredLines[idx];
-                return Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    SizedBox(
-                      width: 44,
-                      child: Text(
-                        '${idx + 1}',
-                        style: TextStyle(
-                          fontFamily: 'monospace',
-                          fontSize: 12,
-                          color: isDark ? Colors.white30 : Colors.black26,
+          child: isRichMarkup && _markupVisualView
+              ? _buildMarkupVisualSheet(isDark, primaryColor)
+              : Container(
+                  color: isDark ? const Color(0xFF0D121C) : const Color(0xFFF9FBFC),
+                  child: _wrapLines
+                      ? ListView.builder(
+                          padding: const EdgeInsets.all(16),
+                          itemCount: filteredLines.length,
+                          itemBuilder: (ctx, idx) {
+                            final line = filteredLines[idx];
+                            return Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                SizedBox(
+                                  width: 48,
+                                  child: Text(
+                                    '${idx + 1}',
+                                    style: TextStyle(
+                                        fontFamily: 'monospace',
+                                        fontSize: 12,
+                                        color: isDark ? Colors.white30 : Colors.black26),
+                                  ),
+                                ),
+                                Expanded(
+                                  child: SelectableText(
+                                    line,
+                                    style: TextStyle(
+                                      fontFamily: 'monospace',
+                                      fontSize: 12,
+                                      color: isDark ? const Color(0xFFD0D7DE) : const Color(0xFF24292F),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            );
+                          },
+                        )
+                      : LayoutBuilder(
+                          builder: (ctx, constraints) {
+                            var maxChars = 80;
+                            for (final l in filteredLines) {
+                              if (l.length > maxChars) maxChars = l.length;
+                            }
+                            final contentWidth = math.max(constraints.maxWidth, maxChars * 14.0 + 120);
+                            return SingleChildScrollView(
+                              scrollDirection: Axis.horizontal,
+                              child: SizedBox(
+                                width: contentWidth,
+                                child: ListView.builder(
+                                  padding: const EdgeInsets.all(16),
+                                  itemCount: filteredLines.length,
+                                  itemBuilder: (ctx, idx) {
+                                    final line = filteredLines[idx];
+                                    return Row(
+                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      children: [
+                                        SizedBox(
+                                          width: 48,
+                                          child: Text(
+                                            '${idx + 1}',
+                                            style: TextStyle(
+                                                fontFamily: 'monospace',
+                                                fontSize: 12,
+                                                color: isDark ? Colors.white30 : Colors.black26),
+                                          ),
+                                        ),
+                                        Expanded(
+                                          child: SelectableText(
+                                            line,
+                                            maxLines: 1,
+                                            style: TextStyle(
+                                              fontFamily: 'monospace',
+                                              fontSize: 12,
+                                              color: isDark ? const Color(0xFFD0D7DE) : const Color(0xFF24292F),
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                    );
+                                  },
+                                ),
+                              ),
+                            );
+                          },
                         ),
-                      ),
-                    ),
-                    Expanded(
-                      child: SelectableText(
-                        line,
-                        style: TextStyle(
-                          fontFamily: 'monospace',
-                          fontSize: 12,
-                          color: isDark ? const Color(0xFFD0D7DE) : const Color(0xFF24292F),
-                        ),
-                      ),
-                    ),
-                  ],
-                );
-              },
-            ),
-          ),
+                ),
         ),
       ],
+    );
+  }
+
+  Widget _buildMarkupVisualSheet(bool isDark, Color primaryColor) {
+    final pageBgColor = isDark ? const Color(0xFF141C2B) : Colors.white;
+    final textColor = isDark ? const Color(0xFFE2E8F0) : const Color(0xFF1E293B);
+    final canvasBgColor = isDark ? const Color(0xFF0C101A) : const Color(0xFFE2E8F0);
+
+    List<Widget> bodyWidgets;
+    if (_fileExtension == 'html' || _fileExtension == 'htm') {
+      bodyWidgets = _parseHtmlToWidgets(_textContent, textColor, pageBgColor, primaryColor, isDark);
+    } else {
+      // Markdown visual sheet
+      bodyWidgets = _textLines.map((line) {
+        final trimmed = line.trim();
+        if (trimmed.startsWith('# ')) {
+          return Padding(
+            padding: const EdgeInsets.only(top: 18, bottom: 8),
+            child: Text(trimmed.substring(2),
+                style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: primaryColor)),
+          );
+        }
+        if (trimmed.startsWith('## ')) {
+          return Padding(
+            padding: const EdgeInsets.only(top: 14, bottom: 6),
+            child: Text(trimmed.substring(3),
+                style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: textColor)),
+          );
+        }
+        if (trimmed.startsWith('### ')) {
+          return Padding(
+            padding: const EdgeInsets.only(top: 12, bottom: 4),
+            child: Text(trimmed.substring(4),
+                style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600, color: textColor)),
+          );
+        }
+        if (trimmed.startsWith('- ') || trimmed.startsWith('* ')) {
+          return Padding(
+            padding: const EdgeInsets.only(left: 16, top: 2, bottom: 2),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('•  ', style: TextStyle(color: primaryColor, fontWeight: FontWeight.bold)),
+                Expanded(
+                    child: Text(trimmed.substring(2), style: TextStyle(fontSize: 15, height: 1.6, color: textColor))),
+              ],
+            ),
+          );
+        }
+        if (trimmed == '---' || trimmed == '***') {
+          return Divider(height: 28, color: textColor.withValues(alpha: 0.2));
+        }
+        return Padding(
+          padding: const EdgeInsets.symmetric(vertical: 2),
+          child: Text(line, style: TextStyle(fontSize: 15, height: 1.6, color: textColor)),
+        );
+      }).toList();
+    }
+
+    return Container(
+      color: canvasBgColor,
+      child: SelectionArea(
+        child: ListView(
+          padding: const EdgeInsets.all(24),
+          children: [
+            Center(
+              child: Container(
+                constraints: const BoxConstraints(maxWidth: 820),
+                padding: const EdgeInsets.symmetric(horizontal: 48, vertical: 36),
+                decoration: BoxDecoration(
+                  color: pageBgColor,
+                  borderRadius: BorderRadius.circular(FileFusionRadii.md),
+                  border: Border.all(color: isDark ? const Color(0xFF243245) : const Color(0xFFE2E8F0)),
+                ),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: bodyWidgets),
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 
@@ -2263,9 +3120,7 @@ class _PreviewStudioViewState extends State<PreviewStudioView> {
           Text('Compressed Size: ${(_byteSize / 1024).toStringAsFixed(1)} KB'),
           const SizedBox(height: FileFusionSpacing.lg),
           ElevatedButton.icon(
-            onPressed: () {
-              widget.onNavigateStudio?.call(StudioDestination.archive);
-            },
+            onPressed: () => widget.onNavigateStudio?.call(StudioDestination.archive),
             icon: const Icon(Icons.unarchive_rounded),
             label: const Text('Inspect & Extract in Archive Studio'),
           ),
@@ -2286,9 +3141,7 @@ class _PreviewStudioViewState extends State<PreviewStudioView> {
           Text('File Size: ${(_byteSize / 1024).toStringAsFixed(1)} KB'),
           const SizedBox(height: FileFusionSpacing.lg),
           ElevatedButton.icon(
-            onPressed: () {
-              widget.onNavigateStudio?.call(StudioDestination.intelligence);
-            },
+            onPressed: () => widget.onNavigateStudio?.call(StudioDestination.intelligence),
             icon: const Icon(Icons.analytics_rounded),
             label: const Text('Analyze in File Intelligence Studio'),
           ),
@@ -2317,23 +3170,15 @@ class _PreviewStudioViewState extends State<PreviewStudioView> {
                   child: Text(
                     label,
                     style: TextStyle(
-                      fontSize: 11,
-                      color: isDark ? FileFusionColors.darkTextSecondary : FileFusionColors.lightTextSecondary,
-                    ),
+                        fontSize: 11,
+                        color: isDark ? FileFusionColors.darkTextSecondary : FileFusionColors.lightTextSecondary),
                     overflow: TextOverflow.ellipsis,
                   ),
                 ),
               ],
             ),
             const SizedBox(height: FileFusionSpacing.xs),
-            Text(
-              value,
-              style: TextStyle(
-                fontSize: 18,
-                fontWeight: FontWeight.bold,
-                color: color,
-              ),
-            ),
+            Text(value, style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: color)),
           ],
         ),
       ),
@@ -2346,19 +3191,8 @@ class _PreviewStudioViewState extends State<PreviewStudioView> {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          SizedBox(
-            width: 220,
-            child: Text(
-              key,
-              style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
-            ),
-          ),
-          Expanded(
-            child: Text(
-              value,
-              style: const TextStyle(fontSize: 13),
-            ),
-          ),
+          SizedBox(width: 220, child: Text(key, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13))),
+          Expanded(child: Text(value, style: const TextStyle(fontSize: 13))),
         ],
       ),
     );
@@ -2386,9 +3220,37 @@ class _DocxElement {
     required this.type,
     required this.text,
     this.imageKey,
+    this.tableRows,
   });
 
   final String type;
   final String text;
   final String? imageKey;
+  final List<List<String>>? tableRows;
+}
+
+class _PptxSlide {
+  const _PptxSlide({
+    required this.index,
+    required this.title,
+    required this.bullets,
+    required this.images,
+    this.notes = '',
+  });
+
+  final int index;
+  final String title;
+  final List<String> bullets;
+  final List<Uint8List> images;
+  final String notes;
+}
+
+class _SpreadsheetSheet {
+  const _SpreadsheetSheet({
+    required this.name,
+    required this.rows,
+  });
+
+  final String name;
+  final List<List<String>> rows;
 }

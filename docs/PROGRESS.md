@@ -9,12 +9,29 @@
 
 - **Stage:** Stage 12 — Release & Distribution (`v1.0-GA`)
 - **Phase:** Phase 12.2 — Post-GA Production Hardening & High-Fidelity Studio Overhaul
-- **Subphase:** `12.2.4` — High-Fidelity PDF ↔ EPUB ↔ Word Image & Style Preservation, In-App Visual Preview Sheets, and Cross-Platform Responsive Shell (`FR-DOC-003`, `FR-UI-001`, `PLAT-AND`, `PLAT-DESK`)
-- **Status:** `COMPLETE` (Stage 12 Complete, Subphase 12.2.4 Certified Production Ready)
+- **Subphase:** `12.2.5` — Real-Time Streaming Job Progress Toast, Streamlined Color-Coded Jobs Studio, and Full-Document Continuous Multi-Format Readers (`FR-JOB-001`, `FR-UI-001`, `FR-DOC-003`)
+- **Status:** `COMPLETE` (Stage 12 Complete, Subphase 12.2.5 Certified Production Ready)
 
 ---
 
 ## Subphase Execution Log
+
+### Subphase 12.2.5 — Real-Time Streaming Job Progress Toast, Streamlined Color-Coded Jobs Studio, and Full-Document Continuous Multi-Format Readers (`FR-JOB-001`, `FR-UI-001`, `FR-DOC-003`)
+
+| **Field** | **Detail** |
+| :--- | :--- |
+| **Stage** | Stage 12 — Release & Distribution (`v1.0-GA`) |
+| **Phase** | Phase 12.2 — Post-GA Production Hardening & High-Fidelity Studio Overhaul |
+| **Subphase** | `12.2.5` — Real-Time Streaming Job Progress Toast, Streamlined Color-Coded Jobs Studio, and Full-Document Continuous Multi-Format Readers (`FR-JOB-001`, `FR-UI-001`, `FR-DOC-003`) |
+| **Status** | `COMPLETE` (Certified Production Ready) |
+| **Assigned Agents** | Agent 5 (Flutter Engineer), Agent 7 (UI/UX Designer), Agent 8 (QA & Automation Engineer), Agent 12 (Independent Reviewer) |
+| **Planned Maximum Duration** | 3 hours |
+| **Actual Duration** | ~35 minutes |
+| **Acceptance Criteria** | 1. Replace intrusive full-width top job banner with a sleek bottom-right floating toast (`DesktopProgressBanner`) that auto-dismisses 5s after completion, streams live 250ms progress updates (`cli_bridge.dart`) so percentages advance dynamically beyond 0%, and supports simultaneous multi-job tracking (`_batchSubs`, `FileFusionCoreController.submitBatch`).<br>2. Overhaul `JobsStudioView` into a unified, streamlined, responsive job list displaying a progress bar and live % on every row with clear color-coded statuses (**Green** = Success, **Amber** = In Progress/Optimal Warning, **Red** = Failed/Cancelled).<br>3. Upgrade `PreviewStudioView` into a continuous full-document scrollable reader across all supported formats: continuous scrollable EPUB reading without interrupting "Next Chapter" buttons, full-stream PDF parsing without 50-stream truncation, Central Directory + Local Header ZIP extraction, DOCX image-relationship & table rendering, new native PowerPoint (`PPTX`/`ODP`) slide deck reader and Spreadsheet (`XLSX`/`ODS`) multi-sheet viewer, Markdown/HTML visual toggle, and functional horizontal scrolling when `Wrap Lines` is disabled.<br>4. Pass all static analysis, formatting, UI, Desktop, Mobile, and regression test suites with zero overflows. |
+| **Test Results** | `dart format --line-length=120 packages/filefusion_ui apps/desktop`: PASS (0 diffs); `flutter analyze packages/filefusion_ui apps/desktop apps/mobile`: PASS (0 issues); `packages/filefusion_ui` tests: PASS (53/53 passed); `apps/desktop` tests: PASS (11/11 passed); `apps/mobile` tests: PASS (6/6 passed); Agent 12 Independent Review: **PASS** (0 defects, contract verified). |
+| **Files Changed** | `apps/desktop/lib/src/{cli_bridge.dart,desktop_progress_banner.dart,desktop_shell_host.dart}`, `packages/filefusion_ui/lib/src/{controllers/filefusion_controller.dart,shell/filefusion_shell.dart,studios/jobs_studio_view.dart,studios/preview_studio_view.dart}`, `packages/filefusion_ui/test/jobs_and_preview_test.dart`, `docs/PROGRESS.md`, `TODO.md`, `CHANGELOG.md` |
+| **Commit Reference** | Pending commit |
+| **Outstanding Issues** | None |
 
 ### Subphase 12.2.4 — High-Fidelity PDF ↔ EPUB ↔ Word Image & Style Preservation, In-App Visual Preview Sheets, and Cross-Platform Responsive Shell (`FR-DOC-003`, `FR-UI-001`, `PLAT-AND`, `PLAT-DESK`)
 

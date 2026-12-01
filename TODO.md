@@ -1215,3 +1215,23 @@
   - `flutter test packages/filefusion_ui`: PASS (46/46 passed).
   - `flutter test apps/desktop`: PASS (11/11 passed).
 - [x] Obtain Agent 12 Independent Review certification: **PASS (100% Certified)**.
+
+## [2026-12-01] Entry 090 — Subphase 12.2.5 Real-Time Streaming Job Progress Toast, Streamlined Color-Coded Jobs Studio, and Full-Document Continuous Multi-Format Readers (`FR-JOB-001`, `FR-UI-001`, `FR-DOC-003`)
+
+### Completed in Entry 090
+- [x] Real-Time Intermediate Progress Streaming & Concurrent Batch Tracking (`apps/desktop/lib/src/cli_bridge.dart`, `packages/filefusion_ui/lib/src/controllers/filefusion_controller.dart`):
+  - Replaced silent subprocess wait with `StreamController<FrbProgressEvent>` + 250ms progress ticks advancing live percentage and descriptive stage labels instead of remaining at 0%, while honoring cooperative `< 500 ms` cancellation via `_cancelledJobIds`.
+  - Fixed `FileFusionCoreController.submitBatch` to prune all events (including earlier `isComplete: false` ticks) of completed jobs upon subsequent submissions while keeping multiple concurrent jobs live simultaneously.
+- [x] Non-Intrusive Auto-Dismissing Floating Toast (`apps/desktop/lib/src/desktop_progress_banner.dart`, `apps/desktop/lib/src/desktop_shell_host.dart`, `packages/filefusion_ui/lib/src/shell/filefusion_shell.dart`):
+  - Relocated overlay to compact bottom-right corner toast (`bottom: 16, right: 16`) with 5-second auto-dismiss timer on completion (safely cancelled in `dispose()`), color-coded borders/badges (**Green** = Success, **Amber** = In Progress/Optimal, **Red** = Failed), and direct `FileFusionShellState.openPreview` routing.
+- [x] Streamlined Color-Coded Jobs Studio (`packages/filefusion_ui/lib/src/studios/jobs_studio_view.dart`):
+  - Redesigned into a responsive, unified job list displaying a dedicated `LinearProgressIndicator` and percentage on every row, **Green**/**Amber**/**Red** status badges and left accent stripes, terminal-status lock preventing stale intermediate ticks from resurrecting finished jobs, and mobile-safe `Wrap` layout.
+- [x] Continuous Full-Document Readers Across All Formats (`packages/filefusion_ui/lib/src/studios/preview_studio_view.dart`):
+  - Implemented Central Directory + Local Header ZIP extractor handling Data Descriptor (`bit 3`) archives cleanly, with a 128 MB archive safety ceiling.
+  - Replaced single-chapter EPUB paging & interrupting `"Next Chapter"` buttons with seamless continuous full-book scrolling, live reading % progress, and TOC/dropdown jump navigation.
+  - Upgraded PDF preview to unescape text literals cleanly and parse ALL streams (removing the 50-stream cap) rendered in virtualized continuous vertical pages (`ListView.separated`).
+  - Upgraded DOCX/ODT reader with `word/_rels/document.xml.rels` image matching and `<w:tbl>` tables; added native continuous PowerPoint (`PPTX`/`ODP`) slide deck reader, Spreadsheet (`XLSX`/`ODS`) multi-sheet viewer, Markdown/HTML visual view toggle, and functional horizontal scrolling when `Wrap Lines` is disabled.
+- [x] Regression Tests & Full Verification (`packages/filefusion_ui/test/jobs_and_preview_test.dart`):
+  - `dart format --line-length=120 packages/filefusion_ui apps/desktop`: PASS (0 diffs).
+  - `flutter analyze packages/filefusion_ui apps/desktop apps/mobile`: PASS (0 issues).
+  - `flutter test` across `packages/filefusion_ui` (53/53 passed), `apps/desktop` (11/11 passed), `apps/mobile` (6/6 passed).

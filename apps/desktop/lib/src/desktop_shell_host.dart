@@ -1,12 +1,13 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:math' as math;
 import 'package:file_picker/file_picker.dart';
 import 'package:filefusion_ui/filefusion_ui.dart';
 import 'package:flutter/material.dart';
 import 'desktop_progress_banner.dart';
 
 /// Desktop-specific shell host wiring native desktop interactions, file intake,
-/// real-time batch queue progress, and `< 500 ms` cancellation (`PLAT-WIN`, `PLAT-LIN`, `PLAT-MAC`).
+/// real-time concurrent batch queue progress, and `< 500 ms` cancellation (`PLAT-WIN`, `PLAT-LIN`, `PLAT-MAC`).
 class FileFusionDesktopHome extends StatefulWidget {
   const FileFusionDesktopHome({super.key, required this.themeController, required this.coreController});
 
@@ -18,7 +19,10 @@ class FileFusionDesktopHome extends StatefulWidget {
 }
 
 class _FileFusionDesktopHomeState extends State<FileFusionDesktopHome> {
-  StreamSubscription<FrbProgressEvent>? _batchSub;
+  final GlobalKey<FileFusionShellState> _shellKey = GlobalKey<FileFusionShellState>();
+  final Map<String, StreamSubscription<FrbProgressEvent>> _batchSubs = {};
+  Timer? _autoDismissTimer;
+
   String? _activeJobId;
   double _progressFraction = 0.0;
   String _currentStage = '';
@@ -30,8 +34,22 @@ class _FileFusionDesktopHomeState extends State<FileFusionDesktopHome> {
 
   @override
   void dispose() {
-    _batchSub?.cancel();
+    _autoDismissTimer?.cancel();
+    for (final sub in _batchSubs.values) {
+      sub.cancel();
+    }
+    _batchSubs.clear();
     super.dispose();
+  }
+
+  void _scheduleAutoDismiss(String completedJobId) {
+    _autoDismissTimer?.cancel();
+    _autoDismissTimer = Timer(const Duration(seconds: 5), () {
+      if (!mounted) return;
+      if (_activeJobId == completedJobId && _isJobComplete && _activeError == null) {
+        _handleDismissBanner();
+      }
+    });
   }
 
   Future<void> _handleBrowseFiles() async {
@@ -70,10 +88,9 @@ class _FileFusionDesktopHomeState extends State<FileFusionDesktopHome> {
   }
 
   void _handleActionTriggered(String action) {
-    // Cancel any previous stream
-    _batchSub?.cancel();
+    _autoDismissTimer?.cancel();
 
-    final jobId = 'job_${DateTime.now().millisecondsSinceEpoch}';
+    final jobId = 'job_${DateTime.now().microsecondsSinceEpoch}';
     final sources = widget.coreController.inspections.isNotEmpty
         ? widget.coreController.inspections.map((i) => i.path).toList()
         : ['C:/Users/daya/Documents/quarterly_report.pdf'];
@@ -82,8 +99,8 @@ class _FileFusionDesktopHomeState extends State<FileFusionDesktopHome> {
 
     setState(() {
       _activeJobId = jobId;
-      _progressFraction = 0.0;
-      _currentStage = 'Initializing';
+      _progressFraction = 0.05;
+      _currentStage = 'Initializing...';
       _currentItem = sources.first;
       _lastOutputPath = null;
       _isJobComplete = false;
@@ -92,68 +109,94 @@ class _FileFusionDesktopHomeState extends State<FileFusionDesktopHome> {
     });
 
     final stream = widget.coreController.submitBatch(request);
-    _batchSub = stream.listen(
+    late final StreamSubscription<FrbProgressEvent> sub;
+    sub = stream.listen(
       (event) {
-        setState(() {
-          _progressFraction = event.fractionComplete;
-          _currentStage = event.stage;
-          _currentItem = event.currentPath;
-          if (event.error != null) {
-            _activeError = event.error;
-          }
-          if (event.outputPath != null && event.outputPath!.isNotEmpty) {
-            _lastOutputPath = event.outputPath;
-          }
-          if (event.stage.toLowerCase().contains('retained') || event.stage.toLowerCase().contains('optimal')) {
-            _isNoOp = true;
-          }
-          if (event.isComplete) {
-            _isJobComplete = true;
-          }
-        });
+        if (!mounted) return;
+        // Track the newest/current toast job for floating toast updates
+        if (_activeJobId == jobId || _activeJobId == null) {
+          setState(() {
+            _activeJobId = jobId;
+            _progressFraction = event.fractionComplete;
+            _currentStage = event.stage;
+            _currentItem = event.currentPath;
+            if (event.error != null) {
+              _activeError = event.error;
+            }
+            if (event.outputPath != null && event.outputPath!.isNotEmpty) {
+              _lastOutputPath = event.outputPath;
+            }
+            if (event.stage.toLowerCase().contains('retained') || event.stage.toLowerCase().contains('optimal')) {
+              _isNoOp = true;
+            }
+            if (event.isComplete) {
+              _isJobComplete = true;
+              if (_activeError == null) {
+                _scheduleAutoDismiss(jobId);
+              }
+            }
+          });
+        }
       },
       onDone: () {
-        setState(() {
-          _isJobComplete = true;
-          _progressFraction = 1.0;
-          if (_currentStage == 'Initializing' ||
-              (!_currentStage.contains('Completed') &&
-                  !_currentStage.toLowerCase().contains('retained') &&
-                  !_currentStage.toLowerCase().contains('error') &&
-                  !_currentStage.toLowerCase().contains('failed'))) {
-            _currentStage = 'Completed Successfully';
+        _batchSubs.remove(jobId);
+        if (!mounted) return;
+        if (_activeJobId == jobId) {
+          setState(() {
+            _isJobComplete = true;
+            _progressFraction = 1.0;
+            if (_currentStage == 'Initializing...' ||
+                (!_currentStage.contains('Completed') &&
+                    !_currentStage.toLowerCase().contains('retained') &&
+                    !_currentStage.toLowerCase().contains('error') &&
+                    !_currentStage.toLowerCase().contains('failed'))) {
+              _currentStage = 'Completed Successfully';
+            }
+          });
+          if (_activeError == null) {
+            _scheduleAutoDismiss(jobId);
           }
-        });
+        }
       },
       onError: (err) {
-        setState(() {
-          _activeError = FrbError(code: 'FF-ERR-STREAM', message: err.toString());
-          _currentStage = 'Failed: $err';
-          _isJobComplete = true;
-        });
+        _batchSubs.remove(jobId);
+        if (!mounted) return;
+        if (_activeJobId == jobId) {
+          setState(() {
+            _activeError = FrbError(code: 'FF-ERR-STREAM', message: err.toString());
+            _currentStage = 'Failed: $err';
+            _isJobComplete = true;
+          });
+        }
       },
       cancelOnError: true,
     );
+    _batchSubs[jobId] = sub;
   }
 
   Future<void> _handleCancelJob([String? specificJobId]) async {
     final targetId = specificJobId ?? _activeJobId;
     if (targetId != null) {
       await widget.coreController.cancelActiveJob(targetId);
+      final sub = _batchSubs.remove(targetId);
+      await sub?.cancel();
       if (targetId == _activeJobId) {
-        await _batchSub?.cancel();
-        setState(() {
-          _activeJobId = null;
-          _isJobComplete = false;
-          _lastOutputPath = null;
-          _activeError = null;
-          _isNoOp = false;
-        });
+        _autoDismissTimer?.cancel();
+        if (mounted) {
+          setState(() {
+            _activeJobId = null;
+            _isJobComplete = false;
+            _lastOutputPath = null;
+            _activeError = null;
+            _isNoOp = false;
+          });
+        }
       }
     }
   }
 
   void _handleDismissBanner() {
+    _autoDismissTimer?.cancel();
     setState(() {
       _activeJobId = null;
       _isJobComplete = false;
@@ -192,12 +235,8 @@ class _FileFusionDesktopHomeState extends State<FileFusionDesktopHome> {
 
   void _handlePreviewFile(String? path) {
     if (path == null || path.isEmpty) return;
-    FilePreviewModal.show(
-      context,
-      filePath: path,
-      onOpenFile: () => _handleOpenFile(path),
-      onShowInFolder: () => _handleShowInFolder(path),
-    );
+    _shellKey.currentState?.openPreview(path);
+    _handleDismissBanner();
   }
 
   @override
@@ -240,10 +279,13 @@ class _FileFusionDesktopHomeState extends State<FileFusionDesktopHome> {
             ),
         ];
 
+        final maxToastWidth = math.min(420.0, math.max(280.0, MediaQuery.of(context).size.width - 32));
+
         return Stack(
           children: [
-            // Standard 14-Studio Shell
+            // Standard Responsive Studio Shell
             FileFusionShell(
+              key: _shellKey,
               isCoreReady: widget.coreController.isInitialized,
               inspectedFiles: widget.coreController.inspections,
               onBrowseFiles: _handleBrowseFiles,
@@ -258,29 +300,30 @@ class _FileFusionDesktopHomeState extends State<FileFusionDesktopHome> {
               onOpenFile: _handleOpenFile,
               onShowInFolder: _handleShowInFolder,
               onClearHistory: widget.coreController.clearHistory,
-              onPreviewFile: _handlePreviewFile,
               onRefreshHistory: () => widget.coreController.refreshHistory(),
             ),
-            // Floating Real-Time Batch Progress Overlay & Completion Banner
+            // Non-Intrusive Bottom-Right Floating Toast Notification
             if (_activeJobId != null)
               Positioned(
-                top: 60,
-                left: 240,
-                right: 0,
-                child: DesktopProgressBanner(
-                  jobId: _activeJobId!,
-                  progressFraction: _progressFraction,
-                  stage: _currentStage,
-                  currentItem: _currentItem,
-                  outputPath: _lastOutputPath,
-                  isComplete: _isJobComplete,
-                  error: _activeError,
-                  isNoOp: _isNoOp,
-                  onCancel: _handleCancelJob,
-                  onDismiss: _handleDismissBanner,
-                  onPreview: _lastOutputPath != null ? () => _handlePreviewFile(_lastOutputPath) : null,
-                  onOpenFile: _lastOutputPath != null ? () => _handleOpenFile(_lastOutputPath) : null,
-                  onShowInFolder: _lastOutputPath != null ? () => _handleShowInFolder(_lastOutputPath) : null,
+                bottom: 16,
+                right: 16,
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(maxWidth: maxToastWidth),
+                  child: DesktopProgressBanner(
+                    jobId: _activeJobId!,
+                    progressFraction: _progressFraction,
+                    stage: _currentStage,
+                    currentItem: _currentItem,
+                    outputPath: _lastOutputPath,
+                    isComplete: _isJobComplete,
+                    error: _activeError,
+                    isNoOp: _isNoOp,
+                    onCancel: _handleCancelJob,
+                    onDismiss: _handleDismissBanner,
+                    onPreview: _lastOutputPath != null ? () => _handlePreviewFile(_lastOutputPath) : null,
+                    onOpenFile: _lastOutputPath != null ? () => _handleOpenFile(_lastOutputPath) : null,
+                    onShowInFolder: _lastOutputPath != null ? () => _handleShowInFolder(_lastOutputPath) : null,
+                  ),
                 ),
               ),
           ],
