@@ -132,7 +132,7 @@ jobs:
           Compress-Archive -Path "$stage\*" -DestinationPath "dist-pkg\$art.zip" -Force
 
       - name: Upload CLI release artifact
-        uses: actions/upload-artifact@4cec3d8aa04e39d1a68397de0c4cd6fb9dce8ec1 # v4.6.1
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: filefusion-cli-${{ matrix.target }}-${{ matrix.archive }}
           path: dist-pkg/filefusion-cli-${{ matrix.target }}.${{ matrix.archive }}
@@ -220,7 +220,7 @@ jobs:
           Compress-Archive -Path "$stage\*" -DestinationPath "dist-pkg\$art.zip" -Force
 
       - name: Upload API release artifact
-        uses: actions/upload-artifact@4cec3d8aa04e39d1a68397de0c4cd6fb9dce8ec1 # v4.6.1
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: filefusion-api-${{ matrix.target }}-${{ matrix.archive }}
           path: dist-pkg/filefusion-api-${{ matrix.target }}.${{ matrix.archive }}
@@ -277,7 +277,7 @@ jobs:
           tar -czf "dist-pkg/filefusion-web.tar.gz" -C "$STAGE" .
 
       - name: Upload Web release artifact
-        uses: actions/upload-artifact@4cec3d8aa04e39d1a68397de0c4cd6fb9dce8ec1 # v4.6.1
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: filefusion-web-tar-gz
           path: dist-pkg/filefusion-web.tar.gz
