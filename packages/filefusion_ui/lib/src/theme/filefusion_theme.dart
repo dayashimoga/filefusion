@@ -203,6 +203,16 @@ abstract class FileFusionTheme {
           textStyle: const TextStyle(fontWeight: FontWeight.w600),
         ),
       ),
+      filledButtonTheme: FilledButtonThemeData(
+        style: FilledButton.styleFrom(
+          backgroundColor: FileFusionColors.lightPrimary,
+          foregroundColor: Colors.white,
+          shape: const RoundedRectangleBorder(
+            borderRadius: FileFusionRadii.radiusSm,
+          ),
+          textStyle: const TextStyle(fontWeight: FontWeight.w600),
+        ),
+      ),
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
           foregroundColor: FileFusionColors.lightTextPrimary,
