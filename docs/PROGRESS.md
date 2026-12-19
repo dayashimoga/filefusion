@@ -9,8 +9,8 @@
 
 - **Stage:** Stage 15 (Rev. Stages 13–19 Delta) — Deep Media & PDF Editing + Web/Desktop Studio Parity
 - **Phase:** Phase 15.2 — Advanced Video & PDF Editing
-- **Subphase:** `15.2.1` — Upgrade Video Studio with frame-accurate timeline scrubber, multi-segment cut/merge, crop/scale, subtitle extract/SRT burn-in, and animated GIF/WebP clip export
-- **Status:** `[x] Completed` (Awaiting user approval to proceed to `15.2.2`)
+- **Subphase:** `15.2.2` — Upgrade PDF Studio (Web + Flutter) with drag-and-drop page reordering, target-MB & DPI parity, true content redaction, vector annotations, and lazy 20-page streaming
+- **Status:** `[x] Completed` (Stage 15 v2 Complete — Awaiting user approval to proceed to `16.1.1`)
 
 ---
 
@@ -62,8 +62,8 @@ Prior Stages 13–18 (`9661dc1..b183d4d`) are complete and pushed to `origin/mai
 | **`14.2.2`** | Upgrade Activity tab (Web + Flutter): Paused filter, drag-to-prioritize, pause/resume/retry, efficiency meters | `@web-wasm` + `@ui-ux-systems` | `[x] Completed` | `32k` | `~22.0k` | `aaddd04` | `web` check 0 errors, 83/83 & build PASS · `dart format` 0 diffs · `analyze` 0 issues · Flutter 12/12 PASS |
 | **`15.1.1`** | Upgrade Image Studio (crop/rotate/aspect-ratio canvas, AVIF export, blur/pixelate redaction brush, PSNR/SSIM diff) | `@web-wasm` + `@ui-ux-systems` | `[x] Completed` | `34k` | `~26.5k` | `0d6b481` | `wasm` `tsc` & 19/19 PASS · `web` check 0 errors, 84/84 & build PASS · `dart format` 0 diffs · `analyze` 0 issues · Flutter 4/4 PASS |
 | **`15.1.2`** | Upgrade Audio Studio (waveform visualizer, trim/fade handles, 10-band EQ, adaptive gate + ONNX voice denoise probe) | `@web-wasm` + `@rust-core` | `[x] Completed` | `34k` | `~24.5k` | `32e6405` | `cargo fmt`/`clippy` PASS · `compression-audio` enhancer 4/4 PASS · `web` check 0 errors, 85/85 & build PASS |
-| **`15.2.1`** | Upgrade Video Studio (timeline scrubber, multi-segment cut/merge, crop/scale, SRT burn-in, GIF/WebP export) | `@web-wasm` + `@rust-core` | `[x] Completed` | `34k` | `~23.0k` | *This commit* | `cargo fmt`/`clippy` PASS · `compression-video` edit_plan 2/2 PASS · `web` check 0 errors, 86/86 & build PASS |
-| **`15.2.2`** | Upgrade PDF Studio (Web + Flutter): drag-drop thumbnails, target-MB/DPI parity, true redaction, vector annotations | `@rust-core` + `@ui-ux-systems` | `[ ] Pending` | `40k` | — | — | Pending |
+| **`15.2.1`** | Upgrade Video Studio (timeline scrubber, multi-segment cut/merge, crop/scale, SRT burn-in, GIF/WebP export) | `@web-wasm` + `@rust-core` | `[x] Completed` | `34k` | `~23.0k` | `9462cb4` | `cargo fmt`/`clippy` PASS · `compression-video` edit_plan 2/2 PASS · `web` check 0 errors, 86/86 & build PASS |
+| **`15.2.2`** | Upgrade PDF Studio (Web + Flutter): drag-drop thumbnails, target-MB/DPI parity, true redaction, vector annotations, lazy 20-page batches | `@rust-core` + `@ui-ux-systems` | `[x] Completed` | `40k` | `~31.0k` | *This commit* | `cargo fmt`/`clippy` PASS · `compression-pdf` redact 1/1 PASS · `web` check 0 errors, 89/89 & build PASS · Flutter 2/2 PASS |
 | **`16.1.1`** | Doc Restoration Stages 1–2: deskew/dewarp + Sauvola background removal + optional Real-ESRGAN | `@ml-vision` | `[ ] Pending` | `44k` | — | — | Pending |
 | **`16.1.2`** | Doc Restoration Stage 3: layout segmentation (`DocLayout-YOLO` / `PP-StructureV2` ONNX) | `@ml-vision` | `[ ] Pending` | `46k` | — | — | Pending |
 | **`16.2.1`** | Doc Restoration Stages 4–5: OCR + VTracer SVG + photo denoise → PDF/A-1b / DOCX | `@ml-vision` + `@rust-core` | `[ ] Pending` | `44k` | — | — | Pending |
@@ -78,6 +78,18 @@ Prior Stages 13–18 (`9661dc1..b183d4d`) are complete and pushed to `origin/mai
 ---
 
 ## Subphase Execution Log
+
+### Subphase 15.2.2 (Stages 13–19 Revision) — Advanced PDF Studio (Rust + Web + Flutter)
+
+| **Field** | **Detail** |
+| :--- | :--- |
+| **Stage / Phase / Subphase** | Stage 15 (v2) · Phase 15.2 · `15.2.2` |
+| **Owner Agent** | `@rust-core` + `@ui-ux-systems` |
+| **Status** | `[x] Completed` (Stage 15 v2 Complete) |
+| **Budget (Est. / Cap)** | `~31.0k / 40k tokens` · `~6 min / 55 min` |
+| **Files Changed** | `crates/compression-pdf/src/{redact.rs,lib.rs}`, `apps/web/src/lib/components/studios/{pdf_ops.ts,pdf_ops.test.ts,PdfStudio.svelte}`, `packages/filefusion_ui/lib/src/studios/{pdf_advanced_tools_card.dart,studio_views.dart}`, `packages/filefusion_ui/lib/filefusion_ui.dart`, `packages/filefusion_ui/test/pdf_advanced_tools_card_test.dart`, `docs/PROGRESS.md` |
+| **Verification Output** | `cargo fmt -p compression-pdf`: PASS. `cargo clippy -p compression-pdf --all-targets -- -D warnings`: PASS. `cargo test -p compression-pdf --locked redact`: PASS (`1/1`). `pnpm --dir apps/web check`: PASS (`0 errors, 0 warnings`). `pnpm --dir apps/web test`: PASS (`20/20` files, `89/89` tests). `pnpm --dir apps/web build`: PASS. `dart format --output=none --set-exit-if-changed --line-length=120 packages/filefusion_ui`: PASS (`59 files, 0 changed`). `flutter analyze packages/filefusion_ui`: PASS (`0 issues`). `flutter test test/pdf_advanced_tools_card_test.dart`: PASS (`2/2`). *Note:* Replaced legacy `setTimeout`/fake-PDF download stub in Web `PdfStudio.svelte` with real worker PDF inspection (`extractPdfPreview`), lazy 20-page `--page-range` streaming, drag-drop page reordering, target-MB/DPI controls, true content-stream redaction, and vector annotations. |
+| **Commit Reference** | Committed on `main` (see `git log -n 1 --grep=stage-15.2.2`) |
 
 ### Subphase 15.2.1 (Stages 13–19 Revision) — Advanced Video Studio (Web + Rust Edit Plan)
 

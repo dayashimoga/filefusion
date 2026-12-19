@@ -8,6 +8,7 @@ import '../theme/typography.dart';
 import '../workflow/visual_workflow_builder.dart';
 import '../workflow/workflow_node_model.dart';
 import 'image_edit_controls_card.dart';
+import 'pdf_advanced_tools_card.dart';
 
 /// Reusable studio header component.
 class StudioHeader extends StatelessWidget {
@@ -604,6 +605,7 @@ class _PdfStudioViewState extends State<PdfStudioView> {
   double _quality = 75.0;
   bool _grayscale = false;
   bool _stripMetadata = true;
+  PdfAdvancedToolsState _advancedState = const PdfAdvancedToolsState();
 
   @override
   Widget build(BuildContext context) {
@@ -747,6 +749,11 @@ class _PdfStudioViewState extends State<PdfStudioView> {
               ),
             ),
           ],
+          const SizedBox(height: FileFusionSpacing.md),
+          PdfAdvancedToolsCard(
+            state: _advancedState,
+            onChanged: (next) => setState(() => _advancedState = next),
+          ),
           const SizedBox(height: FileFusionSpacing.xl),
           ElevatedButton.icon(
             onPressed: () {
@@ -757,6 +764,15 @@ class _PdfStudioViewState extends State<PdfStudioView> {
                 params.add('quality=${_quality.round()}');
                 if (_grayscale) params.add('grayscale=true');
                 if (_stripMetadata) params.add('strip=true');
+                if (_advancedState.compactRangeSpec.isNotEmpty) {
+                  params.add('page_range=${_advancedState.compactRangeSpec}');
+                }
+                if (_advancedState.redactTerms.trim().isNotEmpty) {
+                  params.add('redact=${Uri.encodeComponent(_advancedState.redactTerms.trim())}');
+                }
+                if (_advancedState.annotationCount > 0) {
+                  params.add('annots=${_advancedState.annotationCount}');
+                }
                 final query = params.isNotEmpty ? '?${params.join('&')}' : '';
                 widget.onActionTriggered?.call('pdf_compress$query');
               } else {

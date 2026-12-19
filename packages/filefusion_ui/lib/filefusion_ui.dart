@@ -26,6 +26,7 @@ export 'src/shell/filefusion_shell.dart';
 export 'src/studios/activity_efficiency_bar.dart';
 export 'src/studios/image_edit_controls_card.dart';
 export 'src/studios/jobs_studio_view.dart';
+export 'src/studios/pdf_advanced_tools_card.dart';
 export 'src/studios/preview_studio_view.dart';
 export 'src/studios/sanitize_lock_vault_card.dart';
 export 'src/studios/studio_views.dart';

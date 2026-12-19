@@ -7,6 +7,7 @@
 
 pub mod ocr;
 pub mod optimizer;
+pub mod redact;
 pub mod repair;
 pub mod security;
 pub mod studio;
@@ -40,6 +41,9 @@ pub use ocr::{
 };
 pub use optimizer::{
     PdfCompressionOptions, PdfCompressionReport, optimize_pdf_bytes, update_pdf_metadata_bytes,
+};
+pub use redact::{
+    PdfAnnotationKind, PdfVectorAnnotation, apply_pdf_vector_annotations, redact_pdf_literal_terms,
 };
 pub use repair::{
     PdfHealthReport, PdfRepairAssessment, QpdfMode, inspect_pdf_health, repair_pdf_bytes,
