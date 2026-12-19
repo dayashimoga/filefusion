@@ -7,14 +7,26 @@
 
 ## Current Active Subphase
 
-- **Stage:** Stage 12 — Release & Distribution (`v1.0-GA`)
-- **Phase:** Phase 12.2 — Post-GA Production Hardening & High-Fidelity Studio Overhaul
-- **Subphase:** `12.2.6` — Full-Document Rust PDF Preview Extraction, Explicit File Picker & Maximize Focus Mode, Home Workflow Guidance & Navigation Clarity (`FR-DOC-003`, `FR-UI-001`, `PLAT-DESK`)
-- **Status:** `COMPLETE` (Stage 12 Complete, Subphase 12.2.6 Certified Production Ready)
+- **Stage:** Stage 13 — Antigravity Multi-Agent Governance, Contracts & GitHub Repo Foundation
+- **Phase:** Phase 13.1 — Antigravity IDE Rules, Agents & Skills Setup
+- **Subphase:** `13.1.1` — Scaffold `.antigravity/rules.md`, `.antigravity/contracts.md`, and `.antigravity/workflows/` (`subphase-lifecycle.md`, `token-guard.md`)
+- **Status:** `[x] Completed` (Awaiting user approval to proceed to `13.1.2`)
 
 ---
 
 ## Subphase Execution Log
+
+### Subphase 13.1.1 — Scaffold Antigravity Rules, Contracts & Workflows
+
+| **Field** | **Detail** |
+| :--- | :--- |
+| **Stage / Phase / Subphase** | Stage 13 · Phase 13.1 · `13.1.1` |
+| **Owner Agent** | `@orchestrator` |
+| **Status** | `[x] Completed` |
+| **Budget (Est. / Cap)** | `~7.5k / 12k tokens` · `~3 min / 15 min` |
+| **Files Changed** | `.antigravity/rules.md`, `.antigravity/contracts.md`, `.antigravity/workflows/subphase-lifecycle.md`, `.antigravity/workflows/token-guard.md`, `docs/PROGRESS.md` |
+| **Verification Output** | Docs-only scaffold (0 source edits). `cargo fmt --all -- --check`: PASS (`0`). `flutter analyze packages/filefusion_ui apps/desktop apps/mobile`: PASS (`0 issues`). `dart format --output=none --set-exit-if-changed --line-length=120`: `packages/filefusion_ui` & `apps/desktop` clean; 5 pre-existing `apps/mobile` files differ from 120-col rule (not modified here to keep `13.1.1` scoped). Full `cargo clippy`/`test` & `flutter test` unchanged since `bf3aec5`. |
+| **Commit Reference** | Committed on `main` (see `git log -n 1 --grep=stage-13.1.1`) |
 
 ### Subphase 12.2.6 — Full-Document Rust PDF Preview Extraction, Explicit File Picker & Maximize Focus Mode, Home Workflow Guidance & Navigation Clarity (`FR-DOC-003`, `FR-UI-001`, `PLAT-DESK`)
 
