@@ -3,6 +3,7 @@ export const PDF_PAGE_BATCH_SIZE = 20;
 export type PdfStudioTab =
   | 'compress'
   | 'convert'
+  | 'scanner'
   | 'restore'
   | 'reorder'
   | 'merge'
@@ -141,6 +142,8 @@ export function buildPdfCliCommand(params: {
       return `filefusion pdf-annotate ${quotedIn} -o "${base}_annotated.pdf" --count ${params.annotations.length}`;
     case 'restore':
       return `filefusion restore ${quotedIn} -o "${base}_restored.pdf" --format pdfa-1b --sauvola`;
+    case 'scanner':
+      return `filefusion ai scan-rectify ${quotedIn} -o "${base}_rectified.pgm" --clarity document-text`;
     case 'convert': {
       const range = params.pageRange.trim();
       const rangeFlag = range && range.toLowerCase() !== 'all' ? ` --page-range "${range}"` : '';

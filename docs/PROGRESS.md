@@ -9,8 +9,8 @@
 
 - **Stage:** Stage 20 (`v1.2.0`) — Live UI Wiring, Document Suite, Scanner & Batch Completion
 - **Phase:** Phase 20.3 — Intelligent Document Scanner & 2D Perspective/Tilt Rectification
-- **Subphase:** `20.3.1` — 4-point document boundary, 2D perspective homography warp, curved-baseline & per-region tilt rectification, adaptive clarity enhancement (`scan_and_rectify_document`) exposed across `ai-engine`, CLI, `flutter-bridge`, and `packages/filefusion_wasm`
-- **Status:** `[x] Completed` (Awaiting user approval to proceed to `20.3.2`)
+- **Subphase:** `20.3.2` — **Intelligent Document Scanner** UI (file/batch + `getUserMedia` camera capture + interactive 4-corner draggable perspective handles + Split-Curtain compare + PDF/A, DOCX, PNG & batch ZIP export) mounted in **PDF & Restore** (Web + Flutter)
+- **Status:** `[x] Completed` (Phase 20.3 Complete — Awaiting user approval to proceed to `20.4.1`)
 
 ---
 
@@ -83,8 +83,8 @@ Prior Stages 13–18 (`9661dc1..b183d4d`) are complete and pushed to `origin/mai
 | **`20.1.2`** | Automated Live UI-Route Smoke Test (`apps/web/tests/routes.smoke.spec.ts`) | `@devops-qa` + `@web-wasm` | `[x] Completed` | `16k` | `~11.5k` | `0f80a54` | `svelte-check` 0 errors/0 warnings · `smoke:routes` 3/3 · `web` 22/22 (96/96) PASS |
 | **`20.2.1`** | Wire & upgrade **Document Reader (`Preview`)** workspace (PDF, EPUB, DOCX/ODT, MD/Notes split-edit, Images) | `@web-wasm` + `@ui-ux-systems` | `[x] Completed` | `34k` | `~25.0k` | `ac2aa49` | `svelte-check` 0 errors/0 warnings · `vite build` PASS · `web` 22/22 (97/97 incl. `smoke:routes`) PASS |
 | **`20.2.2`** | Expose `conversion-core` bidirectional **PDF ↔ EPUB/DOCX/ODT/MD/HTML/TXT** in WASM + live **Convert Document** tab | `@rust-core` + `@web-wasm` | `[x] Completed` | `34k` | `~22.5k` | `7839e5c` | `svelte-check` 0 errors/0 warnings · `vite build` PASS · `web` 23/23 (99/99 incl. `doc_convert` & `smoke:routes`) PASS |
-| **`20.3.1`** | 2D perspective homography, curved/tilted region rectification & adaptive clarity in `ai-engine` + CLI/FFI/WASM | `@ml-vision` + `@rust-core` | `[x] Completed` | `44k` | `~31.0k` | *This commit* | `cargo fmt`/`clippy -D warnings` PASS · `ai-engine` 24/24 · `filefusion-wasm` 8/8 · `flutter-bridge` 4/4 · `wasm` TS 20/20 PASS |
-| **`20.3.2`** | **Intelligent Document Scanner** UI (file/batch + camera capture + 4-corner draggable handles + Split-Curtain) | `@ui-ux-systems` + `@web-wasm` | `[ ] Pending` | `34k` | — | — | Pending |
+| **`20.3.1`** | 2D perspective homography, curved/tilted region rectification & adaptive clarity in `ai-engine` + CLI/FFI/WASM | `@ml-vision` + `@rust-core` | `[x] Completed` | `44k` | `~31.0k` | `37befca` | `cargo fmt`/`clippy -D warnings` PASS · `ai-engine` 24/24 · `filefusion-wasm` 8/8 · `flutter-bridge` 4/4 · `wasm` TS 20/20 PASS |
+| **`20.3.2`** | **Intelligent Document Scanner** UI (file/batch + camera capture + 4-corner draggable handles + Split-Curtain) | `@ui-ux-systems` + `@web-wasm` | `[x] Completed` | `34k` | `~27.5k` | *This commit* | `svelte-check` 0 errors/0 warnings · `vite build` PASS · `web` 24/24 (102/102 incl. `scanner_ops` & `smoke:routes`) · Flutter `dart format`/`analyze`/`test` 1/1 PASS |
 | **`20.4.1`** | Wire & verify upgraded **Image Studio** (crop/rotate/perspective, exposure/sharpen, redaction, AVIF, diff) | `@web-wasm` + `@ui-ux-systems` | `[ ] Pending` | `28k` | — | — | Pending |
 | **`20.4.2`** | Wire & verify upgraded **Audio Studio** & **Video Studio** (waveform/EQ/LUFS + scrubber/segments/SRT/GIF) | `@web-wasm` + `@ui-ux-systems` | `[ ] Pending` | `34k` | — | — | Pending |
 | **`20.5.1`** | Multi-file simultaneous batch intake & real concurrent batch runner across every studio | `@web-wasm` + `@rust-core` | `[ ] Pending` | `30k` | — | — | Pending |
@@ -96,6 +96,18 @@ Prior Stages 13–18 (`9661dc1..b183d4d`) are complete and pushed to `origin/mai
 ---
 
 ## Subphase Execution Log
+
+### Subphase 20.3.2 — Intelligent Document Scanner UI (Web + Flutter)
+
+| **Field** | **Detail** |
+| :--- | :--- |
+| **Stage / Phase / Subphase** | Stage 20 (`v1.2.0`) · Phase 20.3 · `20.3.2` |
+| **Owner Agent** | `@ui-ux-systems` + `@web-wasm` |
+| **Status** | `[x] Completed` (Phase 20.3 Complete) |
+| **Budget (Est. / Cap)** | `~27.5k / 34k tokens` · `~6 min / 45 min` |
+| **Files Changed** | `apps/web/src/lib/components/studios/{scanner_ops.ts,scanner_ops.test.ts,DocumentScannerPanel.svelte,doc_convert.ts,pdf_ops.ts,PdfStudio.svelte}`, `apps/web/tests/routes.smoke.spec.ts`, `packages/filefusion_ui/lib/src/studios/restore_workbench_card.dart`, `packages/filefusion_ui/test/restore_workbench_card_test.dart`, `docs/PROGRESS.md` |
+| **Verification Output** | `pnpm --dir apps/web check`: PASS (`0 errors, 0 warnings`). `pnpm --dir apps/web build`: PASS (fresh `apps/web/build/` served on `:4173`). `pnpm --dir apps/web test`: PASS (`24/24` files, `102/102` tests incl. `scanner_ops.test.ts` `3/3` and `routes.smoke.spec.ts` `3/3`). `dart format --output=none --set-exit-if-changed --line-length=120`: PASS (`2 files, 0 changed`). `flutter analyze packages/filefusion_ui`: PASS (`No issues found!`). `flutter test test/restore_workbench_card_test.dart`: PASS (`1/1`). |
+| **Commit Reference** | Committed on `main` (see `git log -n 1 --grep=stage-20.3.2`) |
 
 ### Subphase 20.3.1 — 2D Perspective Homography, Curve/Tilt Rectification & Adaptive Clarity (`ai-engine`, CLI, FFI, WASM)
 

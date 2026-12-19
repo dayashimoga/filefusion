@@ -17,6 +17,7 @@
   import UiIcon from '$lib/components/icons/UiIcon.svelte';
   import RestoreWorkbench from './RestoreWorkbench.svelte';
   import DocumentConvertPanel from './DocumentConvertPanel.svelte';
+  import DocumentScannerPanel from './DocumentScannerPanel.svelte';
   import {
     buildCompactPageRangeSpec,
     buildPdfCliCommand,
@@ -228,6 +229,7 @@
     {#each [
       { id: 'compress', label: 'Compress & DPI' },
       { id: 'convert', label: 'Convert Document' },
+      { id: 'scanner', label: 'Document Scanner' },
       { id: 'restore', label: 'Restore Scan' },
       { id: 'reorder', label: 'Reorder Pages' },
       { id: 'merge', label: 'Merge' },
@@ -252,6 +254,8 @@
 
   {#if activeTab === 'restore'}
     <RestoreWorkbench />
+  {:else if activeTab === 'scanner'}
+    <DocumentScannerPanel {initialFiles} />
   {:else if activeTab === 'convert'}
     <DocumentConvertPanel {initialFiles} />
   {:else}

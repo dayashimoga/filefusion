@@ -128,9 +128,9 @@ function crc32(data: Uint8Array): number {
 }
 
 /**
- * Packs named entries into a valid stored ZIP container (used for EPUB, DOCX, and ODT exports).
+ * Packs named binary entries into a valid stored ZIP container.
  */
-export function packStoredZipEntries(entries: Array<{ name: string; content: string }>): Uint8Array {
+export function packStoredBinaryZip(entries: Array<{ name: string; data: Uint8Array }>): Uint8Array {
   const enc = new TextEncoder();
   const bodyChunks: Uint8Array[] = [];
   const cdChunks: Uint8Array[] = [];
@@ -139,7 +139,7 @@ export function packStoredZipEntries(entries: Array<{ name: string; content: str
 
   for (const entry of entries) {
     const nameBytes = enc.encode(entry.name);
-    const data = enc.encode(entry.content);
+    const data = entry.data;
     const sum = crc32(data);
 
     const lfh = new Uint8Array(30 + nameBytes.length);
@@ -185,6 +185,14 @@ export function packStoredZipEntries(entries: Array<{ name: string; content: str
     pos += part.length;
   }
   return out;
+}
+
+/**
+ * Packs named UTF-8 text entries into a valid stored ZIP container (used for EPUB, DOCX, and ODT exports).
+ */
+export function packStoredZipEntries(entries: Array<{ name: string; content: string }>): Uint8Array {
+  const enc = new TextEncoder();
+  return packStoredBinaryZip(entries.map((e) => ({ name: e.name, data: enc.encode(e.content) })));
 }
 
 /**

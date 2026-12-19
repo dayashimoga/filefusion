@@ -63,6 +63,7 @@ describe('Live UI-Route & Production Bundle Smoke Test (20.1.2)', () => {
       'utf8'
     );
     expect(pdfStudioSrc).toContain('<DocumentConvertPanel');
+    expect(pdfStudioSrc).toContain('<DocumentScannerPanel');
     expect(convertStudioSrc).toContain('<DocumentConvertPanel');
   });
 
@@ -118,6 +119,7 @@ describe('Live UI-Route & Production Bundle Smoke Test (20.1.2)', () => {
       'Workflows & Vault',
       'Global workspace intake dock',
       'Restore Scan',
+      'Document Scanner',
       'Convert Document',
       '10-Band Parametric EQ',
       'True Redact'
