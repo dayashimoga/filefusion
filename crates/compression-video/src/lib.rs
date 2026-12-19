@@ -4,6 +4,7 @@
 
 #![forbid(unsafe_code)]
 
+pub mod edit_plan;
 pub mod pipeline;
 pub mod probe;
 pub mod subtitles;
@@ -28,6 +29,10 @@ use std::path::PathBuf;
 #[cfg(feature = "native-process")]
 use file_core::IsolatedProcessRunner;
 
+pub use edit_plan::{
+    ClipExportFormat, TimelineSegment, VideoCropRect, VideoEditPlan, build_ffmpeg_edit_filtergraph,
+    validate_segments,
+};
 pub use pipeline::{
     ResolvedVideoRoute, VideoCodec, VideoCompressionOptions,
     build_ffmpeg_container_repair_invocation, build_ffmpeg_video_transcode_invocation,

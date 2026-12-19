@@ -1,5 +1,28 @@
 export type VideoCodecId = 'h264' | 'hevc' | 'vp9' | 'av1';
-export type VideoContainerId = 'mp4' | 'mkv' | 'webm';
+export type VideoContainerId = 'mp4' | 'mkv' | 'webm' | 'gif' | 'webp';
+export type SubtitleActionMode = 'none' | 'extract-srt' | 'burn-in';
+
+export interface VideoTimelineSegment {
+  id: string;
+  startSec: number;
+  endSec: number;
+}
+
+export const VIDEO_SCALE_PRESETS: Array<{ label: string; height: number }> = [
+  { label: 'Original', height: 0 },
+  { label: '1080p', height: 1080 },
+  { label: '720p', height: 720 },
+  { label: '480p', height: 480 },
+  { label: '360p', height: 360 }
+];
+
+export function formatTimecode(seconds: number): string {
+  if (!Number.isFinite(seconds) || seconds < 0) return '00:00.0';
+  const m = Math.floor(seconds / 60);
+  const s = Math.floor(seconds % 60);
+  const tenth = Math.floor((seconds - Math.floor(seconds)) * 10);
+  return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}.${tenth}`;
+}
 export type AudioCodecId = 'wav' | 'flac' | 'opus' | 'aac' | 'mp3';
 export type LoudnessTargetLufs = -14 | -16 | -23 | 0;
 export type VoiceDenoiseMode = 'none' | 'adaptive-gate' | 'rnnoise' | 'deepfilternet';
@@ -232,18 +255,44 @@ export function buildVideoCliCommand(params: {
   stripAudio: boolean;
   trimStartSec: number;
   trimEndSec: number;
+  segments?: VideoTimelineSegment[];
+  scaleHeight?: number;
+  crop?: { width: number; height: number; x: number; y: number } | null;
+  subtitleMode?: SubtitleActionMode;
+  subtitleFile?: string;
+  clipFps?: number;
 }): string {
   const base = params.fileName.includes('.') ? params.fileName.slice(0, params.fileName.lastIndexOf('.')) : params.fileName;
-  const outName = `${base}_${params.remuxOnly ? 'remux' : params.codec}.${params.container}`;
+  const isClip = params.container === 'gif' || params.container === 'webp';
+  const outName = `${base}_${isClip ? 'clip' : params.remuxOnly ? 'remux' : params.codec}.${params.container}`;
   const parts = [`filefusion compress "${params.fileName}" -o "${outName}"`];
-  if (params.remuxOnly) {
+  if (isClip) {
+    parts.push(`--codec ${params.container}`, `--fps ${Math.round(params.clipFps ?? 12)}`);
+  } else if (params.remuxOnly) {
     parts.push('--codec copy');
   } else {
     parts.push(`--codec ${params.codec}`, `--crf ${Math.round(params.crf)}`);
   }
-  if (params.stripAudio) parts.push('--no-audio');
-  if (params.trimStartSec > 0) parts.push(`--trim-start ${params.trimStartSec}`);
-  if (params.trimEndSec > params.trimStartSec) parts.push(`--trim-end ${params.trimEndSec}`);
+  if (params.stripAudio && !isClip) parts.push('--no-audio');
+  if (params.scaleHeight && params.scaleHeight > 0) parts.push(`--scale -2:${params.scaleHeight}`);
+  if (params.crop && params.crop.width > 0 && params.crop.height > 0) {
+    parts.push(`--crop ${params.crop.width}:${params.crop.height}:${params.crop.x}:${params.crop.y}`);
+  }
+  if (params.subtitleMode === 'extract-srt') {
+    parts.push('--extract-subs srt');
+  } else if (params.subtitleMode === 'burn-in' && params.subtitleFile?.trim()) {
+    parts.push(`--burn-subs "${params.subtitleFile.trim()}"`);
+  }
+  const validSegs = (params.segments ?? []).filter((s) => s.endSec > s.startSec + 0.05);
+  if (validSegs.length > 1) {
+    parts.push(`--segments "${validSegs.map((s) => `${s.startSec.toFixed(1)}-${s.endSec.toFixed(1)}`).join(',')}"`);
+  } else if (validSegs.length === 1) {
+    if (validSegs[0].startSec > 0) parts.push(`--trim-start ${validSegs[0].startSec.toFixed(1)}`);
+    parts.push(`--trim-end ${validSegs[0].endSec.toFixed(1)}`);
+  } else {
+    if (params.trimStartSec > 0) parts.push(`--trim-start ${params.trimStartSec}`);
+    if (params.trimEndSec > params.trimStartSec) parts.push(`--trim-end ${params.trimEndSec}`);
+  }
   return parts.join(' ');
 }
 

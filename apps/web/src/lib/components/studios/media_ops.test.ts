@@ -10,6 +10,7 @@ import {
   encodePcm16Wav,
   estimateLoudnessLufs,
   formatDuration,
+  formatTimecode,
   probeVideoContainer
 } from './media_ops';
 
@@ -53,6 +54,35 @@ describe('media_ops', () => {
     expect(aCmd).toContain('--bitrate 128k');
     expect(aCmd).toContain('--lufs -16');
     expect(aCmd).toContain('--extract-audio');
+  });
+
+  it('formats frame-accurate timecodes and multi-segment GIF/SRT video CLI commands', () => {
+    expect(formatTimecode(65.49)).toBe('01:05.4');
+    const cmd = buildVideoCliCommand({
+      fileName: 'demo.mp4',
+      codec: 'h264',
+      container: 'gif',
+      crf: 23,
+      remuxOnly: false,
+      stripAudio: true,
+      trimStartSec: 0,
+      trimEndSec: 10,
+      segments: [
+        { id: 's1', startSec: 1, endSec: 3.5 },
+        { id: 's2', startSec: 6, endSec: 8.5 }
+      ],
+      scaleHeight: 480,
+      crop: { width: 640, height: 480, x: 20, y: 10 },
+      subtitleMode: 'burn-in',
+      subtitleFile: 'en.srt',
+      clipFps: 15
+    });
+    expect(cmd).toContain('--codec gif');
+    expect(cmd).toContain('--fps 15');
+    expect(cmd).toContain('--scale -2:480');
+    expect(cmd).toContain('--crop 640:480:20:10');
+    expect(cmd).toContain('--burn-subs "en.srt"');
+    expect(cmd).toContain('--segments "1.0-3.5,6.0-8.5"');
   });
 
   it('computes waveform peaks, applies fade ramps, 10-band EQ, and voice denoise gate', () => {

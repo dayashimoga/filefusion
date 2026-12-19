@@ -1,9 +1,10 @@
 <!--
   @file VideoStudio.svelte
-  Dedicated Web Video Studio (`15.2.2`):
-  - Real container probe (ISO BMFF `ftyp`/boxes, WebM EBML) & browser `<video>` preview
-  - H.264 / HEVC / VP9 / AV1 codec selector, CRF slider, remux (`copy`), trim range, strip audio
-  - Honest REST API offload toggle (`offloadClient`) & copyable native CLI command
+  Dedicated Web Video Studio (`15.2.1`):
+  - Real container probe (ISO BMFF ftyp/boxes, WebM EBML) & browser `<video>` preview
+  - Frame-accurate timeline scrubber, -1f/+1f step, PNG frame capture, multi-segment cut/merge
+  - Crop/scale presets, subtitle extraction/SRT burn-in, animated GIF/WebP clip export
+  - H.264 / HEVC / VP9 / AV1 codec selector, CRF slider, remux, honest CLI / REST API offload
 -->
 <script lang="ts">
   import { onDestroy } from 'svelte';
@@ -15,11 +16,15 @@
   import {
     buildVideoCliCommand,
     formatDuration,
+    formatTimecode,
     probeVideoContainer,
     VIDEO_CODECS,
+    VIDEO_SCALE_PRESETS,
+    type SubtitleActionMode,
     type VideoCodecId,
     type VideoContainerId,
-    type VideoContainerProbe
+    type VideoContainerProbe,
+    type VideoTimelineSegment
   } from './media_ops';
 
   interface Props {
@@ -30,8 +35,10 @@
 
   let activeFile = $state<File | null>(null);
   let previewUrl = $state<string | null>(null);
+  let videoEl = $state<HTMLVideoElement | null>(null);
   let probe = $state<VideoContainerProbe | null>(null);
   let durationSec = $state<number>(0);
+  let currentTimeSec = $state<number>(0);
   let videoWidth = $state<number>(0);
   let videoHeight = $state<number>(0);
 
@@ -42,6 +49,20 @@
   let stripAudio = $state<boolean>(false);
   let trimStartSec = $state<number>(0);
   let trimEndSec = $state<number>(0);
+  let clipFps = $state<number>(12);
+
+  // Multi-segment cut/merge list
+  let segments = $state<VideoTimelineSegment[]>([]);
+
+  // Crop / scale & subtitles
+  let scaleHeight = $state<number>(0);
+  let cropEnabled = $state<boolean>(false);
+  let cropWidth = $state<number>(0);
+  let cropHeight = $state<number>(0);
+  let cropX = $state<number>(0);
+  let cropY = $state<number>(0);
+  let subtitleMode = $state<SubtitleActionMode>('none');
+  let subtitleFile = $state<string>('');
 
   let offloadEnabled = $state<boolean>(offloadClient.config.enabled);
   let copiedCmd = $state<boolean>(false);
@@ -64,10 +85,17 @@
     activeFile = file;
     previewUrl = URL.createObjectURL(file);
     durationSec = 0;
+    currentTimeSec = 0;
     videoWidth = 0;
     videoHeight = 0;
     trimStartSec = 0;
     trimEndSec = 0;
+    segments = [];
+    cropEnabled = false;
+    cropWidth = 0;
+    cropHeight = 0;
+    cropX = 0;
+    cropY = 0;
     statusMessage = null;
     errorMessage = null;
 
@@ -86,7 +114,7 @@
     const meta = VIDEO_CODECS.find((c) => c.id === id);
     if (meta) {
       crf = meta.defaultCrf;
-      if (!meta.recommendedContainers.includes(container)) {
+      if (container !== 'gif' && container !== 'webp' && !meta.recommendedContainers.includes(container)) {
         container = meta.recommendedContainers[0];
       }
     }
@@ -100,6 +128,59 @@
     if (durationSec > 0 && trimEndSec === 0) {
       trimEndSec = Math.round(durationSec * 10) / 10;
     }
+    if (videoWidth > 0 && cropWidth === 0) {
+      cropWidth = videoWidth;
+      cropHeight = videoHeight;
+    }
+  }
+
+  function seekTo(sec: number) {
+    const clamped = Math.max(0, Math.min(durationSec || 0, sec));
+    currentTimeSec = clamped;
+    if (videoEl) {
+      videoEl.currentTime = clamped;
+    }
+  }
+
+  function stepFrame(deltaFrames: number) {
+    // Standard ~30 fps frame step (33.3 ms) for frame-accurate review.
+    seekTo(currentTimeSec + deltaFrames * (1 / 30));
+  }
+
+  function addSegment() {
+    const start = Math.max(0, Math.round(trimStartSec * 10) / 10);
+    const end = Math.round((trimEndSec > start ? trimEndSec : durationSec) * 10) / 10;
+    if (end <= start + 0.05) {
+      errorMessage = 'End time must be greater than Start time to add a segment.';
+      return;
+    }
+    errorMessage = null;
+    segments = [
+      ...segments,
+      { id: `seg-${Date.now()}-${segments.length}`, startSec: start, endSec: end }
+    ];
+  }
+
+  function removeSegment(id: string) {
+    segments = segments.filter((s) => s.id !== id);
+  }
+
+  function captureFramePng() {
+    if (!videoEl || !activeFile || videoEl.videoWidth === 0) return;
+    const canvas = document.createElement('canvas');
+    canvas.width = videoEl.videoWidth;
+    canvas.height = videoEl.videoHeight;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+    ctx.drawImage(videoEl, 0, 0, canvas.width, canvas.height);
+    const base = activeFile.name.includes('.') ? activeFile.name.slice(0, activeFile.name.lastIndexOf('.')) : activeFile.name;
+    const stamp = formatTimecode(currentTimeSec).replace(':', 'm').replace('.', 's');
+    const url = canvas.toDataURL('image/png');
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `${base}_frame_${stamp}.png`;
+    a.click();
+    statusMessage = `Captured keyframe at ${formatTimecode(currentTimeSec)} (${canvas.width}x${canvas.height} PNG).`;
   }
 
   function toggleOffload(checked: boolean) {
@@ -107,6 +188,7 @@
     offloadClient.updateConfig({ enabled: checked });
   }
 
+  const isClipFormat = $derived(container === 'gif' || container === 'webp');
   const codecMeta = $derived(VIDEO_CODECS.find((c) => c.id === codec) ?? VIDEO_CODECS[0]);
   const cliCommand = $derived(
     buildVideoCliCommand({
@@ -117,7 +199,13 @@
       remuxOnly,
       stripAudio,
       trimStartSec,
-      trimEndSec
+      trimEndSec,
+      segments,
+      scaleHeight,
+      crop: cropEnabled && cropWidth > 0 && cropHeight > 0 ? { width: cropWidth, height: cropHeight, x: cropX, y: cropY } : null,
+      subtitleMode,
+      subtitleFile,
+      clipFps
     })
   );
 
@@ -154,7 +242,13 @@
         remuxOnly,
         stripAudio,
         trimStartSec,
-        trimEndSec
+        trimEndSec,
+        segments,
+        scaleHeight,
+        crop: cropEnabled ? { width: cropWidth, height: cropHeight, x: cropX, y: cropY } : null,
+        subtitleMode,
+        subtitleFile,
+        clipFps
       });
       statusMessage = `Submitted job ${sub.jobId} (${sub.status}) to ${offloadClient.config.endpointUrl}`;
     } catch (err) {
@@ -246,7 +340,7 @@
           </div>
 
           <div class="container-row">
-            {#each ['mp4', 'mkv', 'webm'] as ext}
+            {#each ['mp4', 'mkv', 'webm', 'gif', 'webp'] as ext}
               <button
                 type="button"
                 class="chip-btn"
@@ -258,39 +352,200 @@
             {/each}
           </div>
 
-          <label class="toggle-row">
-            <input type="checkbox" bind:checked={remuxOnly} />
-            <span>Remux only (lossless stream copy, instant container swap)</span>
-          </label>
-          <label class="toggle-row">
-            <input type="checkbox" bind:checked={stripAudio} />
-            <span>Strip audio track (`--no-audio`)</span>
-          </label>
+          {#if isClipFormat}
+            <div class="panel-head">
+              <span class="muted-note">Animated Clip FPS</span>
+              <span class="badge">{clipFps} fps</span>
+            </div>
+            <div class="container-row">
+              {#each [8, 12, 15, 24] as fpsVal}
+                <button
+                  type="button"
+                  class="chip-btn"
+                  class:active={clipFps === fpsVal}
+                  onclick={() => (clipFps = fpsVal)}
+                >
+                  {fpsVal} fps
+                </button>
+              {/each}
+            </div>
+          {:else}
+            <label class="toggle-row">
+              <input type="checkbox" bind:checked={remuxOnly} />
+              <span>Remux only (lossless stream copy, instant container swap)</span>
+            </label>
+            <label class="toggle-row">
+              <input type="checkbox" bind:checked={stripAudio} />
+              <span>Strip audio track (<code>--no-audio</code>)</span>
+            </label>
+          {/if}
         </section>
 
         <section class="panel">
-          <h3 class="panel-title">Trim Range (seconds)</h3>
-          <div class="trim-row">
-            <label>
-              <span>Start</span>
-              <input type="number" min="0" step="0.5" bind:value={trimStartSec} />
-            </label>
-            <label>
-              <span>End</span>
-              <input type="number" min="0" step="0.5" bind:value={trimEndSec} />
-            </label>
+          <h3 class="panel-title">Scale &amp; Spatial Crop</h3>
+          <div class="container-row">
+            {#each VIDEO_SCALE_PRESETS as preset}
+              <button
+                type="button"
+                class="chip-btn"
+                class:active={scaleHeight === preset.height}
+                onclick={() => (scaleHeight = preset.height)}
+              >
+                {preset.label}
+              </button>
+            {/each}
           </div>
+          <label class="toggle-row">
+            <input type="checkbox" bind:checked={cropEnabled} />
+            <span>Enable pixel crop region</span>
+          </label>
+          {#if cropEnabled}
+            <div class="crop-grid">
+              <label>
+                <span>Width</span>
+                <input type="number" min="16" step="2" bind:value={cropWidth} />
+              </label>
+              <label>
+                <span>Height</span>
+                <input type="number" min="16" step="2" bind:value={cropHeight} />
+              </label>
+              <label>
+                <span>X Offset</span>
+                <input type="number" min="0" step="2" bind:value={cropX} />
+              </label>
+              <label>
+                <span>Y Offset</span>
+                <input type="number" min="0" step="2" bind:value={cropY} />
+              </label>
+            </div>
+          {/if}
+        </section>
+
+        <section class="panel">
+          <h3 class="panel-title">Subtitles (Extract / SRT Burn-In)</h3>
+          <div class="container-row">
+            <button
+              type="button"
+              class="chip-btn"
+              class:active={subtitleMode === 'none'}
+              onclick={() => (subtitleMode = 'none')}
+            >
+              None
+            </button>
+            <button
+              type="button"
+              class="chip-btn"
+              class:active={subtitleMode === 'extract-srt'}
+              onclick={() => (subtitleMode = 'extract-srt')}
+            >
+              Extract .srt
+            </button>
+            <button
+              type="button"
+              class="chip-btn"
+              class:active={subtitleMode === 'burn-in'}
+              onclick={() => (subtitleMode = 'burn-in')}
+            >
+              Burn-In SRT
+            </button>
+          </div>
+          {#if subtitleMode === 'burn-in'}
+            <label class="field-stack">
+              <span>Subtitle File Path (SRT / WebVTT)</span>
+              <input type="text" placeholder="captions.srt" bind:value={subtitleFile} />
+            </label>
+          {/if}
         </section>
       </div>
 
       <!-- Preview + Offload -->
       <div class="col">
         <section class="panel">
-          <h3 class="panel-title">Local Playback Preview</h3>
+          <div class="panel-head">
+            <h3 class="panel-title">Local Playback Preview &amp; Timeline</h3>
+            <span class="badge">{formatTimecode(currentTimeSec)} / {formatTimecode(durationSec)}</span>
+          </div>
           {#if previewUrl}
             <!-- svelte-ignore a11y_media_has_caption -->
-            <video src={previewUrl} controls class="video-player" onloadedmetadata={handleMetadata}></video>
+            <video
+              bind:this={videoEl}
+              src={previewUrl}
+              controls
+              class="video-player"
+              onloadedmetadata={handleMetadata}
+              ontimeupdate={() => {
+                if (videoEl) currentTimeSec = videoEl.currentTime;
+              }}
+            ></video>
           {/if}
+
+          {#if durationSec > 0}
+            <div class="timeline-box">
+              <div class="timeline-track">
+                {#each segments as seg (seg.id)}
+                  <div
+                    class="seg-bar"
+                    style:left={`${(seg.startSec / durationSec) * 100}%`}
+                    style:width={`${Math.max(1, ((seg.endSec - seg.startSec) / durationSec) * 100)}%`}
+                    title={`${formatTimecode(seg.startSec)} - ${formatTimecode(seg.endSec)}`}
+                  ></div>
+                {/each}
+                <div
+                  class="playhead-line"
+                  style:left={`${Math.min(100, (currentTimeSec / durationSec) * 100)}%`}
+                ></div>
+              </div>
+              <input
+                type="range"
+                class="slider"
+                min="0"
+                max={durationSec}
+                step="0.05"
+                value={currentTimeSec}
+                aria-label="Frame-accurate timeline scrubber"
+                oninput={(e) => seekTo(Number((e.currentTarget as HTMLInputElement).value))}
+              />
+              <div class="scrubber-actions">
+                <button type="button" class="chip-btn" onclick={() => stepFrame(-1)}>-1f</button>
+                <button type="button" class="chip-btn" onclick={() => stepFrame(1)}>+1f</button>
+                <button type="button" class="chip-btn" onclick={() => (trimStartSec = Math.round(currentTimeSec * 10) / 10)}>
+                  Mark In ({trimStartSec.toFixed(1)}s)
+                </button>
+                <button type="button" class="chip-btn" onclick={() => (trimEndSec = Math.round(currentTimeSec * 10) / 10)}>
+                  Mark Out ({trimEndSec.toFixed(1)}s)
+                </button>
+                <button type="button" class="chip-btn" onclick={addSegment}>+ Segment</button>
+                <button type="button" class="chip-btn" onclick={captureFramePng}>Save PNG Frame</button>
+              </div>
+            </div>
+          {/if}
+
+          <div class="trim-row">
+            <label>
+              <span>Trim Start (s)</span>
+              <input type="number" min="0" step="0.1" bind:value={trimStartSec} />
+            </label>
+            <label>
+              <span>Trim End (s)</span>
+              <input type="number" min="0" step="0.1" bind:value={trimEndSec} />
+            </label>
+          </div>
+
+          {#if segments.length > 0}
+            <div class="seg-list">
+              <div class="panel-head">
+                <span class="muted-note">Multi-Segment Cut / Merge ({segments.length})</span>
+                <button type="button" class="link-btn" onclick={() => (segments = [])}>Clear All</button>
+              </div>
+              {#each segments as seg, idx (seg.id)}
+                <div class="seg-item">
+                  <span>#{idx + 1}: {formatTimecode(seg.startSec)} &rarr; {formatTimecode(seg.endSec)} ({(seg.endSec - seg.startSec).toFixed(1)}s)</span>
+                  <button type="button" class="link-btn" onclick={() => removeSegment(seg.id)}>Remove</button>
+                </div>
+              {/each}
+            </div>
+          {/if}
+
           {#if probe}
             <div class="probe-card">
               <div class="probe-line">
@@ -303,7 +558,7 @@
               </div>
               {#if probe.majorBrand}
                 <div class="probe-line">
-                  <strong>Fast-Start `moov`:</strong>
+                  <strong>Fast-Start <code>moov</code>:</strong>
                   <span>{probe.hasMoovAtom ? 'Detected in first 4 MB' : 'Not in first 4 MB (may be at EOF)'}</span>
                 </div>
               {/if}
@@ -325,7 +580,7 @@
           </div>
 
           <p class="muted-note">
-            Heavy H.264/HEVC/VP9/AV1 video encoding executes in the native Rust CLI (`ffmpeg`) or your optional REST API server so browser memory stays safe.
+            Heavy H.264/HEVC/VP9/AV1, animated GIF/WebP, multi-segment merge, and SRT burn-in jobs execute in the native Rust CLI (<code>ffmpeg</code>) or your optional REST API server so browser memory stays safe.
           </p>
 
           <code class="cli-box">{cliCommand}</code>
@@ -536,6 +791,85 @@
     max-height: 360px;
     border-radius: var(--ff-radius-sm);
     background: #020617;
+  }
+
+  .crop-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .crop-grid label,
+  .field-stack {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    font-size: 0.76rem;
+    color: var(--ff-text-secondary);
+  }
+
+  .crop-grid input,
+  .field-stack input {
+    padding: 6px 8px;
+    border-radius: var(--ff-radius-sm);
+    border: 1px solid var(--ff-border);
+    background: var(--ff-surface-elevated);
+    color: var(--ff-text-primary);
+  }
+
+  .timeline-box {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .timeline-track {
+    position: relative;
+    height: 18px;
+    border-radius: 4px;
+    background: var(--ff-surface-elevated);
+    border: 1px solid var(--ff-border);
+    overflow: hidden;
+  }
+
+  .seg-bar {
+    position: absolute;
+    top: 2px;
+    bottom: 2px;
+    border-radius: 3px;
+    background: color-mix(in srgb, var(--ff-primary) 45%, transparent);
+    border: 1px solid var(--ff-primary);
+  }
+
+  .playhead-line {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    width: 2px;
+    background: #f59e0b;
+  }
+
+  .scrubber-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .seg-list {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 8px 10px;
+    border-radius: var(--ff-radius-sm);
+    background: var(--ff-surface-elevated);
+  }
+
+  .seg-item {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 0.76rem;
+    color: var(--ff-text-secondary);
   }
 
   .probe-card {

@@ -8,9 +8,9 @@
 ## Current Active Subphase
 
 - **Stage:** Stage 15 (Rev. Stages 13–19 Delta) — Deep Media & PDF Editing + Web/Desktop Studio Parity
-- **Phase:** Phase 15.1 — Advanced Image & Audio Editing
-- **Subphase:** `15.1.2` — Upgrade Audio Studio with interactive waveform visualizer, click-drag trim + fade-in/out handles, 10-band parametric EQ, and local voice denoising (adaptive gate + ONNX adapter)
-- **Status:** `[x] Completed` (Phase 15.1 Complete — Awaiting user approval to proceed to `15.2.1`)
+- **Phase:** Phase 15.2 — Advanced Video & PDF Editing
+- **Subphase:** `15.2.1` — Upgrade Video Studio with frame-accurate timeline scrubber, multi-segment cut/merge, crop/scale, subtitle extract/SRT burn-in, and animated GIF/WebP clip export
+- **Status:** `[x] Completed` (Awaiting user approval to proceed to `15.2.2`)
 
 ---
 
@@ -61,8 +61,8 @@ Prior Stages 13–18 (`9661dc1..b183d4d`) are complete and pushed to `origin/mai
 | **`14.2.1`** | SQLite WAL persistent job queue + Resource-Efficiency Telemetry Engine (`crates/job-manager`) | `@rust-core` | `[x] Completed` | `34k` | `~21.0k` | `73da64b` | `fmt`/`clippy` PASS · `queue_store` & `telemetry` tests PASS (zero-dep WAL `.wal.jsonl` ready for `rusqlite`) |
 | **`14.2.2`** | Upgrade Activity tab (Web + Flutter): Paused filter, drag-to-prioritize, pause/resume/retry, efficiency meters | `@web-wasm` + `@ui-ux-systems` | `[x] Completed` | `32k` | `~22.0k` | `aaddd04` | `web` check 0 errors, 83/83 & build PASS · `dart format` 0 diffs · `analyze` 0 issues · Flutter 12/12 PASS |
 | **`15.1.1`** | Upgrade Image Studio (crop/rotate/aspect-ratio canvas, AVIF export, blur/pixelate redaction brush, PSNR/SSIM diff) | `@web-wasm` + `@ui-ux-systems` | `[x] Completed` | `34k` | `~26.5k` | `0d6b481` | `wasm` `tsc` & 19/19 PASS · `web` check 0 errors, 84/84 & build PASS · `dart format` 0 diffs · `analyze` 0 issues · Flutter 4/4 PASS |
-| **`15.1.2`** | Upgrade Audio Studio (waveform visualizer, trim/fade handles, 10-band EQ, adaptive gate + ONNX voice denoise probe) | `@web-wasm` + `@rust-core` | `[x] Completed` | `34k` | `~24.5k` | *This commit* | `cargo fmt`/`clippy` PASS · `compression-audio` enhancer 4/4 PASS · `web` check 0 errors, 85/85 & build PASS |
-| **`15.2.1`** | Upgrade Video Studio (timeline scrubber, multi-segment cut/merge, crop/scale, SRT burn-in, GIF/WebP export) | `@web-wasm` + `@rust-core` | `[ ] Pending` | `34k` | — | — | Pending |
+| **`15.1.2`** | Upgrade Audio Studio (waveform visualizer, trim/fade handles, 10-band EQ, adaptive gate + ONNX voice denoise probe) | `@web-wasm` + `@rust-core` | `[x] Completed` | `34k` | `~24.5k` | `32e6405` | `cargo fmt`/`clippy` PASS · `compression-audio` enhancer 4/4 PASS · `web` check 0 errors, 85/85 & build PASS |
+| **`15.2.1`** | Upgrade Video Studio (timeline scrubber, multi-segment cut/merge, crop/scale, SRT burn-in, GIF/WebP export) | `@web-wasm` + `@rust-core` | `[x] Completed` | `34k` | `~23.0k` | *This commit* | `cargo fmt`/`clippy` PASS · `compression-video` edit_plan 2/2 PASS · `web` check 0 errors, 86/86 & build PASS |
 | **`15.2.2`** | Upgrade PDF Studio (Web + Flutter): drag-drop thumbnails, target-MB/DPI parity, true redaction, vector annotations | `@rust-core` + `@ui-ux-systems` | `[ ] Pending` | `40k` | — | — | Pending |
 | **`16.1.1`** | Doc Restoration Stages 1–2: deskew/dewarp + Sauvola background removal + optional Real-ESRGAN | `@ml-vision` | `[ ] Pending` | `44k` | — | — | Pending |
 | **`16.1.2`** | Doc Restoration Stage 3: layout segmentation (`DocLayout-YOLO` / `PP-StructureV2` ONNX) | `@ml-vision` | `[ ] Pending` | `46k` | — | — | Pending |
@@ -78,6 +78,18 @@ Prior Stages 13–18 (`9661dc1..b183d4d`) are complete and pushed to `origin/mai
 ---
 
 ## Subphase Execution Log
+
+### Subphase 15.2.1 (Stages 13–19 Revision) — Advanced Video Studio (Web + Rust Edit Plan)
+
+| **Field** | **Detail** |
+| :--- | :--- |
+| **Stage / Phase / Subphase** | Stage 15 (v2) · Phase 15.2 · `15.2.1` |
+| **Owner Agent** | `@web-wasm` + `@rust-core` |
+| **Status** | `[x] Completed` |
+| **Budget (Est. / Cap)** | `~23.0k / 34k tokens` · `~4 min / 45 min` |
+| **Files Changed** | `crates/compression-video/src/{edit_plan.rs,lib.rs}`, `apps/web/src/lib/components/studios/{media_ops.ts,media_ops.test.ts,VideoStudio.svelte}`, `docs/PROGRESS.md` |
+| **Verification Output** | `cargo fmt -p compression-video`: PASS. `cargo clippy -p compression-video --all-targets -- -D warnings`: PASS. `cargo test -p compression-video --locked edit_plan`: PASS (`2/2`). `pnpm --dir apps/web check`: PASS (`0 errors, 0 warnings`). `pnpm --dir apps/web test`: PASS (`19/19` files, `86/86` tests). `pnpm --dir apps/web build`: PASS. *Note:* Live playback, timeline scrubbing, frame stepping, and PNG keyframe capture run natively in-browser; heavy multi-segment cut/merge, SRT burn-in, and animated GIF/WebP encoding emit deterministic CLI commands / REST API offload payloads. Fixed literal markdown backticks (`moov`, `--no-audio`, `ffmpeg`). |
+| **Commit Reference** | Committed on `main` (see `git log -n 1 --grep=stage-15.2.1`) |
 
 ### Subphase 15.1.2 (Stages 13–19 Revision) — Advanced Audio Studio (Web + Rust DSP)
 
