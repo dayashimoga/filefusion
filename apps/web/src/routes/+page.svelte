@@ -14,6 +14,8 @@
   import IntelligenceStudio from '$lib/components/studios/IntelligenceStudio.svelte';
   import ImageStudio from '$lib/components/studios/ImageStudio.svelte';
   import ArchiveRepairStudio from '$lib/components/studios/ArchiveRepairStudio.svelte';
+  import VideoStudio from '$lib/components/studios/VideoStudio.svelte';
+  import AudioStudio from '$lib/components/studios/AudioStudio.svelte';
   import StudioIcon from '$lib/components/icons/StudioIcon.svelte';
   import UiIcon from '$lib/components/icons/UiIcon.svelte';
 
@@ -295,6 +297,50 @@
         initialTab={navigation.activeStudioId === 'repair' ? 'repair' : 'archive'}
         initialFiles={studioFiltered.visible}
       />
+    </div>
+  {:else if navigation.activeStudioId === 'video'}
+    <!-- Dedicated Video Studio View -->
+    <div class="studio-workspace-view">
+      <div class="studio-hero">
+        <div class="studio-hero-icon">
+          <StudioIcon id="video" size={32} color="var(--ff-primary)" />
+        </div>
+        <div class="studio-hero-text">
+          <h1 class="studio-hero-title">Video Studio</h1>
+          <p class="studio-hero-desc">ISO Base Media &amp; WebM probe, playback preview, H.264/HEVC/VP9/AV1 CRF presets, remux/trim, and REST API offload.</p>
+        </div>
+        <button
+          type="button"
+          class="return-btn"
+          onclick={() => navigation.selectStudio('workspace')}
+        >
+          <span>&larr; Back to Home</span>
+        </button>
+      </div>
+
+      <VideoStudio initialFiles={studioFiltered.visible} />
+    </div>
+  {:else if navigation.activeStudioId === 'audio'}
+    <!-- Dedicated Audio Studio View -->
+    <div class="studio-workspace-view">
+      <div class="studio-hero">
+        <div class="studio-hero-icon">
+          <StudioIcon id="audio" size={32} color="var(--ff-primary)" />
+        </div>
+        <div class="studio-hero-text">
+          <h1 class="studio-hero-title">Audio Studio</h1>
+          <p class="studio-hero-desc">Offline Web Audio WAV loudness normalization (-14/-16/-23 LUFS), trim, playback preview, and FLAC/Opus/AAC/MP3 offload.</p>
+        </div>
+        <button
+          type="button"
+          class="return-btn"
+          onclick={() => navigation.selectStudio('workspace')}
+        >
+          <span>&larr; Back to Home</span>
+        </button>
+      </div>
+
+      <AudioStudio initialFiles={studioFiltered.visible} />
     </div>
   {:else}
     <!-- Other Studio Dedicated View Shell -->

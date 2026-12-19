@@ -9,8 +9,8 @@
 
 - **Stage:** Stage 15 — Web WASM Studio Parity & Full Media Workbenches
 - **Phase:** Phase 15.2 — Dedicated Web Media & Utility Studios
-- **Subphase:** `15.2.1` — Build dedicated **Image Studio** and **Archive & Repair Studio** in `apps/web`
-- **Status:** `[x] Completed` (Awaiting user approval to proceed to `15.2.2`)
+- **Subphase:** `15.2.2` — Build dedicated **Video Studio** and **Audio Studio** in `apps/web`
+- **Status:** `[x] Completed` (Awaiting user approval to proceed to `15.2.3`)
 
 ---
 
@@ -31,8 +31,8 @@
 | **`14.2.2`** | Inline telemetry cards in `IntelligenceStudioView`, `RepairStudioView`, `OcrStudioView` | `@ui-ux-systems` | `[x] Completed` | `28k` | `~19.5k` | `cd5f889` | `dart format` 0 diffs · `analyze` 0 issues · `ui` 60/60 · `desktop` 12/12 PASS |
 | **`14.2.3`** | Persist `SettingsStudioView` to `config.toml`, enforce `MemoryGovernor`, inline `runDoctor()` | `@rust-core` + `@flutter-native` | `[x] Completed` | `24k` | `~18.5k` | `c344fca` | `dart format` 0 diffs · `analyze` 0 issues · `ui` 62/62 · `desktop` 12/12 · CLI TOML smoke PASS |
 | **`15.1.1`** | Expose `extract_pdf_preview`, image transcode/SSIM, archive pack & job progress in `filefusion_wasm` Workers | `@rust-core` + `@web-wasm` | `[x] Completed` | `34k` | `~25.0k` | `cb6859b` | `fmt`/`clippy` PASS · `wasm` Rust 7/7 · TS `tsc` PASS · Vitest 19/19 · `web` check & build PASS |
-| **`15.2.1`** | Web **Image Studio** & **Archive & Repair Studio** | `@web-wasm` + `@ui-ux-systems` | `[x] Completed` | `30k` | `~22.0k` | *This commit* | `svelte-check` 0 errors · `web` 17/17 files (76/76 tests) · `vite build` PASS |
-| **`15.2.2`** | Web **Video Studio** & **Audio Studio** (codecs, CRF, LUFS, optional API offload) | `@web-wasm` + `@ui-ux-systems` | `[ ] Pending` | `32k` | — | — | Pending |
+| **`15.2.1`** | Web **Image Studio** & **Archive & Repair Studio** | `@web-wasm` + `@ui-ux-systems` | `[x] Completed` | `30k` | `~22.0k` | `86ee9e2` | `svelte-check` 0 errors · `web` 17/17 files (76/76 tests) · `vite build` PASS |
+| **`15.2.2`** | Web **Video Studio** & **Audio Studio** (codecs, CRF, LUFS, optional API offload) | `@web-wasm` + `@ui-ux-systems` | `[x] Completed` | `32k` | `~23.0k` | *This commit* | `svelte-check` 0 errors · `web` 18/18 files (79/79 tests) · `vite build` PASS |
 | **`15.2.3`** | Web **Preview Studio** & unified **Jobs & Activity Studio** (OPFS downloads) | `@web-wasm` + `@ui-ux-systems` | `[ ] Pending` | `28k` | — | — | Pending |
 | **`16.1.1`** | Finalize `crates/flutter-bridge` v2 async streams & generate Dart bindings | `@rust-core` + `@flutter-native` | `[ ] Pending` | `40k` | — | — | Pending |
 | **`16.1.2`** | Migrate `apps/desktop` to in-process `RustFfiFileFusionBridge` + benchmark (`< 10 ms`) | `@flutter-native` | `[ ] Pending` | `32k` | — | — | Pending |
@@ -53,6 +53,18 @@
 ---
 
 ## Subphase Execution Log
+
+### Subphase 15.2.2 — Web Video Studio & Audio Studio
+
+| **Field** | **Detail** |
+| :--- | :--- |
+| **Stage / Phase / Subphase** | Stage 15 · Phase 15.2 · `15.2.2` |
+| **Owner Agent** | `@web-wasm` + `@ui-ux-systems` |
+| **Status** | `[x] Completed` |
+| **Budget (Est. / Cap)** | `~23.0k / 32k tokens` · `~6 min / 45 min` |
+| **Files Changed** | `apps/web/src/lib/components/studios/{media_ops.ts,media_ops.test.ts,VideoStudio.svelte,AudioStudio.svelte}`, `apps/web/src/routes/+page.svelte`, `docs/PROGRESS.md` |
+| **Verification Output** | `pnpm --dir apps/web check`: PASS (`0 errors, 0 warnings`). `pnpm --dir apps/web test`: PASS (`18/18` files, `79/79` tests). `pnpm --dir apps/web build`: PASS. Rust/Flutter unchanged. |
+| **Commit Reference** | Committed on `main` (see `git log -n 1 --grep=stage-15.2.2`) |
 
 ### Subphase 15.2.1 — Web Image Studio & Archive/Repair Studio
 
