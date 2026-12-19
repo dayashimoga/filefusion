@@ -418,13 +418,13 @@ pub fn generate_cyclonedx_sbom(
                 {
                     "vendor": "FileFusion",
                     "name": "filefusion-sbom",
-                    "version": "0.1.0-alpha.1"
+                    "version": "1.2.0"
                 }
             ],
             "component": {
                 "type": "application",
                 "name": "filefusion",
-                "version": "0.1.0-alpha.1",
+                "version": "1.2.0",
                 "description": "Universal File Intelligence, Transformation & Optimization Platform",
                 "licenses": [
                     {
@@ -446,7 +446,7 @@ pub fn generate_spdx_sbom(packages: &[PackageLicenseRecord], timestamp: &str) ->
     spdx_packages.push(serde_json::json!({
         "name": "filefusion",
         "SPDXID": "SPDXRef-Package-filefusion",
-        "versionInfo": "0.1.0-alpha.1",
+        "versionInfo": "1.2.0",
         "downloadLocation": "https://github.com/dayashimoga/filefusion",
         "filesAnalyzed": false,
         "licenseConcluded": "Apache-2.0 OR MIT",
@@ -488,11 +488,11 @@ pub fn generate_spdx_sbom(packages: &[PackageLicenseRecord], timestamp: &str) ->
         "spdxVersion": "SPDX-2.3",
         "dataLicense": "CC0-1.0",
         "SPDXID": "SPDXRef-DOCUMENT",
-        "name": "filefusion-0.1.0-alpha.1",
-        "documentNamespace": "https://github.com/dayashimoga/filefusion/spdx/0.1.0-alpha.1",
+        "name": "filefusion-1.2.0",
+        "documentNamespace": "https://github.com/dayashimoga/filefusion/spdx/1.2.0",
         "creationInfo": {
             "creators": [
-                "Tool: filefusion-sbom-0.1.0-alpha.1"
+                "Tool: filefusion-sbom-1.2.0"
             ],
             "created": timestamp
         },

@@ -53,87 +53,28 @@ pub struct AuditArgs {
 
 /// Fallback built-in core package list when executing outside the source repository.
 fn builtin_core_packages() -> Vec<PackageLicenseRecord> {
+    let v = env!("CARGO_PKG_VERSION");
     vec![
-        PackageLicenseRecord::new("file-core", "0.1.0-alpha.1", "Apache-2.0 OR MIT", true),
-        PackageLicenseRecord::new("codec-registry", "0.1.0-alpha.1", "Apache-2.0 OR MIT", true),
-        PackageLicenseRecord::new(
-            "hardware-acceleration",
-            "0.1.0-alpha.1",
-            "Apache-2.0 OR MIT",
-            true,
-        ),
-        PackageLicenseRecord::new("quality-engine", "0.1.0-alpha.1", "Apache-2.0 OR MIT", true),
-        PackageLicenseRecord::new(
-            "validation-engine",
-            "0.1.0-alpha.1",
-            "Apache-2.0 OR MIT",
-            true,
-        ),
-        PackageLicenseRecord::new(
-            "compression-core",
-            "0.1.0-alpha.1",
-            "Apache-2.0 OR MIT",
-            true,
-        ),
-        PackageLicenseRecord::new(
-            "compression-image",
-            "0.1.0-alpha.1",
-            "Apache-2.0 OR MIT",
-            true,
-        ),
-        PackageLicenseRecord::new(
-            "compression-audio",
-            "0.1.0-alpha.1",
-            "Apache-2.0 OR MIT",
-            true,
-        ),
-        PackageLicenseRecord::new(
-            "compression-video",
-            "0.1.0-alpha.1",
-            "Apache-2.0 OR MIT",
-            true,
-        ),
-        PackageLicenseRecord::new(
-            "compression-archive",
-            "0.1.0-alpha.1",
-            "Apache-2.0 OR MIT",
-            true,
-        ),
-        PackageLicenseRecord::new(
-            "compression-pdf",
-            "0.1.0-alpha.1",
-            "Apache-2.0 OR MIT",
-            true,
-        ),
-        PackageLicenseRecord::new(
-            "compression-office",
-            "0.1.0-alpha.1",
-            "Apache-2.0 OR MIT",
-            true,
-        ),
-        PackageLicenseRecord::new(
-            "optimization-engine",
-            "0.1.0-alpha.1",
-            "Apache-2.0 OR MIT",
-            true,
-        ),
-        PackageLicenseRecord::new(
-            "conversion-core",
-            "0.1.0-alpha.1",
-            "Apache-2.0 OR MIT",
-            true,
-        ),
-        PackageLicenseRecord::new("ai-engine", "0.1.0-alpha.1", "Apache-2.0 OR MIT", true),
-        PackageLicenseRecord::new("job-manager", "0.1.0-alpha.1", "Apache-2.0 OR MIT", true),
-        PackageLicenseRecord::new("flutter-bridge", "0.1.0-alpha.1", "Apache-2.0 OR MIT", true),
-        PackageLicenseRecord::new("filefusion-api", "0.1.0-alpha.1", "Apache-2.0 OR MIT", true),
-        PackageLicenseRecord::new("filefusion-cli", "0.1.0-alpha.1", "Apache-2.0 OR MIT", true),
-        PackageLicenseRecord::new(
-            "filefusion-wasm",
-            "0.1.0-alpha.1",
-            "Apache-2.0 OR MIT",
-            true,
-        ),
+        PackageLicenseRecord::new("file-core", v, "Apache-2.0 OR MIT", true),
+        PackageLicenseRecord::new("codec-registry", v, "Apache-2.0 OR MIT", true),
+        PackageLicenseRecord::new("hardware-acceleration", v, "Apache-2.0 OR MIT", true),
+        PackageLicenseRecord::new("quality-engine", v, "Apache-2.0 OR MIT", true),
+        PackageLicenseRecord::new("validation-engine", v, "Apache-2.0 OR MIT", true),
+        PackageLicenseRecord::new("compression-core", v, "Apache-2.0 OR MIT", true),
+        PackageLicenseRecord::new("compression-image", v, "Apache-2.0 OR MIT", true),
+        PackageLicenseRecord::new("compression-audio", v, "Apache-2.0 OR MIT", true),
+        PackageLicenseRecord::new("compression-video", v, "Apache-2.0 OR MIT", true),
+        PackageLicenseRecord::new("compression-archive", v, "Apache-2.0 OR MIT", true),
+        PackageLicenseRecord::new("compression-pdf", v, "Apache-2.0 OR MIT", true),
+        PackageLicenseRecord::new("compression-office", v, "Apache-2.0 OR MIT", true),
+        PackageLicenseRecord::new("optimization-engine", v, "Apache-2.0 OR MIT", true),
+        PackageLicenseRecord::new("conversion-core", v, "Apache-2.0 OR MIT", true),
+        PackageLicenseRecord::new("ai-engine", v, "Apache-2.0 OR MIT", true),
+        PackageLicenseRecord::new("job-manager", v, "Apache-2.0 OR MIT", true),
+        PackageLicenseRecord::new("flutter-bridge", v, "Apache-2.0 OR MIT", true),
+        PackageLicenseRecord::new("filefusion-api", v, "Apache-2.0 OR MIT", true),
+        PackageLicenseRecord::new("filefusion-cli", v, "Apache-2.0 OR MIT", true),
+        PackageLicenseRecord::new("filefusion-wasm", v, "Apache-2.0 OR MIT", true),
     ]
 }
 

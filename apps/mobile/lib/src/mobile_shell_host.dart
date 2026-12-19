@@ -93,18 +93,12 @@ class _FileFusionMobileHomeState extends State<FileFusionMobileHome> {
     });
   }
 
-  void _submitMobileBatch({
-    String action = 'compress',
-    String? targetFormat,
-    String? presetName,
-  }) {
+  void _submitMobileBatch({String action = 'compress', String? targetFormat, String? presetName}) {
     final files = widget.coreController.inspections;
     if (files.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('No files available in mobile workspace to process.'),
-        ),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('No files available in mobile workspace to process.')));
       return;
     }
 
@@ -142,9 +136,9 @@ class _FileFusionMobileHomeState extends State<FileFusionMobileHome> {
           _progressFraction = 1.0;
         });
         if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Batch job completed successfully!')),
-          );
+          ScaffoldMessenger.of(
+            context,
+          ).showSnackBar(const SnackBar(content: Text('Batch job completed successfully!')));
         }
       },
       onError: (Object err) {
@@ -152,9 +146,7 @@ class _FileFusionMobileHomeState extends State<FileFusionMobileHome> {
           _activeJobId = null;
         });
         if (mounted) {
-          ScaffoldMessenger.of(
-            context,
-          ).showSnackBar(SnackBar(content: Text('Batch job failed: $err')));
+          ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Batch job failed: $err')));
         }
       },
     );
@@ -162,9 +154,7 @@ class _FileFusionMobileHomeState extends State<FileFusionMobileHome> {
 
   Future<void> _cancelActiveJob() async {
     if (_activeJobId != null) {
-      final cancelled = await widget.coreController.cancelActiveJob(
-        _activeJobId!,
-      );
+      final cancelled = await widget.coreController.cancelActiveJob(_activeJobId!);
       if (cancelled) {
         await _progressSub?.cancel();
         setState(() {
@@ -172,11 +162,9 @@ class _FileFusionMobileHomeState extends State<FileFusionMobileHome> {
           _currentStage = 'Cancelled';
         });
         if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('Active job cancelled within 500 ms.'),
-            ),
-          );
+          ScaffoldMessenger.of(
+            context,
+          ).showSnackBar(const SnackBar(content: Text('Active job cancelled within 500 ms.')));
         }
       }
     }
@@ -195,17 +183,11 @@ class _FileFusionMobileHomeState extends State<FileFusionMobileHome> {
             Container(
               width: 24,
               height: 24,
-              decoration: BoxDecoration(
-                color: primary.withValues(alpha: 0.15),
-                shape: BoxShape.circle,
-              ),
+              decoration: BoxDecoration(color: primary.withValues(alpha: 0.15), shape: BoxShape.circle),
               child: Icon(Icons.hub_rounded, size: 14, color: primary),
             ),
             const SizedBox(width: FileFusionSpacing.sm),
-            const Text(
-              'FileFusion',
-              style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
-            ),
+            const Text('FileFusion', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18)),
           ],
         ),
         actions: [
@@ -213,34 +195,22 @@ class _FileFusionMobileHomeState extends State<FileFusionMobileHome> {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
             decoration: BoxDecoration(
-              color: isDark
-                  ? FileFusionColors.darkSurfaceCard
-                  : FileFusionColors.lightSurfaceCard,
+              color: isDark ? FileFusionColors.darkSurfaceCard : FileFusionColors.lightSurfaceCard,
               borderRadius: BorderRadius.circular(FileFusionRadii.pill),
             ),
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Icon(
-                  Icons.sd_storage_outlined,
-                  size: 14,
-                  color: FileFusionColors.darkSuccess,
-                ),
+                const Icon(Icons.sd_storage_outlined, size: 14, color: FileFusionColors.darkSuccess),
                 const SizedBox(width: 4),
-                Text(
-                  'Scoped',
-                  style: theme.textTheme.labelSmall?.copyWith(fontSize: 10),
-                ),
+                Text('Scoped', style: theme.textTheme.labelSmall?.copyWith(fontSize: 10)),
               ],
             ),
           ),
           const SizedBox(width: FileFusionSpacing.xs),
           // Theme Toggle
           IconButton(
-            icon: Icon(
-              isDark ? Icons.light_mode_rounded : Icons.dark_mode_rounded,
-              size: 20,
-            ),
+            icon: Icon(isDark ? Icons.light_mode_rounded : Icons.dark_mode_rounded, size: 20),
             tooltip: 'Toggle Theme',
             onPressed: widget.themeController.toggleTheme,
           ),
@@ -259,8 +229,7 @@ class _FileFusionMobileHomeState extends State<FileFusionMobileHome> {
             ),
 
           // Incoming Share Sheet Intake Banner
-          if (_pendingSharedFiles.isNotEmpty)
-            _buildIncomingShareBanner(theme, isDark),
+          if (_pendingSharedFiles.isNotEmpty) _buildIncomingShareBanner(theme, isDark),
 
           // Tab Content
           Expanded(
@@ -308,17 +277,10 @@ class _FileFusionMobileHomeState extends State<FileFusionMobileHome> {
   Widget _buildIncomingShareBanner(ThemeData theme, bool isDark) {
     return Container(
       padding: const EdgeInsets.all(FileFusionSpacing.md),
-      color:
-          (isDark
-                  ? FileFusionColors.darkPrimary
-                  : FileFusionColors.lightPrimary)
-              .withValues(alpha: 0.12),
+      color: (isDark ? FileFusionColors.darkPrimary : FileFusionColors.lightPrimary).withValues(alpha: 0.12),
       child: Row(
         children: [
-          const Icon(
-            Icons.share_arrival_time_rounded,
-            color: FileFusionColors.lightPrimary,
-          ),
+          const Icon(Icons.share_arrival_time_rounded, color: FileFusionColors.lightPrimary),
           const SizedBox(width: FileFusionSpacing.sm),
           Expanded(
             child: Column(
@@ -326,25 +288,14 @@ class _FileFusionMobileHomeState extends State<FileFusionMobileHome> {
               children: [
                 Text(
                   'Incoming Shared Files (${_pendingSharedFiles.length})',
-                  style: theme.textTheme.labelMedium?.copyWith(
-                    fontWeight: FontWeight.bold,
-                  ),
+                  style: theme.textTheme.labelMedium?.copyWith(fontWeight: FontWeight.bold),
                 ),
-                Text(
-                  'Received via system share sheet',
-                  style: theme.textTheme.labelSmall,
-                ),
+                Text('Received via system share sheet', style: theme.textTheme.labelSmall),
               ],
             ),
           ),
-          TextButton(
-            onPressed: _dismissPendingSharedFiles,
-            child: const Text('Dismiss'),
-          ),
-          FilledButton(
-            onPressed: _acceptPendingSharedFiles,
-            child: const Text('Import'),
-          ),
+          TextButton(onPressed: _dismissPendingSharedFiles, child: const Text('Dismiss')),
+          FilledButton(onPressed: _acceptPendingSharedFiles, child: const Text('Import')),
         ],
       ),
     );
@@ -371,9 +322,7 @@ class _FileFusionMobileHomeState extends State<FileFusionMobileHome> {
                 icon: const Icon(Icons.share_rounded, size: 18),
                 label: const Text('Simulate Share'),
                 onPressed: () {
-                  _storageBridge.handleIncomingShare([
-                    'content://media/external/images/media/shared_photo_01.jpg',
-                  ]);
+                  _storageBridge.handleIncomingShare(['content://media/external/images/media/shared_photo_01.jpg']);
                 },
               ),
             ],
@@ -402,8 +351,7 @@ class _FileFusionMobileHomeState extends State<FileFusionMobileHome> {
             onStripMetadataChanged: (_) {},
             dryRun: false,
             onDryRunChanged: (_) {},
-            onExecuteAction: () =>
-                _submitMobileBatch(action: 'compress', presetName: 'balanced'),
+            onExecuteAction: () => _submitMobileBatch(action: 'compress', presetName: 'balanced'),
           ),
           const SizedBox(height: FileFusionSpacing.md),
 
@@ -415,9 +363,7 @@ class _FileFusionMobileHomeState extends State<FileFusionMobileHome> {
                 Expanded(
                   child: Text(
                     'Workspace Files (${widget.coreController.inspections.length})',
-                    style: theme.textTheme.titleSmall?.copyWith(
-                      fontWeight: FontWeight.bold,
-                    ),
+                    style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.bold),
                     overflow: TextOverflow.ellipsis,
                   ),
                 ),
@@ -479,11 +425,7 @@ class _FileFusionMobileHomeState extends State<FileFusionMobileHome> {
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(FileFusionRadii.md),
             side: BorderSide(
-              color: isSelected
-                  ? primary
-                  : (isDark
-                        ? FileFusionColors.darkBorder
-                        : FileFusionColors.lightBorder),
+              color: isSelected ? primary : (isDark ? FileFusionColors.darkBorder : FileFusionColors.lightBorder),
               width: isSelected ? 2 : 1,
             ),
           ),
@@ -509,9 +451,7 @@ class _FileFusionMobileHomeState extends State<FileFusionMobileHome> {
                   Text(
                     dest.shortName,
                     style: theme.textTheme.titleSmall?.copyWith(
-                      fontWeight: isSelected
-                          ? FontWeight.bold
-                          : FontWeight.normal,
+                      fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
                       color: isSelected ? primary : null,
                     ),
                     maxLines: 1,
@@ -537,45 +477,30 @@ class _FileFusionMobileHomeState extends State<FileFusionMobileHome> {
       padding: const EdgeInsets.all(FileFusionSpacing.md),
       children: [
         Card(
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(FileFusionRadii.md),
-          ),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(FileFusionRadii.md)),
           child: Column(
             children: [
               ListTile(
-                leading: const Icon(
-                  Icons.health_and_safety_outlined,
-                  color: FileFusionColors.darkSuccess,
-                ),
+                leading: const Icon(Icons.health_and_safety_outlined, color: FileFusionColors.darkSuccess),
                 title: const Text('Rust Tier 1 Core Status'),
                 subtitle: const Text('Offline Ready • Pure-Rust • Scoped SAF'),
-                trailing: const Icon(
-                  Icons.check_circle_rounded,
-                  color: FileFusionColors.darkSuccess,
-                ),
+                trailing: const Icon(Icons.check_circle_rounded, color: FileFusionColors.darkSuccess),
               ),
               const Divider(height: 1),
               ListTile(
                 leading: const Icon(Icons.palette_outlined),
                 title: const Text('Theme Mode'),
                 subtitle: Text(isDark ? 'Futuristic Dark' : 'Clean Light'),
-                trailing: Switch(
-                  value: isDark,
-                  onChanged: (_) => widget.themeController.toggleTheme(),
-                ),
+                trailing: Switch(value: isDark, onChanged: (_) => widget.themeController.toggleTheme()),
               ),
               const Divider(height: 1),
               ListTile(
                 leading: const Icon(Icons.storage_rounded),
                 title: const Text('Sandbox Cache'),
-                subtitle: const Text(
-                  'sandbox://cache (Automatic ephemeral cleanup)',
-                ),
+                subtitle: const Text('sandbox://cache (Automatic ephemeral cleanup)'),
                 trailing: TextButton(
                   onPressed: () {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(content: Text('Sandbox cache cleared.')),
-                    );
+                    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Sandbox cache cleared.')));
                   },
                   child: const Text('Clear'),
                 ),

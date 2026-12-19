@@ -66,7 +66,7 @@ dependencies = [
 
 [[package]]
 name = "ai-engine"
-version = "0.1.0-alpha.1"
+version = "1.2.0"
 dependencies = [
  "blake3",
  "file-core",
@@ -621,7 +621,7 @@ checksum = "0c9ea0ac24bc397ab3c98583a3c9ba74fa56b09a4449bbe172b9b1ddb016027a"
 
 [[package]]
 name = "codec-registry"
-version = "0.1.0-alpha.1"
+version = "1.2.0"
 dependencies = [
  "file-core",
  "serde",
@@ -641,7 +641,7 @@ checksum = "1d07550c9036bf2ae0c684c4297d503f838287c83c53686d05370d0e139ae570"
 
 [[package]]
 name = "compression-archive"
-version = "0.1.0-alpha.1"
+version = "1.2.0"
 dependencies = [
  "aes-gcm",
  "argon2",
@@ -666,7 +666,7 @@ dependencies = [
 
 [[package]]
 name = "compression-audio"
-version = "0.1.0-alpha.1"
+version = "1.2.0"
 dependencies = [
  "claxon",
  "compression-core",
@@ -682,7 +682,7 @@ dependencies = [
 
 [[package]]
 name = "compression-core"
-version = "0.1.0-alpha.1"
+version = "1.2.0"
 dependencies = [
  "file-core",
  "quality-engine",
@@ -692,7 +692,7 @@ dependencies = [
 
 [[package]]
 name = "compression-image"
-version = "0.1.0-alpha.1"
+version = "1.2.0"
 dependencies = [
  "compression-core",
  "fast_image_resize",
@@ -708,7 +708,7 @@ dependencies = [
 
 [[package]]
 name = "compression-office"
-version = "0.1.0-alpha.1"
+version = "1.2.0"
 dependencies = [
  "compression-core",
  "compression-image",
@@ -723,7 +723,7 @@ dependencies = [
 
 [[package]]
 name = "compression-pdf"
-version = "0.1.0-alpha.1"
+version = "1.2.0"
 dependencies = [
  "compression-core",
  "compression-image",
@@ -739,7 +739,7 @@ dependencies = [
 
 [[package]]
 name = "compression-video"
-version = "0.1.0-alpha.1"
+version = "1.2.0"
 dependencies = [
  "compression-core",
  "file-core",
@@ -767,7 +767,7 @@ dependencies = [
 
 [[package]]
 name = "conversion-core"
-version = "0.1.0-alpha.1"
+version = "1.2.0"
 dependencies = [
  "codec-registry",
  "compression-archive",
@@ -1079,7 +1079,7 @@ dependencies = [
 
 [[package]]
 name = "file-core"
-version = "0.1.0-alpha.1"
+version = "1.2.0"
 dependencies = [
  "blake3",
  "serde",
@@ -1094,7 +1094,7 @@ dependencies = [
 
 [[package]]
 name = "filefusion-api"
-version = "0.1.0-alpha.1"
+version = "1.2.0"
 dependencies = [
  "axum",
  "blake3",
@@ -1116,7 +1116,7 @@ dependencies = [
 
 [[package]]
 name = "filefusion-cli"
-version = "0.1.0-alpha.1"
+version = "1.2.0"
 dependencies = [
  "ai-engine",
  "clap",
@@ -1132,8 +1132,9 @@ dependencies = [
 
 [[package]]
 name = "filefusion-wasm"
-version = "0.1.0-alpha.1"
+version = "1.2.0"
 dependencies = [
+ "ai-engine",
  "codec-registry",
  "file-core",
  "serde",
@@ -1196,8 +1197,9 @@ dependencies = [
 
 [[package]]
 name = "flutter-bridge"
-version = "0.1.0-alpha.1"
+version = "1.2.0"
 dependencies = [
+ "ai-engine",
  "codec-registry",
  "file-core",
  "hardware-acceleration",
@@ -1327,7 +1329,7 @@ dependencies = [
 
 [[package]]
 name = "hardware-acceleration"
-version = "0.1.0-alpha.1"
+version = "1.2.0"
 dependencies = [
  "file-core",
  "serde",
@@ -1597,7 +1599,7 @@ checksum = "3bd1574e617a9a6c1f8f8181bd7e841e1f20e4277607ef28945765188d6284d4"
 
 [[package]]
 name = "job-manager"
-version = "0.1.0-alpha.1"
+version = "1.2.0"
 dependencies = [
  "codec-registry",
  "conversion-core",
@@ -2002,7 +2004,7 @@ checksum = "d6790f58c7ff633d8771f42965289203411a5e5c68388703c06e14f24770b41e"
 
 [[package]]
 name = "optimization-engine"
-version = "0.1.0-alpha.1"
+version = "1.2.0"
 dependencies = [
  "blake3",
  "codec-registry",
@@ -2220,7 +2222,7 @@ checksum = "d55d956fa96f5ec02be2e13af0e20391a5aa83d6a074e3ad368959d0fab299ea"
 
 [[package]]
 name = "quality-engine"
-version = "0.1.0-alpha.1"
+version = "1.2.0"
 dependencies = [
  "file-core",
  "serde",
@@ -3399,7 +3401,7 @@ dependencies = [
 
 [[package]]
 name = "validation-engine"
-version = "0.1.0-alpha.1"
+version = "1.2.0"
 dependencies = [
  "compression-archive",
  "file-core",

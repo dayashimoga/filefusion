@@ -33,36 +33,31 @@ void main() {
     );
   }
 
-  testWidgets(
-    'Mobile app boots with title, scoped badge, and 4 navigation tabs',
-    (tester) async {
-      tester.view.physicalSize = const Size(400, 800);
-      tester.view.devicePixelRatio = 1.0;
-      addTearDown(tester.view.resetPhysicalSize);
-      addTearDown(tester.view.resetDevicePixelRatio);
+  testWidgets('Mobile app boots with title, scoped badge, and 4 navigation tabs', (tester) async {
+    tester.view.physicalSize = const Size(400, 800);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
 
-      await tester.pumpWidget(buildTestApp());
-      await tester.pumpAndSettle();
+    await tester.pumpWidget(buildTestApp());
+    await tester.pumpAndSettle();
 
-      // Verify Title & Scoped Storage badge
-      expect(find.text('FileFusion'), findsOneWidget);
-      expect(find.text('Scoped'), findsOneWidget);
+    // Verify Title & Scoped Storage badge
+    expect(find.text('FileFusion'), findsOneWidget);
+    expect(find.text('Scoped'), findsOneWidget);
 
-      // Verify Bottom Navigation tabs
-      expect(find.text('Intake'), findsOneWidget);
-      expect(find.text('Workflows'), findsOneWidget);
-      expect(find.text('Studios'), findsOneWidget);
-      expect(find.text('Settings'), findsOneWidget);
+    // Verify Bottom Navigation tabs
+    expect(find.text('Intake'), findsOneWidget);
+    expect(find.text('Workflows'), findsOneWidget);
+    expect(find.text('Studios'), findsOneWidget);
+    expect(find.text('Settings'), findsOneWidget);
 
-      // Verify Intake Tab content
-      expect(find.text('Pick Files (SAF)'), findsOneWidget);
-      expect(find.text('Simulate Share'), findsOneWidget);
-    },
-  );
+    // Verify Intake Tab content
+    expect(find.text('Pick Files (SAF)'), findsOneWidget);
+    expect(find.text('Simulate Share'), findsOneWidget);
+  });
 
-  testWidgets('Picking scoped files stages and populates inspected cards', (
-    tester,
-  ) async {
+  testWidgets('Picking scoped files stages and populates inspected cards', (tester) async {
     tester.view.physicalSize = const Size(400, 900);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.resetPhysicalSize);
@@ -86,9 +81,7 @@ void main() {
     expect(find.byType(InspectionCard), findsNothing);
   });
 
-  testWidgets('Incoming share sheet intent displays banner and imports files', (
-    tester,
-  ) async {
+  testWidgets('Incoming share sheet intent displays banner and imports files', (tester) async {
     tester.view.physicalSize = const Size(400, 900);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.resetPhysicalSize);
@@ -116,46 +109,37 @@ void main() {
     expect(find.textContaining('Workspace Files (2)'), findsOneWidget);
   });
 
-  testWidgets(
-    'Batch job streaming displays mobile progress banner and cancels',
-    (tester) async {
-      tester.view.physicalSize = const Size(400, 900);
-      tester.view.devicePixelRatio = 1.0;
-      addTearDown(tester.view.resetPhysicalSize);
-      addTearDown(tester.view.resetDevicePixelRatio);
+  testWidgets('Batch job streaming displays mobile progress banner and cancels', (tester) async {
+    tester.view.physicalSize = const Size(400, 900);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
 
-      await tester.pumpWidget(buildTestApp());
-      await tester.pumpAndSettle();
+    await tester.pumpWidget(buildTestApp());
+    await tester.pumpAndSettle();
 
-      // Pick files
-      await tester.tap(find.text('Pick Files (SAF)'));
-      await tester.pumpAndSettle();
+    // Pick files
+    await tester.tap(find.text('Pick Files (SAF)'));
+    await tester.pumpAndSettle();
 
-      // Scroll to and tap quick action button
-      await tester.scrollUntilVisible(
-        find.text('Run').first,
-        100,
-        scrollable: find.byType(Scrollable).first,
-      );
-      await tester.tap(find.text('Run').first);
-      await tester.pump(); // Start batch
+    // Scroll to and tap quick action button
+    await tester.scrollUntilVisible(find.text('Run').first, 100, scrollable: find.byType(Scrollable).first);
+    await tester.tap(find.text('Run').first);
+    await tester.pump(); // Start batch
 
-      // Verify MobileProgressBanner is shown
-      expect(find.byType(MobileProgressBanner), findsOneWidget);
-      expect(find.byTooltip('Cancel Job'), findsOneWidget);
+    // Verify MobileProgressBanner is shown
+    expect(find.byType(MobileProgressBanner), findsOneWidget);
+    expect(find.byTooltip('Cancel Job'), findsOneWidget);
 
-      // Tap Cancel
-      await tester.tap(find.byTooltip('Cancel Job'));
-      await tester.pumpAndSettle();
+    // Tap Cancel
+    await tester.tap(find.byTooltip('Cancel Job'));
+    await tester.pumpAndSettle();
 
-      // Verify cancelled state
-      expect(find.textContaining('cancelled within 500 ms'), findsOneWidget);
-    },
-  );
+    // Verify cancelled state
+    expect(find.textContaining('cancelled within 500 ms'), findsOneWidget);
+  });
 
-  testWidgets('Navigation bar switches to Workflows, Studios, and Settings', (
-    tester,
-  ) async {
+  testWidgets('Navigation bar switches to Workflows, Studios, and Settings', (tester) async {
     tester.view.physicalSize = const Size(400, 900);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.resetPhysicalSize);
@@ -191,9 +175,7 @@ void main() {
     expect(find.text('Sandbox Cache'), findsOneWidget);
   });
 
-  testWidgets('Theme toggle button flips between light and dark modes', (
-    tester,
-  ) async {
+  testWidgets('Theme toggle button flips between light and dark modes', (tester) async {
     tester.view.physicalSize = const Size(400, 800);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.resetPhysicalSize);

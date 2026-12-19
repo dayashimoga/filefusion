@@ -77,7 +77,7 @@ fn release_certification_doctor_diagnostics_all_capabilities() {
     let val: serde_json::Value =
         serde_json::from_slice(&output.stdout).expect("Valid JSON from doctor");
     assert_eq!(val["schema_version"], 1, "Doctor schema_version must be 1");
-    assert_eq!(val["workspace_version"], "0.1.0-alpha.1");
+    assert_eq!(val["workspace_version"], env!("CARGO_PKG_VERSION"));
 
     let capabilities = &val["capabilities"];
     assert!(capabilities.is_array(), "capabilities must be an array");

@@ -1,6 +1,6 @@
 name: filefusion_ui
 description: Shared UI kit, Light/Dark futuristic design tokens, WCAG 2.1 AA theme engine, and FFI bridge models for FileFusion.
-version: 0.1.0-alpha.1
+version: 1.2.0
 publish_to: 'none'
 
 environment:

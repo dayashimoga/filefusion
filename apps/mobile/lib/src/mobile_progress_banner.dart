@@ -23,34 +23,17 @@ class MobileProgressBanner extends StatelessWidget {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
     final primary = theme.colorScheme.primary;
-    final danger = isDark
-        ? FileFusionColors.darkDanger
-        : FileFusionColors.lightDanger;
-    final textMuted = isDark
-        ? FileFusionColors.darkTextSecondary
-        : FileFusionColors.lightTextSecondary;
+    final danger = isDark ? FileFusionColors.darkDanger : FileFusionColors.lightDanger;
+    final textMuted = isDark ? FileFusionColors.darkTextSecondary : FileFusionColors.lightTextSecondary;
 
-    final shortId = jobId.length > 8
-        ? jobId.substring(jobId.length - 8)
-        : jobId;
+    final shortId = jobId.length > 8 ? jobId.substring(jobId.length - 8) : jobId;
     final percentInt = (progressFraction.clamp(0.0, 1.0) * 100).round();
 
     return Container(
-      padding: const EdgeInsets.symmetric(
-        horizontal: FileFusionSpacing.md,
-        vertical: FileFusionSpacing.sm,
-      ),
+      padding: const EdgeInsets.symmetric(horizontal: FileFusionSpacing.md, vertical: FileFusionSpacing.sm),
       decoration: BoxDecoration(
-        color: isDark
-            ? FileFusionColors.darkSurfaceCard
-            : FileFusionColors.lightSurfaceCard,
-        border: Border(
-          bottom: BorderSide(
-            color: isDark
-                ? FileFusionColors.darkBorder
-                : FileFusionColors.lightBorder,
-          ),
-        ),
+        color: isDark ? FileFusionColors.darkSurfaceCard : FileFusionColors.lightSurfaceCard,
+        border: Border(bottom: BorderSide(color: isDark ? FileFusionColors.darkBorder : FileFusionColors.lightBorder)),
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -63,19 +46,14 @@ class MobileProgressBanner extends StatelessWidget {
               Expanded(
                 child: Text(
                   'Job #$shortId • $currentStage',
-                  style: theme.textTheme.labelMedium?.copyWith(
-                    fontWeight: FontWeight.bold,
-                  ),
+                  style: theme.textTheme.labelMedium?.copyWith(fontWeight: FontWeight.bold),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 ),
               ),
               Text(
                 '$percentInt%',
-                style: theme.textTheme.labelMedium?.copyWith(
-                  fontWeight: FontWeight.w700,
-                  color: primary,
-                ),
+                style: theme.textTheme.labelMedium?.copyWith(fontWeight: FontWeight.w700, color: primary),
               ),
               const SizedBox(width: FileFusionSpacing.sm),
               IconButton(
@@ -94,9 +72,7 @@ class MobileProgressBanner extends StatelessWidget {
             child: LinearProgressIndicator(
               value: progressFraction.clamp(0.0, 1.0),
               minHeight: 4,
-              backgroundColor: isDark
-                  ? FileFusionColors.darkBorder
-                  : FileFusionColors.lightBorder,
+              backgroundColor: isDark ? FileFusionColors.darkBorder : FileFusionColors.lightBorder,
               valueColor: AlwaysStoppedAnimation<Color>(primary),
             ),
           ),
@@ -104,10 +80,7 @@ class MobileProgressBanner extends StatelessWidget {
             const SizedBox(height: 2),
             Text(
               currentItem,
-              style: theme.textTheme.labelSmall?.copyWith(
-                fontSize: 10,
-                color: textMuted,
-              ),
+              style: theme.textTheme.labelSmall?.copyWith(fontSize: 10, color: textMuted),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
             ),

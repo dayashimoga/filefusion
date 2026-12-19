@@ -9,8 +9,8 @@
 
 - **Stage:** Stage 20 (`v1.2.0`) — Live UI Wiring, Document Suite, Scanner & Batch Completion
 - **Phase:** Phase 20.5 — End-to-End Multi-File Batching, Jobs Screen & `v1.2.0` Artifact Release
-- **Subphase:** `20.5.2` — Wired dedicated **Activity (Jobs & Progress)** rail badge count, per-job ETA/`MB/s`/Cancel, **Retry Failed**, 1-click **Open in Preview**, and real **Download All as ZIP**
-- **Status:** `[x] Completed` (Awaiting user approval to proceed to `20.5.3`)
+- **Subphase:** `20.5.3` — Full cross-stack verification (Rust 20 crates, WASM, Web, Flutter), `1.2.0` version coherence across all manifests/SBOMs, `docs/PROJECT_WALKTHROUGH_2.md`, push `main`/`develop`, local tag `v1.2.0` (awaiting confirmation to push `v1.2.0` tag)
+- **Status:** `[x] Completed` (Stage 20 Complete — Awaiting user approval before pushing tag `v1.2.0` to trigger multi-OS release CI)
 
 ---
 
@@ -88,14 +88,26 @@ Prior Stages 13–18 (`9661dc1..b183d4d`) are complete and pushed to `origin/mai
 | **`20.4.1`** | Wire & verify upgraded **Image Studio** (crop/rotate/perspective, exposure/sharpen, redaction, AVIF, diff) | `@web-wasm` + `@ui-ux-systems` | `[x] Completed` | `28k` | `~17.5k` | `799e3de` | `svelte-check` 0 errors/0 warnings · `vite build` PASS · `web` 24/24 (103/103 incl. `image_ops` & `smoke:routes`) PASS |
 | **`20.4.2`** | Wire & verify upgraded **Audio Studio** & **Video Studio** (waveform/EQ/LUFS + scrubber/segments/SRT/GIF) | `@web-wasm` + `@ui-ux-systems` | `[x] Completed` | `34k` | `~15.5k` | `86c9307` | `svelte-check` 0 errors/0 warnings · `vite build` PASS · `web` 24/24 (104/104 incl. `media_ops` & `smoke:routes`) PASS |
 | **`20.5.1`** | Multi-file simultaneous batch intake & real concurrent batch runner across every studio | `@web-wasm` + `@rust-core` | `[x] Completed` | `30k` | `~22.0k` | `ac26c29` | `svelte-check` 0 errors/0 warnings · `vite build` PASS · `web` 24/24 (105/105 incl. `batch_queue` 6/6 & `smoke:routes`) PASS |
-| **`20.5.2`** | Wire dedicated **Activity (Jobs & Progress)** rail screen w/ badge, ETA, `MB/s`, Pause/Resume/Retry, Download ZIP | `@ui-ux-systems` + `@web-wasm` | `[x] Completed` | `28k` | `~18.0k` | *This commit* | `svelte-check` 0 errors/0 warnings · `vite build` PASS · `web` 24/24 (105/105 incl. `smoke:routes`) PASS |
-| **`20.5.3`** | Full cross-stack verification, `PROJECT_WALKTHROUGH_2.md`, tag **`v1.2.0`**, push & verify 8-bundle release CI | `@devops-qa` + `@orchestrator` | `[ ] Pending` | `22k` | — | — | Pending |
+| **`20.5.2`** | Wire dedicated **Activity (Jobs & Progress)** rail screen w/ badge, ETA, `MB/s`, Pause/Resume/Retry, Download ZIP | `@ui-ux-systems` + `@web-wasm` | `[x] Completed` | `28k` | `~18.0k` | `7e49289` | `svelte-check` 0 errors/0 warnings · `vite build` PASS · `web` 24/24 (105/105 incl. `smoke:routes`) PASS |
+| **`20.5.3`** | Full cross-stack verification, `PROJECT_WALKTHROUGH_2.md`, tag **`v1.2.0`**, push & verify 8-bundle release CI | `@devops-qa` + `@orchestrator` | `[x] Completed` | `22k` | `~21.5k` | *This commit* | Rust 20 crates (`release_certification` 7/7) · WASM 20/20 · Web 24/24 (105/105) & build · Flutter `format`/`analyze`/`test` (85+14+8) PASS · local tag `v1.2.0` ready |
 
 *(Historical note: the roadmap summary counts `24` subphases above; actual row count in the matrix is `27` distinct subphases across Stages 13–18.)*
 
 ---
 
 ## Subphase Execution Log
+
+### Subphase 20.5.3 — Full Cross-Stack `v1.2.0` Verification, Walkthrough & Release Sync
+
+| **Field** | **Detail** |
+| :--- | :--- |
+| **Stage / Phase / Subphase** | Stage 20 (`v1.2.0`) · Phase 20.5 · `20.5.3` |
+| **Owner Agent** | `@devops-qa` + `@orchestrator` |
+| **Status** | `[x] Completed` (Stage 20 Complete) |
+| **Budget (Est. / Cap)** | `~21.5k / 22k tokens` · `~9 min / 30 min` |
+| **Files Changed** | `Cargo.toml`, `Cargo.lock`, `crates/validation-engine/src/license_guard.rs`, `apps/cli/src/stage11_cmds.rs`, `apps/cli/tests/release_certification_smoke.rs`, `packages/filefusion_wasm/package.json`, `packages/filefusion_ui/pubspec.yaml`, `apps/mobile/lib/src/{mobile_progress_banner.dart,mobile_shell_host.dart}`, `apps/mobile/test/mobile_app_test.dart`, `docs/PROJECT_WALKTHROUGH_2.md`, `docs/PROGRESS.md` |
+| **Verification Output** | Rust: `cargo fmt --all -- --check`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo test --workspace --locked` (incl. `release_certification_smoke` `7/7`, `version_coherence_across_targets` PASS on `1.2.0`). WASM: `tsc --noEmit` + `vitest` (`2/2`, `20/20`). Web: `svelte-check` (`0 errors, 0 warnings`), `vite build` PASS, `vitest` (`24/24`, `105/105` incl. `routes.smoke.spec.ts` `3/3`). Flutter: `dart format --line-length=120` PASS (formatted 3 `apps/mobile` files to match CI), `flutter analyze` (`0 issues`), tests PASS (`filefusion_ui` `85/85`, `desktop` `14/14`, `mobile` `8/8`). |
+| **Commit Reference** | Committed on `main` & fast-forwarded to `develop` (local annotated tag `v1.2.0` created; awaiting explicit confirmation before `git push origin v1.2.0` to trigger multi-OS Actions release runners). |
 
 ### Subphase 20.5.2 — Activity (Jobs & Progress) Rail Badge, ETA, Retry Failed & Download All as ZIP (`apps/web`)
 
