@@ -294,12 +294,22 @@ fn probe_iso_bmff(data: &[u8]) -> Option<ProbeCandidate> {
     if major == b"qt  " {
         return Some(ProbeCandidate::container(FormatId::Mov, "iso_bmff:qt"));
     }
-    if matches!(major, b"M4A " | b"M4B ") {
+    if matches!(major, b"M4A " | b"M4B " | b"M4P ") {
         return Some(ProbeCandidate::container(FormatId::M4a, "iso_bmff:m4a"));
     }
     if matches!(
         major,
-        b"isom" | b"iso2" | b"mp41" | b"mp42" | b"avc1" | b"dash"
+        b"isom"
+            | b"iso2"
+            | b"iso4"
+            | b"iso5"
+            | b"iso6"
+            | b"mp41"
+            | b"mp42"
+            | b"avc1"
+            | b"dash"
+            | b"mmp4"
+            | b"M4V "
     ) {
         return Some(ProbeCandidate::container(FormatId::Mp4, "iso_bmff:mp4"));
     }
@@ -774,5 +784,48 @@ mod tests {
 
         let valid_json = detect_signature_from_bytes(b"[{\"ok\":true}]", Some("data.json"));
         assert_eq!(valid_json.detected_format, FormatId::Json);
+    }
+
+    #[test]
+    fn detects_iso_base_media_ftyp_containers() {
+        let cases: &[(&[u8], &str, FormatId, &str)] = &[
+            (
+                b"\x00\x00\x00\x20ftypisom\x00\x00\x02\x00isomiso2",
+                "sample-5s.mp4",
+                FormatId::Mp4,
+                "video/mp4",
+            ),
+            (
+                b"\x00\x00\x00\x18ftypmp42\x00\x00\x00\x00mp42isom",
+                "clip.mp4",
+                FormatId::Mp4,
+                "video/mp4",
+            ),
+            (
+                b"\x00\x00\x00\x14ftypqt  \x20\x05\x03\x00qt  ",
+                "movie.mov",
+                FormatId::Mov,
+                "video/quicktime",
+            ),
+            (
+                b"\x00\x00\x00\x18ftypheic\x00\x00\x00\x00heicmif1",
+                "photo.heic",
+                FormatId::Heic,
+                "image/heic",
+            ),
+            (
+                b"\x00\x00\x00\x18ftypM4A \x00\x00\x00\x00M4A mp42",
+                "track.m4a",
+                FormatId::M4a,
+                "audio/mp4",
+            ),
+        ];
+
+        for (bytes, name, expected_fmt, expected_mime) in cases {
+            let matched = detect_signature_from_bytes(bytes, Some(name));
+            assert_eq!(matched.detected_format, *expected_fmt, "file={name}");
+            assert_eq!(matched.mime_type, *expected_mime, "file={name}");
+            assert!(!matched.spoofing_mismatch, "file={name}");
+        }
     }
 }

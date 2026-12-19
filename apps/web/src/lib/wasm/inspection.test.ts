@@ -58,6 +58,25 @@ describe('Web File Inspection and Entropy Analysis', () => {
     expect(report.spoofReason).toContain('executable binary signature');
   });
 
+  it('detects ISO Base Media ftyp containers (mp4, mov, heic, m4a)', () => {
+    const enc = (str: string) => new Uint8Array(Array.from(str, (c) => c.charCodeAt(0)));
+    const cases: Array<[Uint8Array, string, string, string, string]> = [
+      [enc('\x00\x00\x00 ftypisom\x00\x00\x02\x00isomiso2'), 'sample-5s.mp4', 'mp4', 'video/mp4', 'video_transcode_av1'],
+      [enc('\x00\x00\x00\x18ftypmp42\x00\x00\x00\x00mp42isom'), 'clip.mp4', 'mp4', 'video/mp4', 'video_transcode_av1'],
+      [enc('\x00\x00\x00\x14ftypqt  \x20\x05\x03\x00qt  '), 'movie.mov', 'mov', 'video/quicktime', 'video_transcode_av1'],
+      [enc('\x00\x00\x00\x18ftypheic\x00\x00\x00\x00heicmif1'), 'photo.heic', 'heic', 'image/heic', 'image_compress_lossless'],
+      [enc('\x00\x00\x00\x18ftypM4A \x00\x00\x00\x00M4A mp42'), 'track.m4a', 'm4a', 'audio/mp4', 'audio_transcode_opus']
+    ];
+
+    for (const [bytes, name, expectedFmt, expectedMime, expectedAction] of cases) {
+      const report = inspectFileBytes(name, bytes);
+      expect(report.format).toBe(expectedFmt);
+      expect(report.mimeType).toBe(expectedMime);
+      expect(report.isSpoofed).toBe(false);
+      expect(report.suggestedActions).toContain(expectedAction);
+    }
+  });
+
   it('formats bytes into human-readable strings', () => {
     expect(formatBytes(512)).toBe('512 B');
     expect(formatBytes(1536)).toBe('1.5 KB');

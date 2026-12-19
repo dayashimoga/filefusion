@@ -37,12 +37,23 @@ impl WasmBridge {
         if fmt_lower.contains("image")
             || matches!(
                 fmt_lower.as_str(),
-                "png" | "jpeg" | "webp" | "gif" | "bmp" | "svg"
+                "png" | "jpeg" | "webp" | "avif" | "heic" | "gif" | "bmp" | "svg"
             )
         {
             suggested.push("Compress".to_string());
             suggested.push("Convert".to_string());
             suggested.push("Diff".to_string());
+        } else if matches!(fmt_lower.as_str(), "mp4" | "mov" | "mkv" | "webm" | "avi") {
+            suggested.push("VideoStudio".to_string());
+            suggested.push("Compress".to_string());
+            suggested.push("Inspect".to_string());
+        } else if matches!(
+            fmt_lower.as_str(),
+            "m4a" | "mp3" | "flac" | "wav" | "ogg" | "opus" | "aac"
+        ) {
+            suggested.push("AudioStudio".to_string());
+            suggested.push("Compress".to_string());
+            suggested.push("Inspect".to_string());
         } else if fmt_lower.contains("text")
             || matches!(
                 fmt_lower.as_str(),

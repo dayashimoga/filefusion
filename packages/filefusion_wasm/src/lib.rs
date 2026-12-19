@@ -101,4 +101,60 @@ mod tests {
         assert_eq!(doctor.status, "ready");
         assert!(!doctor.tier1_codecs.is_empty());
     }
+
+    #[test]
+    fn test_wasm_bridge_inspect_iso_base_media_containers() {
+        let bridge = WasmBridge::new();
+        let cases: &[(&[u8], &str, &str, &str, &str)] = &[
+            (
+                b"\x00\x00\x00\x20ftypisom\x00\x00\x02\x00isomiso2",
+                "sample-5s.mp4",
+                "Mp4",
+                "video/mp4",
+                "VideoStudio",
+            ),
+            (
+                b"\x00\x00\x00\x18ftypmp42\x00\x00\x00\x00mp42isom",
+                "video.mp4",
+                "Mp4",
+                "video/mp4",
+                "VideoStudio",
+            ),
+            (
+                b"\x00\x00\x00\x14ftypqt  \x20\x05\x03\x00qt  ",
+                "clip.mov",
+                "Mov",
+                "video/quicktime",
+                "VideoStudio",
+            ),
+            (
+                b"\x00\x00\x00\x18ftypheic\x00\x00\x00\x00heicmif1",
+                "photo.heic",
+                "Heic",
+                "image/heic",
+                "Compress",
+            ),
+            (
+                b"\x00\x00\x00\x18ftypM4A \x00\x00\x00\x00M4A mp42",
+                "audio.m4a",
+                "M4a",
+                "audio/mp4",
+                "AudioStudio",
+            ),
+        ];
+
+        for (bytes, file_name, expected_fmt, expected_mime, expected_action) in cases {
+            let report = bridge.inspect(bytes, file_name).expect("inspect failed");
+            assert_eq!(report.format, *expected_fmt, "file={file_name}");
+            assert_eq!(report.mime_type, *expected_mime, "file={file_name}");
+            assert!(!report.is_spoofed, "file={file_name}");
+            assert!(
+                report
+                    .suggested_actions
+                    .contains(&(*expected_action).to_string()),
+                "file={file_name}, actions={:?}",
+                report.suggested_actions
+            );
+        }
+    }
 }

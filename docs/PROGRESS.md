@@ -7,10 +7,10 @@
 
 ## Current Active Subphase
 
-- **Stage:** Stage 13 — Antigravity Multi-Agent Governance, Contracts & GitHub Repo Foundation
-- **Phase:** Phase 13.2 — Progress Ledger & GitHub Repository Bootstrap
-- **Subphase:** `13.2.2` — Verify GitHub repository hygiene, `main`/`develop` strategy, `CODEOWNERS`, conventional commit hook, and baseline tag `stage-12.2.6`
-- **Status:** `[x] Completed` (Stage 13 Complete — Awaiting user approval to proceed to `14.1.1`)
+- **Stage:** Stage 14 — Critical Bug Fixes, Magic-Byte Accuracy & Desktop Action Parity
+- **Phase:** Phase 14.1 — Magic-Byte Classifier & Web Intake Isolation
+- **Subphase:** `14.1.1` — Fix ISO Base Media (`ftyp*`) magic-byte detection in `crates/file-core`, `packages/filefusion_wasm`, and `apps/web`
+- **Status:** `[x] Completed` (Awaiting user approval to proceed to `14.1.2`)
 
 ---
 
@@ -23,8 +23,8 @@
 | **`13.1.1`** | Scaffold `.antigravity/rules.md`, `contracts.md`, workflows (`subphase-lifecycle.md`, `token-guard.md`) | `@orchestrator` | `[x] Completed` | `12k` | `~7.5k` | `9661dc1` | Docs-only · `cargo fmt` PASS · `flutter analyze` PASS |
 | **`13.1.2`** | Create 6 agent specs & 5 skill modules tailored to `L0–L6` | `@orchestrator` | `[x] Completed` | `15k` | `~8.0k` | `e1296ea` | Docs-only · `6` agents / `5` skills verified |
 | **`13.2.1`** | Upgrade `docs/PROGRESS.md` with Stage 13–18 tracking matrix | `@orchestrator` | `[x] Completed` | `10k` | `~4.5k` | `ed96310` | Docs-only · Stage 13–18 matrix indexed |
-| **`13.2.2`** | GitHub repo hygiene (`main`/`develop`, `.gitignore`, `.gitattributes`, `CODEOWNERS`, templates, hooks, `stage-12.2.6`) | `@devops-qa` | `[x] Completed` | `14k` | `~6.0k` | *This commit* | `commit-msg` hook PASS · `origin/stage-12.2.6` verified · `main` & `develop` pushed |
-| **`14.1.1`** | ISO Base Media (`ftyp*`) magic-byte detection in `file-core` & `filefusion_wasm` + unit tests | `@rust-core` + `@web-wasm` | `[ ] Pending` | `18k` | — | — | Pending |
+| **`13.2.2`** | GitHub repo hygiene (`main`/`develop`, `.gitignore`, `.gitattributes`, `CODEOWNERS`, templates, hooks, `stage-12.2.6`) | `@devops-qa` | `[x] Completed` | `14k` | `~6.0k` | `ee023b0` | `commit-msg` hook PASS · `origin/stage-12.2.6` verified · `main` & `develop` pushed |
+| **`14.1.1`** | ISO Base Media (`ftyp*`) magic-byte detection in `file-core` & `filefusion_wasm` + unit tests | `@rust-core` + `@web-wasm` | `[x] Completed` | `18k` | `~14.5k` | *This commit* | `fmt`/`clippy` PASS · `file-core` 30/30 · `wasm` 5/5 · `web` 64/64 & build PASS |
 | **`14.1.2`** | Fix Audio/Video intake state leakage in `apps/web` | `@web-wasm` | `[ ] Pending` | `16k` | — | — | Pending |
 | **`14.1.3`** | MIME/magic-byte binary preview guard & smart-routing banner in Web Convert Studio | `@web-wasm` | `[ ] Pending` | `18k` | — | — | Pending |
 | **`14.2.1`** | Fix `CliProcessFileFusionBridge.buildCliArgs` routing for Image/Video/Audio/OCR/Inspect | `@flutter-native` | `[ ] Pending` | `24k` | — | — | Pending |
@@ -53,6 +53,18 @@
 ---
 
 ## Subphase Execution Log
+
+### Subphase 14.1.1 — ISO Base Media (`ftyp*`) Magic-Byte Detection
+
+| **Field** | **Detail** |
+| :--- | :--- |
+| **Stage / Phase / Subphase** | Stage 14 · Phase 14.1 · `14.1.1` |
+| **Owner Agent** | `@rust-core` + `@web-wasm` |
+| **Status** | `[x] Completed` |
+| **Budget (Est. / Cap)** | `~14.5k / 18k tokens` · `~5 min / 25 min` |
+| **Files Changed** | `crates/file-core/src/signature.rs`, `packages/filefusion_wasm/src/{api.rs,lib.rs}`, `apps/web/src/lib/wasm/{inspection.ts,inspection.test.ts}`, `docs/PROGRESS.md` |
+| **Verification Output** | `cargo fmt --all -- --check`: PASS. `cargo clippy --workspace --all-targets -- -D warnings`: PASS (0 warnings). `cargo test -p file-core -p filefusion-wasm --locked`: PASS (`30/30` + `5/5`). `pnpm --dir apps/web check`: PASS (0 errors/warnings). `pnpm --dir apps/web test`: PASS (`64/64`). `pnpm --dir apps/web build`: PASS. |
+| **Commit Reference** | Committed on `main` (see `git log -n 1 --grep=stage-14.1.1`) |
 
 ### Subphase 13.2.2 — GitHub Repository Hygiene, Branch Strategy & Commit Hook
 
