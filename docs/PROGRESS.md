@@ -9,8 +9,8 @@
 
 - **Stage:** Stage 20 (`v1.2.0`) — Live UI Wiring, Document Suite, Scanner & Batch Completion
 - **Phase:** Phase 20.5 — End-to-End Multi-File Batching, Jobs Screen & `v1.2.0` Artifact Release
-- **Subphase:** `20.5.1` — Concurrent multi-file batch runner (`maxConcurrency = 2`, per-job `AbortController`, real worker executors, live ETA/`MB/s`) wired across Convert, Document Convert, Scanner, Audio, and Video studios alongside Compress, Image, and PDF
-- **Status:** `[x] Completed` (Awaiting user approval to proceed to `20.5.2`)
+- **Subphase:** `20.5.2` — Wired dedicated **Activity (Jobs & Progress)** rail badge count, per-job ETA/`MB/s`/Cancel, **Retry Failed**, 1-click **Open in Preview**, and real **Download All as ZIP**
+- **Status:** `[x] Completed` (Awaiting user approval to proceed to `20.5.3`)
 
 ---
 
@@ -87,8 +87,8 @@ Prior Stages 13–18 (`9661dc1..b183d4d`) are complete and pushed to `origin/mai
 | **`20.3.2`** | **Intelligent Document Scanner** UI (file/batch + camera capture + 4-corner draggable handles + Split-Curtain) | `@ui-ux-systems` + `@web-wasm` | `[x] Completed` | `34k` | `~27.5k` | `c99cb53` | `svelte-check` 0 errors/0 warnings · `vite build` PASS · `web` 24/24 (102/102 incl. `scanner_ops` & `smoke:routes`) · Flutter `dart format`/`analyze`/`test` 1/1 PASS |
 | **`20.4.1`** | Wire & verify upgraded **Image Studio** (crop/rotate/perspective, exposure/sharpen, redaction, AVIF, diff) | `@web-wasm` + `@ui-ux-systems` | `[x] Completed` | `28k` | `~17.5k` | `799e3de` | `svelte-check` 0 errors/0 warnings · `vite build` PASS · `web` 24/24 (103/103 incl. `image_ops` & `smoke:routes`) PASS |
 | **`20.4.2`** | Wire & verify upgraded **Audio Studio** & **Video Studio** (waveform/EQ/LUFS + scrubber/segments/SRT/GIF) | `@web-wasm` + `@ui-ux-systems` | `[x] Completed` | `34k` | `~15.5k` | `86c9307` | `svelte-check` 0 errors/0 warnings · `vite build` PASS · `web` 24/24 (104/104 incl. `media_ops` & `smoke:routes`) PASS |
-| **`20.5.1`** | Multi-file simultaneous batch intake & real concurrent batch runner across every studio | `@web-wasm` + `@rust-core` | `[x] Completed` | `30k` | `~22.0k` | *This commit* | `svelte-check` 0 errors/0 warnings · `vite build` PASS · `web` 24/24 (105/105 incl. `batch_queue` 6/6 & `smoke:routes`) PASS |
-| **`20.5.2`** | Wire dedicated **Activity (Jobs & Progress)** rail screen w/ badge, ETA, `MB/s`, Pause/Resume/Retry, Download ZIP | `@ui-ux-systems` + `@web-wasm` | `[ ] Pending` | `28k` | — | — | Pending |
+| **`20.5.1`** | Multi-file simultaneous batch intake & real concurrent batch runner across every studio | `@web-wasm` + `@rust-core` | `[x] Completed` | `30k` | `~22.0k` | `ac26c29` | `svelte-check` 0 errors/0 warnings · `vite build` PASS · `web` 24/24 (105/105 incl. `batch_queue` 6/6 & `smoke:routes`) PASS |
+| **`20.5.2`** | Wire dedicated **Activity (Jobs & Progress)** rail screen w/ badge, ETA, `MB/s`, Pause/Resume/Retry, Download ZIP | `@ui-ux-systems` + `@web-wasm` | `[x] Completed` | `28k` | `~18.0k` | *This commit* | `svelte-check` 0 errors/0 warnings · `vite build` PASS · `web` 24/24 (105/105 incl. `smoke:routes`) PASS |
 | **`20.5.3`** | Full cross-stack verification, `PROJECT_WALKTHROUGH_2.md`, tag **`v1.2.0`**, push & verify 8-bundle release CI | `@devops-qa` + `@orchestrator` | `[ ] Pending` | `22k` | — | — | Pending |
 
 *(Historical note: the roadmap summary counts `24` subphases above; actual row count in the matrix is `27` distinct subphases across Stages 13–18.)*
@@ -96,6 +96,18 @@ Prior Stages 13–18 (`9661dc1..b183d4d`) are complete and pushed to `origin/mai
 ---
 
 ## Subphase Execution Log
+
+### Subphase 20.5.2 — Activity (Jobs & Progress) Rail Badge, ETA, Retry Failed & Download All as ZIP (`apps/web`)
+
+| **Field** | **Detail** |
+| :--- | :--- |
+| **Stage / Phase / Subphase** | Stage 20 (`v1.2.0`) · Phase 20.5 · `20.5.2` |
+| **Owner Agent** | `@ui-ux-systems` + `@web-wasm` |
+| **Status** | `[x] Completed` |
+| **Budget (Est. / Cap)** | `~18.0k / 28k tokens` · `~4 min / 35 min` |
+| **Files Changed** | `apps/web/src/lib/components/navigation/StudioRail.svelte`, `apps/web/src/lib/components/studios/JobsActivityStudio.svelte`, `apps/web/tests/routes.smoke.spec.ts`, `docs/PROGRESS.md` |
+| **Verification Output** | `pnpm --dir apps/web check`: PASS (`0 errors, 0 warnings`). `pnpm --dir apps/web build`: PASS (fresh `apps/web/build/` served by preview daemon `task-19287` on `:4173`). `pnpm --dir apps/web test`: PASS (`24/24` files, `105/105` tests incl. `routes.smoke.spec.ts` `3/3`). *Live route audit:* confirmed active-job badge on **Activity** rail item, per-job `cancelJob(id)`, ETA, `MB/s`, **Retry Failed**, **Open in Preview**, and real **Download All as ZIP**. |
+| **Commit Reference** | Committed on `main` (see `git log -n 1 --grep=stage-20.5.2`) |
 
 ### Subphase 20.5.1 — Concurrent Multi-File Batch Runner Across All Studios (`apps/web`)
 

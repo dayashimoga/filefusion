@@ -127,6 +127,9 @@ describe('Live UI-Route & Production Bundle Smoke Test (20.1.2)', () => {
       'Adaptive Gate',
       'Video Codec',
       'WebCodecs',
+      'Download All as ZIP',
+      'Retry Failed',
+      'Open in Preview',
       'True Redact'
     ];
     for (const marker of requiredLiveMarkers) {

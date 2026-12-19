@@ -1,8 +1,11 @@
 <script lang="ts">
   import { WORKSPACES, type WorkspaceGroup } from '$lib/navigation/studios';
   import { navigation } from '$lib/navigation/navigation.svelte';
+  import { batchQueue } from '$lib/components/batch/batch_queue.svelte';
   import StudioIcon from '$lib/components/icons/StudioIcon.svelte';
   import UiIcon from '$lib/components/icons/UiIcon.svelte';
+
+  const activeJobsBadge = $derived(batchQueue.runningCount + batchQueue.queuedCount);
 
   function isWorkspaceActive(ws: WorkspaceGroup): boolean {
     if (ws.id === 'preview') return navigation.isPreviewActive;
@@ -90,6 +93,11 @@
         </div>
         {#if !navigation.isRailCollapsed}
           <span class="item-title">{ws.label}</span>
+          {#if ws.id === 'activity' && activeJobsBadge > 0}
+            <span class="rail-badge" aria-label={`${activeJobsBadge} active jobs`}>{activeJobsBadge}</span>
+          {/if}
+        {:else if ws.id === 'activity' && activeJobsBadge > 0}
+          <span class="rail-badge dot" aria-label={`${activeJobsBadge} active jobs`}>{activeJobsBadge}</span>
         {/if}
       </button>
     {/each}
@@ -231,6 +239,7 @@
   }
 
   .nav-item {
+    position: relative;
     display: flex;
     align-items: center;
     gap: 12px;
@@ -245,6 +254,32 @@
     cursor: pointer;
     transition: all var(--ff-transition-speed) var(--ff-ease);
     width: 100%;
+  }
+
+  .rail-badge {
+    margin-left: auto;
+    min-width: 20px;
+    height: 18px;
+    padding: 0 6px;
+    border-radius: 999px;
+    background: var(--ff-primary);
+    color: #020617;
+    font-size: 0.6875rem;
+    font-weight: 700;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .rail-badge.dot {
+    position: absolute;
+    top: 4px;
+    right: 6px;
+    margin-left: 0;
+    min-width: 16px;
+    height: 16px;
+    padding: 0 4px;
+    font-size: 0.625rem;
   }
 
   .nav-item:hover {

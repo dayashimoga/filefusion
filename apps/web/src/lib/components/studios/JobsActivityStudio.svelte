@@ -11,6 +11,7 @@
   import { browserStorage, type StorageQuotaInfo } from '$lib/storage/opfs_storage';
   import { formatBytes } from '$lib/wasm/inspection';
   import UiIcon from '$lib/components/icons/UiIcon.svelte';
+  import { packStoredBinaryZip } from './doc_convert';
   import { filterJobs } from './preview_ops';
 
   interface Props {
@@ -40,6 +41,7 @@
 
   const filteredJobs = $derived(filterJobs(batchQueue.jobs, searchQuery, statusFilter));
   const failedCount = $derived(batchQueue.failedCount);
+  const downloadableJobs = $derived(batchQueue.jobs.filter((j) => j.status === 'completed' && Boolean(j.outputBuffer)));
   const efficiency = $derived(batchQueue.avgEfficiency);
 
   function statusTone(status: BatchJob['status']): string {
@@ -65,13 +67,52 @@
 
   function downloadJobOutput(job: BatchJob) {
     if (!job.outputBuffer) return;
-    const blob = new Blob([job.outputBuffer], { type: 'application/octet-stream' });
+    const blob = new Blob([job.outputBuffer], { type: job.outputMime ?? 'application/octet-stream' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `output_${job.fileName}`;
+    a.download = job.outputFileName ?? `output_${job.fileName}`;
     a.click();
     URL.revokeObjectURL(url);
+  }
+
+  function previewJobOutput(job: BatchJob) {
+    if (!onOpenPreview || !job.outputBuffer) return;
+    const file = new File([job.outputBuffer], job.outputFileName ?? job.fileName, {
+      type: job.outputMime ?? 'application/octet-stream'
+    });
+    onOpenPreview(file);
+  }
+
+  function retryAllFailed() {
+    for (const job of batchQueue.jobs) {
+      if (job.status === 'failed' || job.status === 'cancelled') {
+        batchQueue.retryJob(job.id);
+      }
+    }
+  }
+
+  function downloadAllAsZip() {
+    if (downloadableJobs.length === 0) return;
+    const entries = downloadableJobs.map((job, idx) => ({
+      name: job.outputFileName ?? `${idx + 1}_${job.fileName}`,
+      data: new Uint8Array(job.outputBuffer!)
+    }));
+    const zipBytes = packStoredBinaryZip(entries);
+    const blob = new Blob([new Uint8Array(zipBytes)], { type: 'application/zip' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'filefusion_batch_outputs.zip';
+    a.click();
+    URL.revokeObjectURL(url);
+    opfsStatus = `Downloaded ${entries.length} completed output(s) as filefusion_batch_outputs.zip.`;
+  }
+
+  function formatEta(etaMs?: number): string {
+    if (etaMs === undefined || etaMs <= 0) return '';
+    if (etaMs < 1000) return `${etaMs} ms`;
+    return `${(etaMs / 1000).toFixed(1)}s`;
   }
 
   async function downloadOpfsFile(name: string) {
@@ -178,6 +219,16 @@
     </div>
 
     <div class="bulk-actions">
+      {#if downloadableJobs.length > 0}
+        <button type="button" class="secondary-btn" onclick={downloadAllAsZip}>
+          Download All as ZIP ({downloadableJobs.length})
+        </button>
+      {/if}
+      {#if failedCount > 0 || batchQueue.cancelledCount > 0}
+        <button type="button" class="secondary-btn" onclick={retryAllFailed}>
+          Retry Failed
+        </button>
+      {/if}
       {#if batchQueue.isProcessing}
         <button type="button" class="danger-btn" onclick={() => batchQueue.cancelAll()}>Cancel All</button>
       {/if}
@@ -243,6 +294,12 @@
                     (-{job.savingsPercent}%)
                   {/if}
                 {/if}
+                {#if job.throughputMbPerSec !== undefined && job.throughputMbPerSec > 0}
+                  &bull; {job.throughputMbPerSec.toFixed(2)} MB/s
+                {/if}
+                {#if job.status === 'running' && job.etaMs}
+                  &bull; ETA {formatEta(job.etaMs)}
+                {/if}
                 {#if job.mbPerSecPerCore !== undefined}
                   &bull; {job.mbPerSecPerCore.toFixed(2)} MB/s/core
                 {/if}
@@ -259,18 +316,21 @@
                 </button>
                 {#if job.status === 'running' || job.status === 'queued'}
                   <button type="button" class="link-btn" onclick={() => batchQueue.pauseJob(job.id)}>Pause</button>
-                  <button type="button" class="link-btn danger" onclick={() => batchQueue.cancelActiveJob()}>
+                  <button type="button" class="link-btn danger" onclick={() => batchQueue.cancelJob(job.id)}>
                     Cancel
                   </button>
                 {/if}
                 {#if job.status === 'paused'}
                   <button type="button" class="link-btn" onclick={() => batchQueue.resumeJob(job.id)}>Resume</button>
-                  <button type="button" class="link-btn danger" onclick={() => batchQueue.cancelActiveJob()}>
+                  <button type="button" class="link-btn danger" onclick={() => batchQueue.cancelJob(job.id)}>
                     Cancel
                   </button>
                 {/if}
                 {#if job.status === 'failed' || job.status === 'cancelled'}
                   <button type="button" class="link-btn" onclick={() => batchQueue.retryJob(job.id)}>Retry</button>
+                {/if}
+                {#if job.outputBuffer && onOpenPreview}
+                  <button type="button" class="link-btn" onclick={() => previewJobOutput(job)}>Open in Preview</button>
                 {/if}
                 {#if job.outputBuffer}
                   <button type="button" class="link-btn" onclick={() => downloadJobOutput(job)}>Download</button>
