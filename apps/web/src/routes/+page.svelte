@@ -16,10 +16,24 @@
   import ArchiveRepairStudio from '$lib/components/studios/ArchiveRepairStudio.svelte';
   import VideoStudio from '$lib/components/studios/VideoStudio.svelte';
   import AudioStudio from '$lib/components/studios/AudioStudio.svelte';
+  import PreviewStudio from '$lib/components/studios/PreviewStudio.svelte';
+  import JobsActivityStudio from '$lib/components/studios/JobsActivityStudio.svelte';
   import StudioIcon from '$lib/components/icons/StudioIcon.svelte';
   import UiIcon from '$lib/components/icons/UiIcon.svelte';
 
   let inspectedItems = $state<InspectedItem[]>([]);
+  let previewOverlayOpen = $state<boolean>(false);
+  let previewOverlayFile = $state<File | null>(null);
+
+  function openPreviewStudio(file?: File) {
+    previewOverlayFile = file ?? null;
+    previewOverlayOpen = true;
+  }
+
+  function closePreviewStudio() {
+    previewOverlayOpen = false;
+    previewOverlayFile = null;
+  }
 
   // Diff Viewer Modal State
   let diffModalData = $state<{
@@ -91,6 +105,14 @@
     />
   {/if}
 
+  {#if previewOverlayOpen}
+    <div class="preview-overlay" role="dialog" aria-modal="true" aria-label="Universal Preview Studio">
+      <div class="preview-overlay-inner">
+        <PreviewStudio initialFile={previewOverlayFile} onClose={closePreviewStudio} />
+      </div>
+    </div>
+  {/if}
+
   {#if navigation.activeStudioId === 'workspace'}
     <!-- Workspace / Home Studio View -->
     <div class="workspace-view">
@@ -104,6 +126,16 @@
         <p class="hero-desc">
           Local-first file transformation platform running Tier 1 Rust engines directly inside your browser via WebAssembly. High performance, zero server uploads, 100% offline privacy.
         </p>
+        <div class="hero-actions">
+          <button type="button" class="hero-action-btn" onclick={() => openPreviewStudio(inspectedItems[0]?.file)}>
+            <UiIcon name="file" size={16} />
+            <span>Open Universal Preview</span>
+          </button>
+          <button type="button" class="hero-action-btn secondary" onclick={() => navigation.selectStudio('history')}>
+            <UiIcon name="cpu" size={16} />
+            <span>Jobs &amp; Activity</span>
+          </button>
+        </div>
       </section>
 
       <!-- Universal Drag-and-Drop Intake (UXJ-01) -->
@@ -341,6 +373,28 @@
       </div>
 
       <AudioStudio initialFiles={studioFiltered.visible} />
+    </div>
+  {:else if navigation.activeStudioId === 'history'}
+    <!-- Dedicated Jobs & Activity Studio View -->
+    <div class="studio-workspace-view">
+      <div class="studio-hero">
+        <div class="studio-hero-icon">
+          <StudioIcon id="history" size={32} color="var(--ff-primary)" />
+        </div>
+        <div class="studio-hero-text">
+          <h1 class="studio-hero-title">Jobs &amp; Activity</h1>
+          <p class="studio-hero-desc">Live processing queue, searchable job history, cancellation controls, and OPFS staged artifact downloads.</p>
+        </div>
+        <button
+          type="button"
+          class="return-btn"
+          onclick={() => openPreviewStudio()}
+        >
+          <span>Open Preview</span>
+        </button>
+      </div>
+
+      <JobsActivityStudio onOpenPreview={(file) => openPreviewStudio(file)} />
     </div>
   {:else}
     <!-- Other Studio Dedicated View Shell -->
@@ -655,6 +709,52 @@
     color: var(--ff-text-secondary);
     font-size: 0.75rem;
     font-weight: 500;
+  }
+
+  .hero-actions {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+    margin-top: 4px;
+  }
+
+  .hero-action-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 9px 15px;
+    border-radius: var(--ff-radius-sm);
+    border: none;
+    background: var(--ff-primary);
+    color: #020617;
+    font-size: 0.85rem;
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  .hero-action-btn.secondary {
+    background: var(--ff-surface-card);
+    border: 1px solid var(--ff-border);
+    color: var(--ff-text-primary);
+  }
+
+  .preview-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 50;
+    background: rgba(2, 6, 23, 0.78);
+    backdrop-filter: blur(6px);
+    display: flex;
+    align-items: stretch;
+    justify-content: center;
+    padding: 20px;
+    overflow-y: auto;
+  }
+
+  .preview-overlay-inner {
+    width: min(1280px, 100%);
+    display: flex;
+    flex-direction: column;
   }
 
   .empty-filtered-note {
