@@ -9,8 +9,8 @@
 
 - **Stage:** Stage 14 — Critical Bug Fixes, Magic-Byte Accuracy & Desktop Action Parity
 - **Phase:** Phase 14.1 — Magic-Byte Classifier & Web Intake Isolation
-- **Subphase:** `14.1.1` — Fix ISO Base Media (`ftyp*`) magic-byte detection in `crates/file-core`, `packages/filefusion_wasm`, and `apps/web`
-- **Status:** `[x] Completed` (Awaiting user approval to proceed to `14.1.2`)
+- **Subphase:** `14.1.2` — Fix Audio/Video intake state leakage in `apps/web`
+- **Status:** `[x] Completed` (Awaiting user approval to proceed to `14.1.3`)
 
 ---
 
@@ -24,8 +24,8 @@
 | **`13.1.2`** | Create 6 agent specs & 5 skill modules tailored to `L0–L6` | `@orchestrator` | `[x] Completed` | `15k` | `~8.0k` | `e1296ea` | Docs-only · `6` agents / `5` skills verified |
 | **`13.2.1`** | Upgrade `docs/PROGRESS.md` with Stage 13–18 tracking matrix | `@orchestrator` | `[x] Completed` | `10k` | `~4.5k` | `ed96310` | Docs-only · Stage 13–18 matrix indexed |
 | **`13.2.2`** | GitHub repo hygiene (`main`/`develop`, `.gitignore`, `.gitattributes`, `CODEOWNERS`, templates, hooks, `stage-12.2.6`) | `@devops-qa` | `[x] Completed` | `14k` | `~6.0k` | `ee023b0` | `commit-msg` hook PASS · `origin/stage-12.2.6` verified · `main` & `develop` pushed |
-| **`14.1.1`** | ISO Base Media (`ftyp*`) magic-byte detection in `file-core` & `filefusion_wasm` + unit tests | `@rust-core` + `@web-wasm` | `[x] Completed` | `18k` | `~14.5k` | *This commit* | `fmt`/`clippy` PASS · `file-core` 30/30 · `wasm` 5/5 · `web` 64/64 & build PASS |
-| **`14.1.2`** | Fix Audio/Video intake state leakage in `apps/web` | `@web-wasm` | `[ ] Pending` | `16k` | — | — | Pending |
+| **`14.1.1`** | ISO Base Media (`ftyp*`) magic-byte detection in `file-core` & `filefusion_wasm` + unit tests | `@rust-core` + `@web-wasm` | `[x] Completed` | `18k` | `~14.5k` | `e61d745` | `fmt`/`clippy` PASS · `file-core` 30/30 · `wasm` 5/5 · `web` 64/64 & build PASS |
+| **`14.1.2`** | Fix Audio/Video intake state leakage in `apps/web` | `@web-wasm` | `[x] Completed` | `16k` | `~11.0k` | *This commit* | `svelte-check` 0 errors · `web` 67/67 · `vite build` PASS |
 | **`14.1.3`** | MIME/magic-byte binary preview guard & smart-routing banner in Web Convert Studio | `@web-wasm` | `[ ] Pending` | `18k` | — | — | Pending |
 | **`14.2.1`** | Fix `CliProcessFileFusionBridge.buildCliArgs` routing for Image/Video/Audio/OCR/Inspect | `@flutter-native` | `[ ] Pending` | `24k` | — | — | Pending |
 | **`14.2.2`** | Inline telemetry cards in `IntelligenceStudioView`, `RepairStudioView`, `OcrStudioView` | `@ui-ux-systems` | `[ ] Pending` | `28k` | — | — | Pending |
@@ -53,6 +53,18 @@
 ---
 
 ## Subphase Execution Log
+
+### Subphase 14.1.2 — Web Studio Media Category Isolation
+
+| **Field** | **Detail** |
+| :--- | :--- |
+| **Stage / Phase / Subphase** | Stage 14 · Phase 14.1 · `14.1.2` |
+| **Owner Agent** | `@web-wasm` |
+| **Status** | `[x] Completed` |
+| **Budget (Est. / Cap)** | `~11.0k / 16k tokens` · `~3 min / 20 min` |
+| **Files Changed** | `apps/web/src/lib/components/intake/{studio_filter.ts,studio_filter.test.ts}`, `apps/web/src/routes/+page.svelte`, `docs/PROGRESS.md` |
+| **Verification Output** | `pnpm --dir apps/web check`: PASS (`0 errors, 0 warnings`). `pnpm --dir apps/web test`: PASS (`14/14` files, `67/67` tests). `pnpm --dir apps/web build`: PASS. Rust/Flutter unchanged. |
+| **Commit Reference** | Committed on `main` (see `git log -n 1 --grep=stage-14.1.2`) |
 
 ### Subphase 14.1.1 — ISO Base Media (`ftyp*`) Magic-Byte Detection
 

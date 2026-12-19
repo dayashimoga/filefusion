@@ -3,6 +3,7 @@
   import { STUDIOS, type StudioId } from '$lib/navigation/studios';
   import FileDropZone, { type InspectedItem } from '$lib/components/intake/FileDropZone.svelte';
   import InspectionCard from '$lib/components/intake/InspectionCard.svelte';
+  import { filterItemsForStudio, isItemCompatibleWithStudio } from '$lib/components/intake/studio_filter';
   import BatchQueueBanner from '$lib/components/batch/BatchQueueBanner.svelte';
   import DiffViewer from '$lib/components/diff/DiffViewer.svelte';
   import CompressStudio from '$lib/components/studios/CompressStudio.svelte';
@@ -30,13 +31,19 @@
     inspectedItems = [...items, ...inspectedItems];
   }
 
-  function handleDismissInspection(index: number) {
-    inspectedItems = inspectedItems.filter((_, i) => i !== index);
+  function handleDismissItem(target: InspectedItem) {
+    inspectedItems = inspectedItems.filter((item) => item !== target);
   }
 
   function handleClearAllInspections() {
     inspectedItems = [];
   }
+
+  function handleClearStudioInspections(studioId: StudioId) {
+    inspectedItems = inspectedItems.filter((item) => !isItemCompatibleWithStudio(studioId, item));
+  }
+
+  const studioFiltered = $derived(filterItemsForStudio(navigation.activeStudioId, inspectedItems));
 
   function openDiffModal(
     leftName: string,
@@ -118,11 +125,11 @@
           </div>
 
           <div class="inspections-grid">
-            {#each inspectedItems as item, idx}
+            {#each inspectedItems as item (item.file)}
               <InspectionCard
                 fileName={item.file.name}
                 report={item.report}
-                onDismiss={() => handleDismissInspection(idx)}
+                onDismiss={() => handleDismissItem(item)}
               />
             {/each}
           </div>
@@ -261,7 +268,9 @@
       </div>
 
       <section class="intake-section">
-        <FileDropZone onFilesInspected={handleFilesInspected} />
+        {#key navigation.activeStudioId}
+          <FileDropZone onFilesInspected={handleFilesInspected} />
+        {/key}
       </section>
 
       {#if inspectedItems.length > 0}
@@ -269,26 +278,42 @@
           <div class="section-header">
             <div class="header-titles">
               <h2 class="section-title">Files Loaded in {navigation.activeStudio.shortName}</h2>
-              <span class="count-badge">{inspectedItems.length}</span>
+              <span class="count-badge">{studioFiltered.visible.length}</span>
+              {#if studioFiltered.hiddenCount > 0}
+                <span
+                  class="hidden-files-badge"
+                  title="Incompatible files remain available in Home and their matching studio"
+                >
+                  {studioFiltered.hiddenCount} incompatible {studioFiltered.hiddenCount === 1 ? 'file' : 'files'} hidden
+                </span>
+              {/if}
             </div>
-            <button
-              type="button"
-              class="clear-all-btn"
-              onclick={handleClearAllInspections}
-            >
-              Clear All
-            </button>
+            {#if studioFiltered.visible.length > 0}
+              <button
+                type="button"
+                class="clear-all-btn"
+                onclick={() => handleClearStudioInspections(navigation.activeStudioId)}
+              >
+                Clear {navigation.activeStudio.shortName}
+              </button>
+            {/if}
           </div>
 
-          <div class="inspections-grid">
-            {#each inspectedItems as item, idx}
-              <InspectionCard
-                fileName={item.file.name}
-                report={item.report}
-                onDismiss={() => handleDismissInspection(idx)}
-              />
-            {/each}
-          </div>
+          {#if studioFiltered.visible.length > 0}
+            <div class="inspections-grid">
+              {#each studioFiltered.visible as item (item.file)}
+                <InspectionCard
+                  fileName={item.file.name}
+                  report={item.report}
+                  onDismiss={() => handleDismissItem(item)}
+                />
+              {/each}
+            </div>
+          {:else}
+            <div class="empty-filtered-note">
+              No compatible files for {navigation.activeStudio.shortName} are loaded yet. Drop a compatible file above, or view all loaded files in Home.
+            </div>
+          {/if}
         </section>
       {/if}
     </div>
@@ -525,6 +550,25 @@
   .return-btn:hover {
     background: var(--ff-surface-hover);
     border-color: var(--ff-primary);
+  }
+
+  .hidden-files-badge {
+    padding: 3px 10px;
+    border-radius: var(--ff-radius-full);
+    background: var(--ff-surface-card);
+    border: 1px solid var(--ff-border);
+    color: var(--ff-text-secondary);
+    font-size: 0.75rem;
+    font-weight: 500;
+  }
+
+  .empty-filtered-note {
+    padding: 16px 20px;
+    border-radius: var(--ff-radius-md);
+    background: var(--ff-surface-card);
+    border: 1px dashed var(--ff-border);
+    color: var(--ff-text-secondary);
+    font-size: 0.875rem;
   }
 
   @media (max-width: 640px) {
