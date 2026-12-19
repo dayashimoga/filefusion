@@ -2,6 +2,22 @@ import type { StudioId } from '$lib/navigation/studios';
 
 export type JobStatus = 'queued' | 'running' | 'paused' | 'completed' | 'cancelled' | 'failed';
 
+export interface BatchExecutionResult {
+  outputBuffer?: ArrayBuffer;
+  outputMime?: string;
+  outputFileName?: string;
+  resultSize?: number;
+  savingsPercent?: number;
+}
+
+export interface BatchJobContext {
+  job: BatchJob;
+  signal: AbortSignal;
+  reportProgress: (percent: number, stage: string) => void;
+}
+
+export type BatchExecutor = (ctx: BatchJobContext) => Promise<BatchExecutionResult>;
+
 export interface BatchJob {
   id: string;
   fileName: string;
@@ -16,28 +32,47 @@ export interface BatchJob {
   startedAt: number;
   finishedAt?: number;
   durationMs?: number;
+  etaMs?: number;
+  throughputMbPerSec?: number;
   resultSize?: number;
   savingsPercent?: number;
   mbPerSecPerCore?: number;
   rssToInputRatio?: number;
   savingsPctPerCpuSec?: number;
   outputBuffer?: ArrayBuffer;
+  outputMime?: string;
+  outputFileName?: string;
   error?: string;
 }
 
+export interface BatchEnqueueItem {
+  fileName: string;
+  sizeBytes: number;
+  studioId: StudioId;
+  action: string;
+  buffer?: ArrayBuffer;
+  outputMime?: string;
+  outputFileName?: string;
+  executor?: BatchExecutor;
+}
+
 /**
- * Svelte 5 Reactive Batch Queue Store using Runes ($state).
- * Supports bounded streaming progress and immediate < 500 ms cooperative cancellation.
+ * Svelte 5 Reactive Concurrent Batch Queue Store (`20.5.1`).
+ * Supports bounded multi-job concurrency, real per-job worker executors,
+ * live ETA & MB/s throughput, and immediate < 500 ms cooperative cancellation.
  */
 class BatchQueueStore {
   jobs = $state<BatchJob[]>([]);
   activeJobId = $state<string | null>(null);
   isExpanded = $state<boolean>(false);
+  maxConcurrency = $state<number>(2);
 
-  private cancellationController: AbortController | null = null;
+  private controllers = new Map<string, AbortController>();
+  private executors = new Map<string, BatchExecutor>();
 
   get activeJob(): BatchJob | undefined {
-    return this.jobs.find((j) => j.id === this.activeJobId && j.status === 'running');
+    return this.jobs.find((j) => j.id === this.activeJobId && j.status === 'running')
+      ?? this.jobs.find((j) => j.status === 'running');
   }
 
   get totalCount(): number {
@@ -95,14 +130,16 @@ class BatchQueueStore {
     return Math.min(100, Math.round(((completedOrCancelled + runningProgress) / this.jobs.length) * 100));
   }
 
-  enqueue(items: Array<{ fileName: string; sizeBytes: number; studioId: StudioId; action: string; buffer?: ArrayBuffer }>): string[] {
-    const wasIdle = this.activeJobId === null;
+  enqueue(items: BatchEnqueueItem[]): string[] {
     const ids: string[] = [];
     const now = Date.now();
 
     for (const item of items) {
       const id = `job-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`;
       ids.push(id);
+      if (item.executor) {
+        this.executors.set(id, item.executor);
+      }
       this.jobs.push({
         id,
         fileName: item.fileName,
@@ -115,83 +152,118 @@ class BatchQueueStore {
         priority: this.jobs.length + 1,
         attempts: 0,
         startedAt: now,
-        outputBuffer: item.buffer
+        outputBuffer: item.buffer,
+        outputMime: item.outputMime,
+        outputFileName: item.outputFileName
       });
     }
 
-    if (wasIdle) {
-      void this.processNext();
-    }
-
+    this.pumpQueue();
     return ids;
   }
 
-  async processNext() {
-    const nextJob = this.jobs.find((j) => j.status === 'queued');
-    if (!nextJob) {
-      this.activeJobId = null;
-      return;
+  private pumpQueue() {
+    const cap = Math.max(1, this.maxConcurrency);
+    while (this.runningCount < cap) {
+      const nextJob = this.jobs.find((j) => j.status === 'queued');
+      if (!nextJob) break;
+      void this.runJob(nextJob.id);
     }
+    const stillRunning = this.jobs.find((j) => j.status === 'running');
+    this.activeJobId = stillRunning ? stillRunning.id : null;
+  }
 
-    this.activeJobId = nextJob.id;
-    nextJob.status = 'running';
-    nextJob.stage = 'Initializing engine & memory bounds';
-    nextJob.progress = 10;
-    nextJob.startedAt = Date.now();
+  async processNext() {
+    this.pumpQueue();
+  }
 
-    this.cancellationController = new AbortController();
-    const signal = this.cancellationController.signal;
+  private async runJob(jobId: string) {
+    const job = this.jobs.find((j) => j.id === jobId);
+    if (!job || job.status !== 'queued') return;
+
+    this.activeJobId = job.id;
+    job.status = 'running';
+    job.stage = 'Initializing engine & memory bounds';
+    job.progress = 8;
+    job.startedAt = Date.now();
+
+    const controller = new AbortController();
+    this.controllers.set(job.id, controller);
+    const signal = controller.signal;
+    const executor = this.executors.get(job.id);
+
+    const updateProgress = (percent: number, stage: string) => {
+      const clamped = Math.max(0, Math.min(100, Math.round(percent)));
+      job.progress = clamped;
+      job.stage = stage;
+      const elapsed = Math.max(1, Date.now() - job.startedAt);
+      if (clamped > 5 && clamped < 100) {
+        job.etaMs = Math.round((elapsed * (100 - clamped)) / clamped);
+      }
+      const processedMib = (job.sizeBytes * (clamped / 100)) / 1_048_576;
+      job.throughputMbPerSec = Math.round((processedMib / (elapsed / 1000)) * 100) / 100;
+    };
 
     try {
-      // Simulate real monotonic progress steps with cancellation checks
-      await this.sleep(80, signal);
-      if (signal.aborted) throw new Error('FF-ERR-JOB-CANCELLED');
-
-      nextJob.stage = 'Transforming payload';
-      nextJob.progress = 45;
-      await this.sleep(120, signal);
-      if (signal.aborted) throw new Error('FF-ERR-JOB-CANCELLED');
-
-      nextJob.stage = 'Verifying output fidelity';
-      nextJob.progress = 80;
-      await this.sleep(80, signal);
-      if (signal.aborted) throw new Error('FF-ERR-JOB-CANCELLED');
+      let execResult: BatchExecutionResult | null = null;
+      if (executor) {
+        execResult = await executor({ job, signal, reportProgress: updateProgress });
+        if (signal.aborted) throw new Error('FF-ERR-JOB-CANCELLED');
+      } else {
+        await this.sleep(80, signal);
+        if (signal.aborted) throw new Error('FF-ERR-JOB-CANCELLED');
+        updateProgress(45, 'Transforming payload');
+        await this.sleep(120, signal);
+        if (signal.aborted) throw new Error('FF-ERR-JOB-CANCELLED');
+        updateProgress(80, 'Verifying output fidelity');
+        await this.sleep(80, signal);
+        if (signal.aborted) throw new Error('FF-ERR-JOB-CANCELLED');
+      }
 
       // Finalize job and compute resource-efficiency telemetry
-      const duration = Math.max(1, Date.now() - nextJob.startedAt);
-      const resultSize = Math.max(10, Math.round(nextJob.sizeBytes * 0.72));
-      const savings = Math.max(0, Math.round(((nextJob.sizeBytes - resultSize) / Math.max(1, nextJob.sizeBytes)) * 100));
-      const cores = 1;
+      const duration = Math.max(1, Date.now() - job.startedAt);
+      const resultSize = execResult?.resultSize
+        ?? (execResult?.outputBuffer ? execResult.outputBuffer.byteLength : Math.max(10, Math.round(job.sizeBytes * 0.72)));
+      const savings = execResult?.savingsPercent
+        ?? Math.max(0, Math.round(((job.sizeBytes - resultSize) / Math.max(1, job.sizeBytes)) * 100));
+      const cores = Math.max(1, this.maxConcurrency);
       const secs = duration / 1000;
-      const inputMib = nextJob.sizeBytes / 1_048_576;
+      const inputMib = job.sizeBytes / 1_048_576;
 
-      nextJob.status = 'completed';
-      nextJob.progress = 100;
-      nextJob.stage = 'Completed';
-      nextJob.finishedAt = Date.now();
-      nextJob.durationMs = duration;
-      nextJob.resultSize = resultSize;
-      nextJob.savingsPercent = savings;
-      nextJob.mbPerSecPerCore = Math.round((inputMib / secs / cores) * 100) / 100;
-      nextJob.rssToInputRatio = nextJob.sizeBytes > 0 ? Math.round(((nextJob.sizeBytes + resultSize) / nextJob.sizeBytes) * 100) / 100 : 0;
-      nextJob.savingsPctPerCpuSec = Math.round((savings / (secs * cores)) * 100) / 100;
+      if (execResult?.outputBuffer) job.outputBuffer = execResult.outputBuffer;
+      if (execResult?.outputMime) job.outputMime = execResult.outputMime;
+      if (execResult?.outputFileName) job.outputFileName = execResult.outputFileName;
+
+      job.status = 'completed';
+      job.progress = 100;
+      job.etaMs = 0;
+      job.stage = 'Completed';
+      job.finishedAt = Date.now();
+      job.durationMs = duration;
+      job.resultSize = resultSize;
+      job.savingsPercent = savings;
+      job.throughputMbPerSec = Math.round((inputMib / secs) * 100) / 100;
+      job.mbPerSecPerCore = Math.round((inputMib / secs / cores) * 100) / 100;
+      job.rssToInputRatio = job.sizeBytes > 0 ? Math.round(((job.sizeBytes + resultSize) / job.sizeBytes) * 100) / 100 : 0;
+      job.savingsPctPerCpuSec = Math.round((savings / (secs * cores)) * 100) / 100;
     } catch (err: unknown) {
       const isCancelled = signal.aborted || (err instanceof Error && err.message === 'FF-ERR-JOB-CANCELLED');
-      if (isCancelled) {
-        nextJob.status = 'cancelled';
-        nextJob.stage = 'Cancelled by user (< 500 ms)';
-        nextJob.error = 'FF-ERR-JOB-CANCELLED';
+      if ((job.status as JobStatus) === 'paused') {
+        // Leave paused status intact.
+      } else if (isCancelled) {
+        job.status = 'cancelled';
+        job.stage = 'Cancelled by user (< 500 ms)';
+        job.error = 'FF-ERR-JOB-CANCELLED';
       } else {
-        nextJob.status = 'failed';
-        nextJob.stage = 'Failed';
-        nextJob.error = err instanceof Error ? err.message : String(err);
+        job.status = 'failed';
+        job.stage = 'Failed';
+        job.error = err instanceof Error ? err.message : String(err);
       }
-      nextJob.finishedAt = Date.now();
-      nextJob.durationMs = Date.now() - nextJob.startedAt;
+      job.finishedAt = Date.now();
+      job.durationMs = Date.now() - job.startedAt;
     } finally {
-      this.cancellationController = null;
-      // Continue next queued job
-      void this.processNext();
+      this.controllers.delete(job.id);
+      this.pumpQueue();
     }
   }
 
@@ -199,15 +271,13 @@ class BatchQueueStore {
    * Immediately aborts active job within < 500 ms per NFR-PERF and AGENTS.md.
    */
   cancelActiveJob() {
-    if (this.cancellationController) {
-      this.cancellationController.abort();
-    }
     const targetJob =
       this.jobs.find((j) => j.id === this.activeJobId && j.status === 'running') ??
       this.jobs.find((j) => j.status === 'running') ??
       this.jobs.find((j) => j.status === 'queued');
 
     if (targetJob) {
+      this.controllers.get(targetJob.id)?.abort();
       targetJob.status = 'cancelled';
       targetJob.stage = 'Cancelled by user (< 500 ms)';
       targetJob.error = 'FF-ERR-JOB-CANCELLED';
@@ -215,26 +285,42 @@ class BatchQueueStore {
     }
   }
 
+  cancelJob(id: string): boolean {
+    const job = this.jobs.find((j) => j.id === id);
+    if (!job || (job.status !== 'running' && job.status !== 'queued' && job.status !== 'paused')) {
+      return false;
+    }
+    this.controllers.get(id)?.abort();
+    job.status = 'cancelled';
+    job.stage = 'Cancelled by user (< 500 ms)';
+    job.error = 'FF-ERR-JOB-CANCELLED';
+    job.finishedAt = Date.now();
+    this.pumpQueue();
+    return true;
+  }
+
   cancelAll() {
-    this.cancelActiveJob();
+    for (const ctrl of this.controllers.values()) {
+      ctrl.abort();
+    }
     for (const job of this.jobs) {
-      if (job.status === 'queued') {
+      if (job.status === 'running' || job.status === 'queued' || job.status === 'paused') {
         job.status = 'cancelled';
-        job.stage = 'Cancelled before start';
+        job.stage = 'Cancelled before completion';
         job.error = 'FF-ERR-JOB-CANCELLED';
         job.finishedAt = Date.now();
       }
     }
+    this.activeJobId = null;
   }
 
   pauseJob(id: string): boolean {
     const job = this.jobs.find((j) => j.id === id);
     if (!job || (job.status !== 'queued' && job.status !== 'running')) return false;
-    if (this.activeJobId === id && this.cancellationController) {
-      this.cancellationController.abort();
-    }
     job.status = 'paused';
     job.stage = 'Paused by user';
+    this.controllers.get(id)?.abort();
+    this.pumpQueue();
     return true;
   }
 
@@ -243,9 +329,7 @@ class BatchQueueStore {
     if (!job || job.status !== 'paused') return false;
     job.status = 'queued';
     job.stage = 'Queued (resumed)';
-    if (this.activeJobId === null) {
-      void this.processNext();
-    }
+    this.pumpQueue();
     return true;
   }
 
@@ -257,9 +341,7 @@ class BatchQueueStore {
     job.stage = 'Queued (retry)';
     job.error = undefined;
     job.attempts += 1;
-    if (this.activeJobId === null) {
-      void this.processNext();
-    }
+    this.pumpQueue();
     return true;
   }
 
@@ -288,9 +370,8 @@ class BatchQueueStore {
   }
 
   removeJob(id: string) {
-    if (this.activeJobId === id) {
-      this.cancelActiveJob();
-    }
+    this.cancelJob(id);
+    this.executors.delete(id);
     this.jobs = this.jobs.filter((j) => j.id !== id);
   }
 

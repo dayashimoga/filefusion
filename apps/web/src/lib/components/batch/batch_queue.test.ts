@@ -64,15 +64,16 @@ describe('Batch Queue Streaming & < 500 ms Cancellation', () => {
   });
 
   it('supports pause, resume, retry failed, and priority reordering', () => {
-    const [id1, id2] = batchQueue.enqueue([
+    const [id1, id2, id3] = batchQueue.enqueue([
       { fileName: 'first.pdf', sizeBytes: 2048, studioId: 'pdf', action: 'Compress' },
-      { fileName: 'second.png', sizeBytes: 4096, studioId: 'image', action: 'WebP' }
+      { fileName: 'second.png', sizeBytes: 4096, studioId: 'image', action: 'WebP' },
+      { fileName: 'third.txt', sizeBytes: 512, studioId: 'convert', action: 'HTML' }
     ]);
 
-    expect(batchQueue.pauseJob(id2)).toBe(true);
-    expect(batchQueue.jobs.find((j) => j.id === id2)?.status).toBe('paused');
-    expect(batchQueue.resumeJob(id2)).toBe(true);
-    expect(batchQueue.jobs.find((j) => j.id === id2)?.status).toBe('queued');
+    expect(batchQueue.pauseJob(id3)).toBe(true);
+    expect(batchQueue.jobs.find((j) => j.id === id3)?.status).toBe('paused');
+    expect(batchQueue.resumeJob(id3)).toBe(true);
+    expect(batchQueue.jobs.find((j) => j.id === id3)?.status).toBe('queued');
 
     batchQueue.cancelActiveJob();
     expect(batchQueue.retryJob(id1)).toBe(true);
@@ -80,5 +81,40 @@ describe('Batch Queue Streaming & < 500 ms Cancellation', () => {
 
     batchQueue.movePriority(0, 1);
     expect(batchQueue.jobs[1].id).toBe(id1);
+    expect(id2).toBeTruthy();
+  });
+
+  it('runs multiple jobs concurrently with real executors and stores output metadata (20.5.1)', async () => {
+    let inFlight = 0;
+    let peakInFlight = 0;
+
+    const makeExec = (name: string) => async () => {
+      inFlight += 1;
+      peakInFlight = Math.max(peakInFlight, inFlight);
+      await new Promise((r) => setTimeout(r, 30));
+      inFlight -= 1;
+      const bytes = new TextEncoder().encode(`converted:${name}`);
+      return {
+        outputBuffer: new Uint8Array(bytes).buffer,
+        outputMime: 'text/plain',
+        outputFileName: `${name}.out.txt`,
+        resultSize: bytes.byteLength
+      };
+    };
+
+    const ids = batchQueue.enqueue([
+      { fileName: 'a.md', sizeBytes: 100, studioId: 'convert', action: 'To HTML', executor: makeExec('a') },
+      { fileName: 'b.md', sizeBytes: 120, studioId: 'convert', action: 'To HTML', executor: makeExec('b') }
+    ]);
+
+    await new Promise((r) => setTimeout(r, 120));
+    expect(peakInFlight).toBeGreaterThanOrEqual(2);
+    for (const id of ids) {
+      const job = batchQueue.jobs.find((j) => j.id === id);
+      expect(job?.status).toBe('completed');
+      expect(job?.outputBuffer?.byteLength).toBeGreaterThan(0);
+      expect(job?.outputMime).toBe('text/plain');
+      expect(job?.outputFileName).toMatch(/\.out\.txt$/);
+    }
   });
 });

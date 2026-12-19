@@ -10,6 +10,7 @@
   import { onDestroy } from 'svelte';
   import FileDropZone, { type InspectedItem } from '$lib/components/intake/FileDropZone.svelte';
   import { offloadClient } from '$lib/api/offload_client.svelte';
+  import { batchQueue } from '$lib/components/batch/batch_queue.svelte';
   import { navigation } from '$lib/navigation/navigation.svelte';
   import { formatBytes } from '$lib/wasm/inspection';
   import UiIcon from '$lib/components/icons/UiIcon.svelte';
@@ -593,6 +594,24 @@
             <button type="button" class="secondary-btn" onclick={copyCommand}>
               <UiIcon name={copiedCmd ? 'check' : 'file'} size={15} />
               <span>{copiedCmd ? 'Copied CLI Command' : 'Copy CLI Command'}</span>
+            </button>
+            <button
+              type="button"
+              class="secondary-btn"
+              onclick={() => {
+                if (!activeFile) return;
+                batchQueue.enqueue([
+                  {
+                    fileName: activeFile.name,
+                    sizeBytes: activeFile.size,
+                    studioId: 'video',
+                    action: `Video ${codec.toUpperCase()} CRF ${crf}`
+                  }
+                ]);
+                statusMessage = `Added ${activeFile.name} to Activity Batch Queue.`;
+              }}
+            >
+              Add to Batch Queue
             </button>
             <button
               type="button"

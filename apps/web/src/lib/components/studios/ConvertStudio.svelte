@@ -3,6 +3,7 @@
   import { formatBytes, inspectFileBytes } from '$lib/wasm/inspection';
   import { evaluateConvertSource, type ConvertSourceAssessment } from './convert_guard';
   import { navigation } from '$lib/navigation/navigation.svelte';
+  import { batchQueue } from '$lib/components/batch/batch_queue.svelte';
   import UiIcon from '$lib/components/icons/UiIcon.svelte';
   import DocumentConvertPanel from './DocumentConvertPanel.svelte';
 
@@ -145,6 +146,34 @@
     );
   }
 
+  function enqueueMarkupJob() {
+    if (!activeFile) return;
+    const f = activeFile;
+    const fmt = targetFormat;
+    const src = sourceFormat;
+    const content = fileContent;
+    batchQueue.enqueue([
+      {
+        fileName: f.name,
+        sizeBytes: f.size,
+        studioId: 'convert',
+        action: `${src.toUpperCase()} → ${fmt.toUpperCase()}`,
+        executor: async ({ reportProgress }) => {
+          reportProgress(50, `Converting to ${fmt.toUpperCase()}`);
+          const outText = convertedOutput ?? content;
+          const bytes = new TextEncoder().encode(outText);
+          const base = f.name.includes('.') ? f.name.slice(0, f.name.lastIndexOf('.')) : f.name;
+          return {
+            outputBuffer: new Uint8Array(bytes).buffer,
+            outputMime: fmt === 'html' ? 'text/html' : fmt === 'json' ? 'application/json' : 'text/plain',
+            outputFileName: `${base}.${fmt}`,
+            resultSize: bytes.byteLength
+          };
+        }
+      }
+    ]);
+  }
+
   function downloadConverted() {
     if (!convertedOutput || !activeFile) return;
     const blob = new Blob([convertedOutput], { type: 'text/plain' });
@@ -259,6 +288,14 @@
         >
           <UiIcon name={isConverting ? 'cpu' : 'sparkles'} size={18} />
           <span>{isConverting ? 'Converting Document...' : `Convert to ${targetFormat.toUpperCase()}`}</span>
+        </button>
+        <button
+          type="button"
+          class="switch-file-btn"
+          disabled={sourceAssessment !== null && !sourceAssessment.isTextConvertible}
+          onclick={enqueueMarkupJob}
+        >
+          Add to Batch Queue
         </button>
       </div>
 

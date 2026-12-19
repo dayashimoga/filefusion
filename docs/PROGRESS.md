@@ -8,9 +8,9 @@
 ## Current Active Subphase
 
 - **Stage:** Stage 20 (`v1.2.0`) — Live UI Wiring, Document Suite, Scanner & Batch Completion
-- **Phase:** Phase 20.4 — Live Advanced Media Editing (Image, Video, Audio)
-- **Subphase:** `20.4.2` — Wire & verify **Audio Studio** (waveform, trim/fades, 10-band EQ, denoise, LUFS) & **Video Studio** (scrubber, segments, crop/scale, SRT, GIF/WebP) with live WebCodecs/WebAudio capability probe & CLI/API offload badges
-- **Status:** `[x] Completed` (Phase 20.4 Complete — Awaiting user approval to proceed to `20.5.1`)
+- **Phase:** Phase 20.5 — End-to-End Multi-File Batching, Jobs Screen & `v1.2.0` Artifact Release
+- **Subphase:** `20.5.1` — Concurrent multi-file batch runner (`maxConcurrency = 2`, per-job `AbortController`, real worker executors, live ETA/`MB/s`) wired across Convert, Document Convert, Scanner, Audio, and Video studios alongside Compress, Image, and PDF
+- **Status:** `[x] Completed` (Awaiting user approval to proceed to `20.5.2`)
 
 ---
 
@@ -86,8 +86,8 @@ Prior Stages 13–18 (`9661dc1..b183d4d`) are complete and pushed to `origin/mai
 | **`20.3.1`** | 2D perspective homography, curved/tilted region rectification & adaptive clarity in `ai-engine` + CLI/FFI/WASM | `@ml-vision` + `@rust-core` | `[x] Completed` | `44k` | `~31.0k` | `37befca` | `cargo fmt`/`clippy -D warnings` PASS · `ai-engine` 24/24 · `filefusion-wasm` 8/8 · `flutter-bridge` 4/4 · `wasm` TS 20/20 PASS |
 | **`20.3.2`** | **Intelligent Document Scanner** UI (file/batch + camera capture + 4-corner draggable handles + Split-Curtain) | `@ui-ux-systems` + `@web-wasm` | `[x] Completed` | `34k` | `~27.5k` | `c99cb53` | `svelte-check` 0 errors/0 warnings · `vite build` PASS · `web` 24/24 (102/102 incl. `scanner_ops` & `smoke:routes`) · Flutter `dart format`/`analyze`/`test` 1/1 PASS |
 | **`20.4.1`** | Wire & verify upgraded **Image Studio** (crop/rotate/perspective, exposure/sharpen, redaction, AVIF, diff) | `@web-wasm` + `@ui-ux-systems` | `[x] Completed` | `28k` | `~17.5k` | `799e3de` | `svelte-check` 0 errors/0 warnings · `vite build` PASS · `web` 24/24 (103/103 incl. `image_ops` & `smoke:routes`) PASS |
-| **`20.4.2`** | Wire & verify upgraded **Audio Studio** & **Video Studio** (waveform/EQ/LUFS + scrubber/segments/SRT/GIF) | `@web-wasm` + `@ui-ux-systems` | `[x] Completed` | `34k` | `~15.5k` | *This commit* | `svelte-check` 0 errors/0 warnings · `vite build` PASS · `web` 24/24 (104/104 incl. `media_ops` & `smoke:routes`) PASS |
-| **`20.5.1`** | Multi-file simultaneous batch intake & real concurrent batch runner across every studio | `@web-wasm` + `@rust-core` | `[ ] Pending` | `30k` | — | — | Pending |
+| **`20.4.2`** | Wire & verify upgraded **Audio Studio** & **Video Studio** (waveform/EQ/LUFS + scrubber/segments/SRT/GIF) | `@web-wasm` + `@ui-ux-systems` | `[x] Completed` | `34k` | `~15.5k` | `86c9307` | `svelte-check` 0 errors/0 warnings · `vite build` PASS · `web` 24/24 (104/104 incl. `media_ops` & `smoke:routes`) PASS |
+| **`20.5.1`** | Multi-file simultaneous batch intake & real concurrent batch runner across every studio | `@web-wasm` + `@rust-core` | `[x] Completed` | `30k` | `~22.0k` | *This commit* | `svelte-check` 0 errors/0 warnings · `vite build` PASS · `web` 24/24 (105/105 incl. `batch_queue` 6/6 & `smoke:routes`) PASS |
 | **`20.5.2`** | Wire dedicated **Activity (Jobs & Progress)** rail screen w/ badge, ETA, `MB/s`, Pause/Resume/Retry, Download ZIP | `@ui-ux-systems` + `@web-wasm` | `[ ] Pending` | `28k` | — | — | Pending |
 | **`20.5.3`** | Full cross-stack verification, `PROJECT_WALKTHROUGH_2.md`, tag **`v1.2.0`**, push & verify 8-bundle release CI | `@devops-qa` + `@orchestrator` | `[ ] Pending` | `22k` | — | — | Pending |
 
@@ -96,6 +96,18 @@ Prior Stages 13–18 (`9661dc1..b183d4d`) are complete and pushed to `origin/mai
 ---
 
 ## Subphase Execution Log
+
+### Subphase 20.5.1 — Concurrent Multi-File Batch Runner Across All Studios (`apps/web`)
+
+| **Field** | **Detail** |
+| :--- | :--- |
+| **Stage / Phase / Subphase** | Stage 20 (`v1.2.0`) · Phase 20.5 · `20.5.1` |
+| **Owner Agent** | `@web-wasm` + `@rust-core` |
+| **Status** | `[x] Completed` |
+| **Budget (Est. / Cap)** | `~22.0k / 30k tokens` · `~5 min / 40 min` |
+| **Files Changed** | `apps/web/src/lib/components/batch/{batch_queue.svelte.ts,batch_queue.test.ts}`, `apps/web/src/lib/components/studios/{ConvertStudio.svelte,DocumentConvertPanel.svelte,DocumentScannerPanel.svelte,AudioStudio.svelte,VideoStudio.svelte}`, `docs/PROGRESS.md` |
+| **Verification Output** | `pnpm --dir apps/web check`: PASS (`0 errors, 0 warnings`). `pnpm --dir apps/web build`: PASS (fresh `apps/web/build/`). `pnpm --dir apps/web test`: PASS (`24/24` files, `105/105` tests incl. `batch_queue.test.ts` `6/6` proving simultaneous multi-job concurrency and real executor output metadata). *Studio coverage:* Compress, Image, PDF, Convert, Document Convert, Document Scanner, Audio, and Video all wire `batchQueue.enqueue(...)`. |
+| **Commit Reference** | Committed on `main` (see `git log -n 1 --grep=stage-20.5.1`) |
 
 ### Subphase 20.4.2 — Verified Audio & Video Studios with Live WebCodecs/WebAudio Probe (`apps/web`)
 

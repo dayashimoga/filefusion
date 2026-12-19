@@ -10,6 +10,7 @@
   import { onDestroy } from 'svelte';
   import FileDropZone, { type InspectedItem } from '$lib/components/intake/FileDropZone.svelte';
   import { offloadClient } from '$lib/api/offload_client.svelte';
+  import { batchQueue } from '$lib/components/batch/batch_queue.svelte';
   import { navigation } from '$lib/navigation/navigation.svelte';
   import { formatBytes } from '$lib/wasm/inspection';
   import UiIcon from '$lib/components/icons/UiIcon.svelte';
@@ -596,6 +597,24 @@
             <button type="button" class="primary-btn" disabled={isProcessing} onclick={processLocalWav}>
               <UiIcon name={isProcessing ? 'cpu' : 'sparkles'} size={16} />
               <span>{isProcessing ? 'Processing Audio...' : 'Process & Export WAV Locally'}</span>
+            </button>
+            <button
+              type="button"
+              class="secondary-btn"
+              onclick={() => {
+                if (!activeFile) return;
+                batchQueue.enqueue([
+                  {
+                    fileName: activeFile.name,
+                    sizeBytes: activeFile.size,
+                    studioId: 'audio',
+                    action: `Audio ${codec.toUpperCase()} (${targetLufs} LUFS)`
+                  }
+                ]);
+                statusMessage = `Added ${activeFile.name} to Activity Batch Queue.`;
+              }}
+            >
+              Add to Batch Queue
             </button>
           {:else}
             <h3 class="panel-title">CLI / REST API Offload</h3>

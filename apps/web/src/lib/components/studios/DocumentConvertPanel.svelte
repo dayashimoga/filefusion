@@ -10,6 +10,7 @@
   import FileDropZone, { type InspectedItem } from '$lib/components/intake/FileDropZone.svelte';
   import { formatBytes } from '$lib/wasm/inspection';
   import { offloadClient } from '$lib/api/offload_client.svelte';
+  import { batchQueue } from '$lib/components/batch/batch_queue.svelte';
   import {
     buildDocConvertCliCommand,
     detectDocFormat,
@@ -30,6 +31,7 @@
   const workerClient = new FileFusionWorkerClient();
 
   let activeFile = $state<File | null>(null);
+  let queuedFiles = $state<File[]>([]);
   let targetFormat = $state<DocFormat>('epub');
   let pageRange = $state<string>('all');
   let isConverting = $state<boolean>(false);
@@ -58,7 +60,45 @@
   }
 
   function handleSelected(items: InspectedItem[]) {
-    if (items.length > 0) selectFile(items[0].file);
+    if (items.length === 0) return;
+    queuedFiles = [...queuedFiles, ...items.map((i) => i.file)];
+    if (!activeFile) selectFile(items[0].file);
+  }
+
+  function enqueueBatchDocs() {
+    const batch = queuedFiles.length > 0 ? queuedFiles : activeFile ? [activeFile] : [];
+    if (batch.length === 0) return;
+    const fmt = targetFormat;
+    const range = pageRange;
+    batchQueue.enqueue(
+      batch.map((file) => ({
+        fileName: file.name,
+        sizeBytes: file.size,
+        studioId: 'pdf',
+        action: `Convert → ${fmt.toUpperCase()}`,
+        executor: async ({ reportProgress }) => {
+          reportProgress(20, 'Extracting source pages');
+          const segments = await extractSourceSegments(file, (buf, name) =>
+            workerClient.extractPdfPreview(buf, name)
+          );
+          const indices = parsePageRange(range, segments.length);
+          const selected = indices.map((n) => segments[n - 1]).filter(Boolean);
+          if (selected.length === 0) {
+            throw new Error(`No pages matched "${range}" in ${file.name}.`);
+          }
+          reportProgress(75, `Encoding ${fmt.toUpperCase()}`);
+          const base = file.name.includes('.') ? file.name.slice(0, file.name.lastIndexOf('.')) : file.name;
+          const { bytes, mimeType } = encodeSegmentsToFormat(base, selected, fmt);
+          return {
+            outputBuffer: new Uint8Array(bytes).buffer,
+            outputMime: mimeType,
+            outputFileName: `${base}.${fmt}`,
+            resultSize: bytes.byteLength
+          };
+        }
+      }))
+    );
+    statusMessage = `Enqueued ${batch.length} document(s) into Activity Queue (Convert → ${fmt.toUpperCase()}).`;
   }
 
   const sourceFormat = $derived(activeFile ? detectDocFormat(activeFile.name) : 'pdf');
@@ -165,6 +205,9 @@
 
       <button type="button" class="primary-btn" disabled={isConverting} onclick={runConversion}>
         {isConverting ? 'Converting...' : `Convert ${sourceFormat.toUpperCase()} → ${targetFormat.toUpperCase()} & Download`}
+      </button>
+      <button type="button" class="chip" onclick={enqueueBatchDocs}>
+        Add {queuedFiles.length > 1 ? `${queuedFiles.length} Files` : 'File'} to Batch Queue
       </button>
 
       {#if statusMessage}

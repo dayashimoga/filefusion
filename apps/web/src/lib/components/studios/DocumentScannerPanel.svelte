@@ -17,6 +17,7 @@
   } from '@filefusion/wasm';
   import FileDropZone, { type InspectedItem } from '$lib/components/intake/FileDropZone.svelte';
   import SplitCurtainDiff from '$lib/components/diff/SplitCurtainDiff.svelte';
+  import { batchQueue } from '$lib/components/batch/batch_queue.svelte';
   import { formatBytes } from '$lib/wasm/inspection';
   import {
     buildScannerCliCommand,
@@ -286,10 +287,33 @@
     isProcessing = true;
     errorMsg = null;
     try {
+      const queuedItems = [];
       for (let i = 0; i < scans.length; i++) {
         await processSingleScan(i, true);
+        const s = scans[i];
+        if (s?.afterPngBytes) {
+          const stem = s.file.name.includes('.') ? s.file.name.slice(0, s.file.name.lastIndexOf('.')) : s.file.name;
+          queuedItems.push({
+            fileName: s.file.name,
+            sizeBytes: s.file.size,
+            studioId: 'pdf' as const,
+            action: `Scan (${clarityMode})`,
+            buffer: new Uint8Array(s.afterPngBytes).buffer,
+            outputMime: 'image/png',
+            outputFileName: `${stem}_scanned.png`,
+            executor: async () => ({
+              outputBuffer: new Uint8Array(s.afterPngBytes!).buffer,
+              outputMime: 'image/png',
+              outputFileName: `${stem}_scanned.png`,
+              resultSize: s.afterPngBytes!.byteLength
+            })
+          });
+        }
       }
-      statusMsg = `Batch rectified ${scans.length} scan page(s). Ready to export individually or as ZIP.`;
+      if (queuedItems.length > 0) {
+        batchQueue.enqueue(queuedItems);
+      }
+      statusMsg = `Batch rectified ${scans.length} scan page(s) and recorded them in Activity Queue.`;
     } catch (err) {
       errorMsg = err instanceof Error ? err.message : String(err);
     } finally {
