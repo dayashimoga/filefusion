@@ -7,21 +7,27 @@ import 'package:flutter/material.dart';
 /// - Normal text contrast >= 4.5:1
 /// - Large text & UI components contrast >= 3.0:1
 abstract class FileFusionColors {
-  // --- Dark Futuristic Palette ---
-  /// Deep space void background.
-  static const Color darkBackground = Color(0xFF0B0F19);
+  // --- Dark Precision Command-Deck Palette (18.2.1) ---
+  /// Tier 0: Deep void background (`#080C14`).
+  static const Color darkBackground = Color(0xFF080C14);
 
-  /// Elevated slate panel surface.
-  static const Color darkSurface = Color(0xFF131B2E);
+  /// Tier 1: Elevated slate panel surface.
+  static const Color darkSurface = Color(0xFF0F1624);
 
-  /// Subtle container card overlay.
-  static const Color darkSurfaceCard = Color(0xFF1B253D);
+  /// Tier 2: Subtle translucent container card overlay.
+  static const Color darkSurfaceCard = Color(0xFF162033);
 
-  /// Highest tonal elevation surface (menus, popovers, active pills).
-  static const Color darkSurfaceElevated = Color(0xFF22304D);
+  /// Tier 3: Highest tonal elevation surface (menus, popovers, active pills).
+  static const Color darkSurfaceElevated = Color(0xFF1D2940);
+
+  /// Recessed preview / log well surface.
+  static const Color darkSurfaceWell = Color(0xFF05080F);
+
+  /// Subtle specular top border highlight for elevated dark cards.
+  static const Color darkSpecularTop = Color(0x0FFFFFFF);
 
   /// Translucent frosted glass overlay for floating dark banners/modals.
-  static const Color darkGlassOverlay = Color(0xD9131B2E);
+  static const Color darkGlassOverlay = Color(0xD90F1624);
 
   /// High-contrast deep slate foreground for cyan primary buttons (`#020617`).
   static const Color darkOnPrimary = Color(0xFF020617);
@@ -65,6 +71,12 @@ abstract class FileFusionColors {
 
   /// Elevated frost surface (Slate 200).
   static const Color lightSurfaceElevated = Color(0xFFE2E8F0);
+
+  /// Recessed preview well surface for Frost Light mode.
+  static const Color lightSurfaceWell = Color(0xFFEFF4F9);
+
+  /// Subtle specular top border highlight for Frost Light cards.
+  static const Color lightSpecularTop = Color(0xE6FFFFFF);
 
   /// Translucent frosted glass overlay for floating light banners/modals.
   static const Color lightGlassOverlay = Color(0xE6FFFFFF);

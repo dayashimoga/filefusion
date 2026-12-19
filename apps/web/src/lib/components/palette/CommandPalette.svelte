@@ -4,6 +4,7 @@
   import { theme } from '$lib/theme/theme.svelte';
   import StudioIcon from '$lib/components/icons/StudioIcon.svelte';
   import UiIcon from '$lib/components/icons/UiIcon.svelte';
+  import { parsePaletteIntent } from './palette_actions';
 
   interface PaletteCommand {
     id: string;
@@ -75,13 +76,33 @@
 
   let filteredCommands = $derived(() => {
     const q = searchQuery.trim().toLowerCase();
+    const intent = parsePaletteIntent(searchQuery);
+    const smartCmds: PaletteCommand[] = intent
+      ? [
+          {
+            id: intent.id,
+            title: intent.label,
+            description: intent.detail,
+            studioId: intent.targetStudio === 'preview' ? 'workspace' : intent.targetStudio,
+            category: 'Action',
+            action: () => {
+              if (intent.targetStudio === 'preview') {
+                navigation.openPreview();
+              } else {
+                navigation.selectStudio(intent.targetStudio);
+              }
+            }
+          }
+        ]
+      : [];
     if (!q) return baseCommands;
-    return baseCommands.filter(
+    const matched = baseCommands.filter(
       (cmd) =>
         cmd.title.toLowerCase().includes(q) ||
         cmd.description.toLowerCase().includes(q) ||
         cmd.category.toLowerCase().includes(q)
     );
+    return [...smartCmds, ...matched];
   });
 
   // Focus input when modal opens
@@ -247,10 +268,11 @@
   .palette-dialog {
     width: 100%;
     max-width: 620px;
-    background: var(--ff-surface);
+    background: color-mix(in srgb, var(--ff-surface) 92%, transparent);
+    backdrop-filter: blur(18px);
     border: 1px solid var(--ff-border);
     border-radius: var(--ff-radius-lg);
-    box-shadow: var(--ff-shadow-lg), 0 0 30px rgba(0, 240, 255, 0.15);
+    box-shadow: var(--ff-specular-top), var(--ff-shadow-lg), 0 0 32px rgba(0, 240, 255, 0.14);
     overflow: hidden;
     display: flex;
     flex-direction: column;

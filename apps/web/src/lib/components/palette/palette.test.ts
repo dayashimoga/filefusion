@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { STUDIOS } from '$lib/navigation/studios';
 import { navigation } from '$lib/navigation/navigation.svelte';
+import { parsePaletteIntent } from './palette_actions';
 
 describe('Command Palette & Action Dispatching', () => {
   it('opens and closes command palette via navigation store', () => {
@@ -31,5 +32,19 @@ describe('Command Palette & Action Dispatching', () => {
 
     const systemStudios = STUDIOS.filter((s) => s.category === 'system');
     expect(systemStudios.length).toBe(2); // history, settings
+  });
+
+  it('parses natural-language action intents for Ctrl+K Command Palette', () => {
+    const compressPdf = parsePaletteIntent('Compress PDF to 2MB');
+    expect(compressPdf?.targetStudio).toBe('pdf');
+    expect(compressPdf?.targetMb).toBe(2);
+    expect(compressPdf?.label).toBe('Compress PDF to 2 MB');
+
+    expect(parsePaletteIntent('Restore faded scan')?.targetStudio).toBe('pdf');
+    expect(parsePaletteIntent('denoise voice')?.targetStudio).toBe('audio');
+    expect(parsePaletteIntent('export animated gif')?.targetStudio).toBe('video');
+    expect(parsePaletteIntent('crop image avif')?.targetStudio).toBe('image');
+    expect(parsePaletteIntent('open preview')?.targetStudio).toBe('preview');
+    expect(parsePaletteIntent('hi')).toBeNull();
   });
 });

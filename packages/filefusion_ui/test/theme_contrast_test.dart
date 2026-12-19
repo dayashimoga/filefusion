@@ -14,18 +14,20 @@ void main() {
     });
 
     test('dark and light tonal surfaces escalate luminance cleanly', () {
+      final darkWell = FileFusionColors.relativeLuminance(FileFusionColors.darkSurfaceWell);
       final darkBg = FileFusionColors.relativeLuminance(FileFusionColors.darkBackground);
       final darkSurf = FileFusionColors.relativeLuminance(FileFusionColors.darkSurface);
       final darkCard = FileFusionColors.relativeLuminance(FileFusionColors.darkSurfaceCard);
       final darkElev = FileFusionColors.relativeLuminance(FileFusionColors.darkSurfaceElevated);
 
+      expect(darkBg, greaterThan(darkWell));
       expect(darkSurf, greaterThan(darkBg));
       expect(darkCard, greaterThan(darkSurf));
       expect(darkElev, greaterThan(darkCard));
 
       final themeDark = FileFusionTheme.dark();
       expect(themeDark.colorScheme.onPrimary, equals(FileFusionColors.darkOnPrimary));
-      expect(themeDark.scaffoldBackgroundColor, equals(const Color(0xFF0B0F19)));
+      expect(themeDark.scaffoldBackgroundColor, equals(const Color(0xFF080C14)));
 
       final themeLight = FileFusionTheme.light();
       expect(themeLight.scaffoldBackgroundColor, equals(const Color(0xFFF8FAFC)));
