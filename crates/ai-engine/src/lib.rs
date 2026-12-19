@@ -16,6 +16,7 @@ pub mod consent;
 pub mod heuristic;
 pub mod onnx;
 pub mod provider;
+pub mod restoration;
 pub mod transport;
 
 use std::path::PathBuf;
@@ -31,6 +32,12 @@ pub use heuristic::{
 };
 pub use onnx::{OnnxModelMetadata, OnnxRuntimeAdapter, OnnxStatus};
 pub use provider::{ExternalAiClient, ProviderConfig, ProviderResponse};
+pub use restoration::{
+    GrayscaleImage, LocalModelStatus, RESTORATION_MODEL_CATALOG, RestorationModelId,
+    RestorationModelSpec, SauvolaOptions, Stage12Options, Stage12Report,
+    apply_sauvola_binarization, deskew_grayscale, estimate_skew_angle_deg,
+    probe_restoration_models, run_restoration_stage1_2, upscale_bilinear_2x,
+};
 pub use transport::{
     HttpMethod, HttpRequest, HttpResponse, HttpTransport, MockHttpTransport, TcpHttpTransport,
 };
