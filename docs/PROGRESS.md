@@ -9,12 +9,24 @@
 
 - **Stage:** Stage 13 — Antigravity Multi-Agent Governance, Contracts & GitHub Repo Foundation
 - **Phase:** Phase 13.1 — Antigravity IDE Rules, Agents & Skills Setup
-- **Subphase:** `13.1.1` — Scaffold `.antigravity/rules.md`, `.antigravity/contracts.md`, and `.antigravity/workflows/` (`subphase-lifecycle.md`, `token-guard.md`)
-- **Status:** `[x] Completed` (Awaiting user approval to proceed to `13.1.2`)
+- **Subphase:** `13.1.2` — Create all 6 agent specs in `.antigravity/agents/` and 5 skill modules in `.antigravity/skills/`
+- **Status:** `[x] Completed` (Awaiting user approval to proceed to `13.2.1`)
 
 ---
 
 ## Subphase Execution Log
+
+### Subphase 13.1.2 — Antigravity Agent Specs & Skill Modules
+
+| **Field** | **Detail** |
+| :--- | :--- |
+| **Stage / Phase / Subphase** | Stage 13 · Phase 13.1 · `13.1.2` |
+| **Owner Agent** | `@orchestrator` |
+| **Status** | `[x] Completed` |
+| **Budget (Est. / Cap)** | `~8.0k / 15k tokens` · `~2 min / 20 min` |
+| **Files Changed** | `.antigravity/agents/{orchestrator,rust-core,flutter-native,web-wasm,ui-ux-systems,devops-qa}.md`, `.antigravity/skills/{rust-crate-audit,ffi-codegen-sync,wasm-studio-parity,ui-responsive-audit,ci-artifact-verify}.md`, `docs/PROGRESS.md` |
+| **Verification Output** | Docs-only scaffold (0 source edits). Verified all 6 agent specs and 5 skill modules created and aligned with `L0–L6` architecture. Rust/Flutter/Web suites unchanged since `bf3aec5` (pre-existing 5-file 120-col formatting diff in `apps/mobile` unchanged). |
+| **Commit Reference** | Committed on `main` (see `git log -n 1 --grep=stage-13.1.2`) |
 
 ### Subphase 13.1.1 — Scaffold Antigravity Rules, Contracts & Workflows
 
