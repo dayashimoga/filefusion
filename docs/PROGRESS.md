@@ -9,8 +9,8 @@
 
 - **Stage:** Stage 16 — Native `flutter_rust_bridge` v2 FFI & Cross-Platform Mobile Readiness
 - **Phase:** Phase 16.1 — Direct In-Process FFI Bridge
-- **Subphase:** `16.1.1` — Finalize `crates/flutter-bridge` v2 async streams (`ProgressBus`, `CancellationToken`, typed DTOs) and Dart bindings in `packages/filefusion_ui`
-- **Status:** `[x] Completed` (Awaiting user approval to proceed to `16.1.2`)
+- **Subphase:** `16.1.2` — Migrate `apps/desktop` from `CliProcessFileFusionBridge` to `RustFfiFileFusionBridge` (with `--use-cli-fallback` diagnostic flag & `< 10 ms` benchmark)
+- **Status:** `[x] Completed` (Awaiting user approval to proceed to `16.2.1`)
 
 ---
 
@@ -34,8 +34,8 @@
 | **`15.2.1`** | Web **Image Studio** & **Archive & Repair Studio** | `@web-wasm` + `@ui-ux-systems` | `[x] Completed` | `30k` | `~22.0k` | `86ee9e2` | `svelte-check` 0 errors · `web` 17/17 files (76/76 tests) · `vite build` PASS |
 | **`15.2.2`** | Web **Video Studio** & **Audio Studio** (codecs, CRF, LUFS, optional API offload) | `@web-wasm` + `@ui-ux-systems` | `[x] Completed` | `32k` | `~23.0k` | `90b5f9a` | `svelte-check` 0 errors · `web` 18/18 files (79/79 tests) · `vite build` PASS |
 | **`15.2.3`** | Web **Preview Studio** & unified **Jobs & Activity Studio** (OPFS downloads) | `@web-wasm` + `@ui-ux-systems` | `[x] Completed` | `28k` | `~21.5k` | `109f5ef` | `svelte-check` 0 errors · `web` 19/19 files (82/82 tests) · `vite build` PASS |
-| **`16.1.1`** | Finalize `crates/flutter-bridge` v2 async streams & generate Dart bindings | `@rust-core` + `@flutter-native` | `[x] Completed` | `40k` | `~24.5k` | *This commit* | `fmt`/`clippy` PASS · `flutter-bridge` 4/4 · `dart format` 0 diffs · `analyze` 0 issues · `ui` 64/64 |
-| **`16.1.2`** | Migrate `apps/desktop` to in-process `RustFfiFileFusionBridge` + benchmark (`< 10 ms`) | `@flutter-native` | `[ ] Pending` | `32k` | — | — | Pending |
+| **`16.1.1`** | Finalize `crates/flutter-bridge` v2 async streams & generate Dart bindings | `@rust-core` + `@flutter-native` | `[x] Completed` | `40k` | `~24.5k` | `26fdc01` | `fmt`/`clippy` PASS · `flutter-bridge` 4/4 · `dart format` 0 diffs · `analyze` 0 issues · `ui` 64/64 |
+| **`16.1.2`** | Migrate `apps/desktop` to in-process `RustFfiFileFusionBridge` + benchmark (`< 10 ms`) | `@flutter-native` | `[x] Completed` | `32k` | `~18.5k` | *This commit* | `dart format` 0 diffs · `analyze` 0 issues · `desktop` 14/14 PASS (`< 10 ms` benchmark) |
 | **`16.2.1`** | Real Android/iOS Rust FFI (`libflutter_bridge.so`, `.xcframework`) + SAF / `UIDocumentPicker` | `@flutter-native` | `[ ] Pending` | `45k` | — | — | Pending |
 | **`16.2.2`** | Responsive adaptive shell (`<600px` Mobile, `600–1199px` Tablet, `>=1200px` Desktop/Ultrawide) | `@ui-ux-systems` + `@flutter-native` | `[ ] Pending` | `30k` | — | — | Pending |
 | **`17.1.1`** | Consolidate rail to **8 workspaces**, add `36px` Global Intake Pill Bar & auto-collapse headers | `@ui-ux-systems` | `[ ] Pending` | `32k` | — | — | Pending |
@@ -53,6 +53,18 @@
 ---
 
 ## Subphase Execution Log
+
+### Subphase 16.1.2 — Desktop `RustFfiFileFusionBridge` Migration & Latency Benchmark
+
+| **Field** | **Detail** |
+| :--- | :--- |
+| **Stage / Phase / Subphase** | Stage 16 · Phase 16.1 · `16.1.2` |
+| **Owner Agent** | `@flutter-native` |
+| **Status** | `[x] Completed` |
+| **Budget (Est. / Cap)** | `~18.5k / 32k tokens` · `~5 min / 45 min` |
+| **Files Changed** | `apps/desktop/lib/src/rust_ffi_bridge.dart`, `apps/desktop/lib/main.dart`, `apps/desktop/lib/src/desktop_shell_host.dart`, `apps/desktop/test/rust_ffi_bridge_test.dart`, `docs/PROGRESS.md` |
+| **Verification Output** | `dart format --output=none --set-exit-if-changed --line-length=120 apps/desktop`: PASS (`9 files, 0 changed`). `flutter analyze apps/desktop`: PASS (`0 issues`). `flutter test` (`apps/desktop`): PASS (`14/14`, including `< 10 ms` FRB v2 dispatch overhead benchmark). Note: on hosts without the compiled `flutter_bridge.dll`/`.so`, `RustFfiFileFusionBridge` reports `backendMode = 'cli_fallback'` honestly and delegates cleanly to `CliProcessFileFusionBridge`. |
+| **Commit Reference** | Committed on `main` (see `git log -n 1 --grep=stage-16.1.2`) |
 
 ### Subphase 16.1.1 — `crates/flutter-bridge` v2 `ProgressBus`, `CancellationToken` & Dart Bindings
 

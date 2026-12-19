@@ -1,13 +1,13 @@
 import 'package:filefusion_ui/filefusion_ui.dart';
 import 'package:flutter/material.dart';
-import 'src/cli_bridge.dart';
 import 'src/desktop_app.dart';
+import 'src/rust_ffi_bridge.dart';
 
-void main() async {
+void main(List<String> args) async {
   WidgetsFlutterBinding.ensureInitialized();
 
   final themeController = ThemeController();
-  final bridge = CliProcessFileFusionBridge();
+  final bridge = RustFfiFileFusionBridge.createFromArgs(args);
   final coreController = FileFusionCoreController(bridge: bridge);
 
   // Initialize core engine

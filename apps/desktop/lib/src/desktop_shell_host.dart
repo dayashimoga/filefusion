@@ -6,6 +6,7 @@ import 'package:filefusion_ui/filefusion_ui.dart';
 import 'package:flutter/material.dart';
 import 'cli_bridge.dart';
 import 'desktop_progress_banner.dart';
+import 'rust_ffi_bridge.dart';
 
 /// Desktop-specific shell host wiring native desktop interactions, file intake,
 /// real-time concurrent batch queue progress, and `< 500 ms` cancellation (`PLAT-WIN`, `PLAT-LIN`, `PLAT-MAC`).
@@ -98,6 +99,9 @@ class _FileFusionDesktopHomeState extends State<FileFusionDesktopHome> {
 
   Future<Map<String, dynamic>?> _handleExtractPdfPreview(String path) async {
     final bridge = widget.coreController.bridge;
+    if (bridge is RustFfiFileFusionBridge) {
+      return bridge.extractPdfPreview(path);
+    }
     if (bridge is CliProcessFileFusionBridge) {
       return bridge.extractPdfPreview(path);
     }
@@ -329,15 +333,21 @@ class _FileFusionDesktopHomeState extends State<FileFusionDesktopHome> {
               onPickPreviewFile: _handlePickPreviewFile,
               onExtractPdfPreview: _handleExtractPdfPreview,
               doctorReport: widget.coreController.doctorReport,
-              initialSettings: widget.coreController.bridge is CliProcessFileFusionBridge
+              initialSettings: widget.coreController.bridge is RustFfiFileFusionBridge
+                  ? (widget.coreController.bridge as RustFfiFileFusionBridge).settings
+                  : widget.coreController.bridge is CliProcessFileFusionBridge
                   ? (widget.coreController.bridge as CliProcessFileFusionBridge).settings
                   : const FileFusionSettings(),
-              configPath: widget.coreController.bridge is CliProcessFileFusionBridge
+              configPath: widget.coreController.bridge is RustFfiFileFusionBridge
+                  ? (widget.coreController.bridge as RustFfiFileFusionBridge).configFilePath
+                  : widget.coreController.bridge is CliProcessFileFusionBridge
                   ? (widget.coreController.bridge as CliProcessFileFusionBridge).configFilePath
                   : null,
               onSaveSettings: (next) async {
                 final bridge = widget.coreController.bridge;
-                if (bridge is CliProcessFileFusionBridge) {
+                if (bridge is RustFfiFileFusionBridge) {
+                  await bridge.saveSettings(next);
+                } else if (bridge is CliProcessFileFusionBridge) {
                   await bridge.saveSettings(next);
                 }
               },
