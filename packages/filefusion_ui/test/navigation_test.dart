@@ -24,7 +24,7 @@ void main() {
   });
 
   group('StudioRail Widget Tests', () {
-    testWidgets('Renders all 14 studios with brand title', (tester) async {
+    testWidgets('Renders consolidated 8 primary workspaces with brand title and badges', (tester) async {
       StudioDestination selected = StudioDestination.workspace;
 
       await tester.pumpWidget(
@@ -45,26 +45,29 @@ void main() {
       expect(find.text('FileFusion'), findsOneWidget);
       expect(find.text('Universal Platform'), findsOneWidget);
 
-      // Verify 14 studios rendered (e.g. Workspace, Convert, Compress, etc.)
+      // Verify exact 8 primary workspaces
+      expect(StudioRail.workspaces.length, equals(8));
       expect(find.text('Home'), findsOneWidget);
-      expect(find.text('Convert'), findsOneWidget);
-      expect(find.text('Compress'), findsOneWidget);
-      expect(find.text('PDF'), findsOneWidget);
-      expect(find.text('Image'), findsOneWidget);
+      expect(find.text('Transform'), findsOneWidget);
+      expect(find.text('PDF Studio'), findsOneWidget);
+      expect(find.text('Media'), findsOneWidget);
+      expect(find.text('Preview'), findsOneWidget);
+      expect(find.text('Workflows'), findsOneWidget);
+      expect(find.text('Inspect & Vault'), findsOneWidget);
+      expect(find.text('Activity'), findsOneWidget);
 
-      // Verify badge count
-      await tester.scrollUntilVisible(find.text('History'), 100);
+      // Aggregated badge count appears on Activity workspace
       expect(find.text('3'), findsOneWidget);
 
-      // Scroll to Settings and verify
-      await tester.scrollUntilVisible(find.text('Settings'), 100);
-      expect(find.text('Settings'), findsOneWidget);
-
-      // Tap on PDF studio
-      await tester.scrollUntilVisible(find.text('PDF'), -100);
-      await tester.tap(find.text('PDF'));
+      // Tap on PDF Studio workspace
+      await tester.tap(find.text('PDF Studio'));
       await tester.pumpAndSettle();
       expect(selected, equals(StudioDestination.pdf));
+
+      // Footer Settings quick button works
+      await tester.tap(find.byTooltip('Settings'));
+      await tester.pumpAndSettle();
+      expect(selected, equals(StudioDestination.settings));
     });
 
     testWidgets('Collapsed mode renders compact rail', (tester) async {

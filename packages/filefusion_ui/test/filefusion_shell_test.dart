@@ -44,12 +44,14 @@ void main() {
       expect(find.byKey(const Key('adaptive_split_inspector')), findsOneWidget);
       expect(find.text('Optimize PNG'), findsOneWidget);
 
-      // Tap navigation rail to switch to Image Studio
-      await tester.tap(find.text('Image'));
+      // Switch to Media workspace, then Image sub-tab
+      await tester.tap(find.byKey(const Key('workspace_nav_media')));
       await tester.pumpAndSettle();
 
       // App bar should now display Image Studio title
       expect(find.text(StudioDestination.image.title), findsOneWidget);
+      expect(find.byKey(const Key('global_intake_pill_bar')), findsOneWidget);
+      expect(find.byKey(const Key('workspace_subtabs_media')), findsOneWidget);
 
       // Open Command Palette via App Bar search pill
       await tester.tap(find.text('Search...'));
@@ -116,10 +118,18 @@ void main() {
       for (final entry in studioChecks.entries) {
         final dest = entry.key;
         final expectedText = entry.value;
+        final group = StudioRail.groupFor(dest);
 
-        // Scroll rail if needed and tap
-        await tester.tap(find.text(dest.shortName).first);
+        // Navigate via owning workspace in the consolidated 8-item rail
+        await tester.tap(find.byKey(Key('workspace_nav_${group.id}')));
         await tester.pumpAndSettle();
+
+        // Select member sub-tab if workspace holds multiple studios
+        if (group.members.length > 1) {
+          final subTabBar = find.byKey(Key('workspace_subtabs_${group.id}'));
+          await tester.tap(find.descendant(of: subTabBar, matching: find.text(dest.shortName)));
+          await tester.pumpAndSettle();
+        }
 
         // Canvas must contain the studio-specific header text
         expect(find.textContaining(expectedText), findsWidgets,

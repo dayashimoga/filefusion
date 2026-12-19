@@ -163,6 +163,9 @@ class FileFusionShellState extends State<FileFusionShell> {
               final isDesktopWide = width >= 1200;
               final effectiveCollapsed = _userCollapsedRail ?? isTablet;
               final hidePanelsForPreview = _currentDestination == StudioDestination.preview && _previewFocusMode;
+              final isCompactViewport = constraints.maxWidth <= 1366 && constraints.maxHeight <= 768;
+              final activeGroup = StudioRail.groupFor(_currentDestination);
+              final showIntakePillBar = widget.inspectedFiles.isNotEmpty && !hidePanelsForPreview;
               final showSplitInspector = isDesktopWide &&
                   !hidePanelsForPreview &&
                   widget.inspectedFiles.isNotEmpty &&
@@ -204,14 +207,20 @@ class FileFusionShellState extends State<FileFusionShell> {
                     Expanded(
                       child: Column(
                         children: [
-                          // Studio App Bar (hidden in Preview Focus Mode to maximize reading area)
+                          // Studio App Bar (auto-compacts on <= 1366x768, hidden in Preview Focus Mode)
                           if (!hidePanelsForPreview)
                             StudioAppBar(
                               currentDestination: _currentDestination,
                               onOpenCommandPalette: _openCommandPalette,
                               onToggleTheme: widget.onToggleTheme,
                               isCoreReady: widget.isCoreReady,
+                              isCompactHeight: isCompactViewport,
                             ),
+                          // Persistent 36px Global Workspace Intake Pill Bar
+                          if (showIntakePillBar) _buildGlobalIntakePillBar(context, isDark),
+                          // Contextual Sub-Tab Strip for Multi-Studio Workspaces
+                          if (!hidePanelsForPreview && activeGroup.members.length > 1)
+                            _buildWorkspaceSubTabBar(context, activeGroup, isDark),
                           // Studio Content Body
                           Expanded(
                             child: _buildStudioBody(context, isDark, effectiveCollapsed),
@@ -442,6 +451,129 @@ class FileFusionShellState extends State<FileFusionShell> {
               style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
             ),
           ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildGlobalIntakePillBar(BuildContext context, bool isDark) {
+    final borderColor = isDark ? FileFusionColors.darkBorder : FileFusionColors.lightBorder;
+    final barColor = isDark ? FileFusionColors.darkSurface : FileFusionColors.lightSurface;
+    final primaryColor = Theme.of(context).colorScheme.primary;
+    final textMuted = isDark ? FileFusionColors.darkTextSecondary : FileFusionColors.lightTextSecondary;
+
+    return Container(
+      key: const Key('global_intake_pill_bar'),
+      height: 36,
+      padding: const EdgeInsets.symmetric(horizontal: FileFusionSpacing.md),
+      decoration: BoxDecoration(
+        color: barColor,
+        border: Border(bottom: BorderSide(color: borderColor, width: 1)),
+      ),
+      child: Row(
+        children: [
+          Icon(Icons.folder_copy_rounded, size: 14, color: primaryColor),
+          const SizedBox(width: 6),
+          Text(
+            '${widget.inspectedFiles.length}',
+            style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: primaryColor),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: ListView.separated(
+              scrollDirection: Axis.horizontal,
+              itemCount: widget.inspectedFiles.length,
+              separatorBuilder: (_, __) => const SizedBox(width: 6),
+              itemBuilder: (ctx, idx) {
+                final item = widget.inspectedFiles[idx];
+                final name = item.path.split(RegExp(r'[/\\]')).last;
+                final ext = (item.detectedExtension ?? item.format).toUpperCase();
+                return Center(
+                  child: Container(
+                    height: 24,
+                    padding: const EdgeInsets.symmetric(horizontal: 8),
+                    decoration: BoxDecoration(
+                      color: primaryColor.withValues(alpha: 0.10),
+                      borderRadius: FileFusionRadii.radiusPill,
+                      border: Border.all(color: primaryColor.withValues(alpha: 0.30)),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        InkWell(
+                          onTap: () => _openPreviewStudio(item.path),
+                          child: Text(
+                            '$ext · $name',
+                            style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w500),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                        if (widget.onRemoveFile != null) ...[
+                          const SizedBox(width: 4),
+                          InkWell(
+                            onTap: () => widget.onRemoveFile?.call(idx),
+                            child: Icon(Icons.close_rounded, size: 12, color: textMuted),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                );
+              },
+            ),
+          ),
+          if (widget.onBrowseFiles != null) ...[
+            const SizedBox(width: 6),
+            TextButton.icon(
+              style: TextButton.styleFrom(
+                visualDensity: VisualDensity.compact,
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+                minimumSize: const Size(0, 26),
+              ),
+              onPressed: widget.onBrowseFiles,
+              icon: const Icon(Icons.add_rounded, size: 14),
+              label: const Text('Add', style: TextStyle(fontSize: 11)),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _buildWorkspaceSubTabBar(BuildContext context, WorkspaceGroup group, bool isDark) {
+    final borderColor = isDark ? FileFusionColors.darkBorder : FileFusionColors.lightBorder;
+    final primaryColor = Theme.of(context).colorScheme.primary;
+    final textMuted = isDark ? FileFusionColors.darkTextSecondary : FileFusionColors.lightTextSecondary;
+
+    return Container(
+      key: Key('workspace_subtabs_${group.id}'),
+      height: 38,
+      padding: const EdgeInsets.symmetric(horizontal: FileFusionSpacing.md),
+      decoration: BoxDecoration(border: Border(bottom: BorderSide(color: borderColor, width: 1))),
+      child: ListView(
+        scrollDirection: Axis.horizontal,
+        children: [
+          for (final member in group.members)
+            Padding(
+              padding: const EdgeInsets.only(right: 6, top: 5, bottom: 5),
+              child: ChoiceChip(
+                label: Text(member.shortName, style: const TextStyle(fontSize: 12)),
+                selected: member == _currentDestination,
+                selectedColor: primaryColor.withValues(alpha: 0.16),
+                labelStyle: TextStyle(
+                  fontWeight: member == _currentDestination ? FontWeight.w700 : FontWeight.w500,
+                  color: member == _currentDestination ? primaryColor : textMuted,
+                ),
+                visualDensity: VisualDensity.compact,
+                onSelected: (_) {
+                  setState(() => _currentDestination = member);
+                  if (member == StudioDestination.history || member == StudioDestination.jobs) {
+                    widget.onRefreshHistory?.call();
+                  }
+                },
+              ),
+            ),
         ],
       ),
     );

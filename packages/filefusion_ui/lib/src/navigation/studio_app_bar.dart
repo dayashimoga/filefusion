@@ -11,15 +11,17 @@ class StudioAppBar extends StatelessWidget implements PreferredSizeWidget {
     required this.onOpenCommandPalette,
     required this.onToggleTheme,
     this.isCoreReady = true,
+    this.isCompactHeight = false,
   });
 
   final StudioDestination currentDestination;
   final VoidCallback onOpenCommandPalette;
   final VoidCallback onToggleTheme;
   final bool isCoreReady;
+  final bool isCompactHeight;
 
   @override
-  Size get preferredSize => const Size.fromHeight(60);
+  Size get preferredSize => Size.fromHeight(isCompactHeight ? 44 : 60);
 
   @override
   Widget build(BuildContext context) {

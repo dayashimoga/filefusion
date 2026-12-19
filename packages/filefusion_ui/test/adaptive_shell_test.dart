@@ -86,6 +86,28 @@ void main() {
       expect(find.byKey(const Key('adaptive_split_inspector')), findsOneWidget);
       expect(find.text('FILE INSPECTOR'), findsOneWidget);
       expect(find.text('Open in Preview'), findsOneWidget);
+      expect(find.byKey(const Key('global_intake_pill_bar')), findsOneWidget);
+    });
+
+    testWidgets('Laptop viewport (1366x768) auto-compacts StudioAppBar height to 44px', (tester) async {
+      tester.view.physicalSize = const Size(1366, 768);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: FileFusionShell(
+            onToggleTheme: () {},
+            inspectedFiles: const [sampleFile],
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final appBar = tester.widget<StudioAppBar>(find.byType(StudioAppBar));
+      expect(appBar.isCompactHeight, isTrue);
+      expect(appBar.preferredSize.height, equals(44));
     });
   });
 }

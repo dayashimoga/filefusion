@@ -3,18 +3,29 @@ import '../theme/color_palette.dart';
 import '../theme/theme_tokens.dart';
 import 'studio_destination.dart';
 
-/// Navigation category grouping for FileFusion studios.
-class StudioCategory {
-  const StudioCategory({
-    required this.name,
-    required this.destinations,
+/// Primary workspace entry grouping 1 or more underlying [StudioDestination] views.
+class WorkspaceGroup {
+  const WorkspaceGroup({
+    required this.id,
+    required this.label,
+    required this.icon,
+    required this.tooltip,
+    required this.defaultDestination,
+    required this.members,
   });
 
-  final String name;
-  final List<StudioDestination> destinations;
+  final String id;
+  final String label;
+  final IconData icon;
+  final String tooltip;
+  final StudioDestination defaultDestination;
+  final List<StudioDestination> members;
+
+  bool contains(StudioDestination dest) => members.contains(dest);
 }
 
-/// Responsive side navigation rail rendering all 15 studios grouped into intuitive categories.
+/// Consolidated 8-workspace navigation rail (`17.1.1`) keeping all 16 underlying
+/// studios reachable via contextual workspace sub-tabs and Command Palette (`Ctrl+K`).
 class StudioRail extends StatelessWidget {
   const StudioRail({
     super.key,
@@ -31,49 +42,81 @@ class StudioRail extends StatelessWidget {
   final bool isCollapsed;
   final VoidCallback? onToggleCollapse;
 
-  static const List<StudioCategory> categories = [
-    StudioCategory(
-      name: 'HOME & MONITOR',
-      destinations: [
-        StudioDestination.workspace,
-        StudioDestination.preview,
-        StudioDestination.jobs,
-      ],
+  /// Canonical 8 intuitive primary workspaces.
+  static const List<WorkspaceGroup> workspaces = [
+    WorkspaceGroup(
+      id: 'home',
+      label: 'Home',
+      icon: Icons.space_dashboard_rounded,
+      tooltip: 'Universal drop zone, magic-byte inspection, smart actions',
+      defaultDestination: StudioDestination.workspace,
+      members: [StudioDestination.workspace],
     ),
-    StudioCategory(
-      name: 'FORMAT & SIZE',
-      destinations: [
-        StudioDestination.convert,
-        StudioDestination.compress,
-        StudioDestination.pdf,
-      ],
+    WorkspaceGroup(
+      id: 'transform',
+      label: 'Transform',
+      icon: Icons.swap_horiz_rounded,
+      tooltip: 'Convert, Compress, and OCR extraction workflows',
+      defaultDestination: StudioDestination.convert,
+      members: [StudioDestination.convert, StudioDestination.compress, StudioDestination.ocr],
     ),
-    StudioCategory(
-      name: 'MEDIA & ARCHIVES',
-      destinations: [
-        StudioDestination.image,
-        StudioDestination.video,
-        StudioDestination.audio,
-        StudioDestination.archive,
-      ],
+    WorkspaceGroup(
+      id: 'pdf',
+      label: 'PDF Studio',
+      icon: Icons.picture_as_pdf_rounded,
+      tooltip: 'Merge, split, rotate, compress, watermark, and sign PDFs',
+      defaultDestination: StudioDestination.pdf,
+      members: [StudioDestination.pdf],
     ),
-    StudioCategory(
-      name: 'TOOLS & AUTOMATION',
-      destinations: [
-        StudioDestination.ocr,
-        StudioDestination.intelligence,
-        StudioDestination.repair,
-        StudioDestination.workflows,
-      ],
+    WorkspaceGroup(
+      id: 'media',
+      label: 'Media',
+      icon: Icons.perm_media_rounded,
+      tooltip: 'Image, Video, and Audio optimization workbenches',
+      defaultDestination: StudioDestination.image,
+      members: [StudioDestination.image, StudioDestination.video, StudioDestination.audio],
     ),
-    StudioCategory(
-      name: 'SYSTEM',
-      destinations: [
-        StudioDestination.history,
-        StudioDestination.settings,
-      ],
+    WorkspaceGroup(
+      id: 'preview',
+      label: 'Preview',
+      icon: Icons.visibility_rounded,
+      tooltip: 'Offline PDF, EPUB, Image, and Markup reader',
+      defaultDestination: StudioDestination.preview,
+      members: [StudioDestination.preview],
+    ),
+    WorkspaceGroup(
+      id: 'workflows',
+      label: 'Workflows',
+      icon: Icons.account_tree_rounded,
+      tooltip: 'Visual DAG automation recipes and batch rules',
+      defaultDestination: StudioDestination.workflows,
+      members: [StudioDestination.workflows],
+    ),
+    WorkspaceGroup(
+      id: 'inspect_vault',
+      label: 'Inspect & Vault',
+      icon: Icons.shield_rounded,
+      tooltip: 'Intelligence, Archive Manager, and File Repair',
+      defaultDestination: StudioDestination.intelligence,
+      members: [StudioDestination.intelligence, StudioDestination.archive, StudioDestination.repair],
+    ),
+    WorkspaceGroup(
+      id: 'activity',
+      label: 'Activity',
+      icon: Icons.timeline_rounded,
+      tooltip: 'Live Jobs, History receipts, and Settings',
+      defaultDestination: StudioDestination.jobs,
+      members: [StudioDestination.jobs, StudioDestination.history, StudioDestination.settings],
     ),
   ];
+
+  /// Returns the [WorkspaceGroup] owning [dest].
+  static WorkspaceGroup groupFor(StudioDestination dest) {
+    for (final group in workspaces) {
+      if (group.contains(dest)) return group;
+    }
+    return workspaces.first;
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -88,9 +131,7 @@ class StudioRail extends StatelessWidget {
       width: isCollapsed ? 72 : 240,
       decoration: BoxDecoration(
         color: surfaceColor,
-        border: Border(
-          right: BorderSide(color: borderColor, width: 1),
-        ),
+        border: Border(right: BorderSide(color: borderColor, width: 1)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -105,25 +146,7 @@ class StudioRail extends StatelessWidget {
                 ? Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Container(
-                        width: 32,
-                        height: 32,
-                        decoration: BoxDecoration(
-                          color: primaryColor.withValues(alpha: 0.15),
-                          borderRadius: FileFusionRadii.radiusSm,
-                          border: Border.all(color: primaryColor, width: 1.5),
-                          boxShadow: [
-                            BoxShadow(
-                              color: primaryColor.withValues(alpha: 0.25),
-                              blurRadius: 8,
-                              spreadRadius: 1,
-                            ),
-                          ],
-                        ),
-                        child: Center(
-                          child: Icon(Icons.hub_rounded, size: 18, color: primaryColor),
-                        ),
-                      ),
+                      _buildLogoBadge(primaryColor),
                       if (onToggleCollapse != null) ...[
                         const SizedBox(height: 6),
                         IconButton(
@@ -138,27 +161,8 @@ class StudioRail extends StatelessWidget {
                     ],
                   )
                 : Row(
-                    mainAxisAlignment: MainAxisAlignment.start,
                     children: [
-                      Container(
-                        width: 32,
-                        height: 32,
-                        decoration: BoxDecoration(
-                          color: primaryColor.withValues(alpha: 0.15),
-                          borderRadius: FileFusionRadii.radiusSm,
-                          border: Border.all(color: primaryColor, width: 1.5),
-                          boxShadow: [
-                            BoxShadow(
-                              color: primaryColor.withValues(alpha: 0.25),
-                              blurRadius: 8,
-                              spreadRadius: 1,
-                            ),
-                          ],
-                        ),
-                        child: Center(
-                          child: Icon(Icons.hub_rounded, size: 18, color: primaryColor),
-                        ),
-                      ),
+                      _buildLogoBadge(primaryColor),
                       const SizedBox(width: FileFusionSpacing.md),
                       Expanded(
                         child: Column(
@@ -176,10 +180,7 @@ class StudioRail extends StatelessWidget {
                             ),
                             Text(
                               'Universal Platform',
-                              style: theme.textTheme.bodySmall?.copyWith(
-                                color: textMuted,
-                                fontSize: 10,
-                              ),
+                              style: theme.textTheme.bodySmall?.copyWith(color: textMuted, fontSize: 10),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                             ),
@@ -200,139 +201,138 @@ class StudioRail extends StatelessWidget {
           ),
           const Divider(height: 1),
 
-          // Categorized Studio Destinations
+          // Consolidated 8 Primary Workspaces
           Expanded(
             child: ListView(
-              padding: const EdgeInsets.symmetric(
-                vertical: FileFusionSpacing.sm,
-                horizontal: FileFusionSpacing.xs,
-              ),
+              padding: const EdgeInsets.symmetric(vertical: FileFusionSpacing.sm, horizontal: FileFusionSpacing.xs),
               children: [
-                for (final cat in categories) ...[
-                  if (cat != categories.first) ...[
-                    const SizedBox(height: FileFusionSpacing.xs),
-                    if (isCollapsed)
-                      Divider(height: 12, indent: 12, endIndent: 12, color: borderColor.withValues(alpha: 0.5))
-                    else
-                      Padding(
-                        padding: const EdgeInsets.fromLTRB(
-                            FileFusionSpacing.sm, FileFusionSpacing.sm, FileFusionSpacing.sm, 4),
-                        child: Text(
-                          cat.name,
-                          style: TextStyle(
-                            fontSize: 10,
-                            fontWeight: FontWeight.w700,
-                            letterSpacing: 1.1,
-                            color: textMuted.withValues(alpha: 0.8),
-                          ),
-                        ),
-                      ),
-                  ] else if (!isCollapsed) ...[
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(FileFusionSpacing.sm, 4, FileFusionSpacing.sm, 4),
-                      child: Text(
-                        cat.name,
-                        style: TextStyle(
-                          fontSize: 10,
-                          fontWeight: FontWeight.w700,
-                          letterSpacing: 1.1,
-                          color: textMuted.withValues(alpha: 0.8),
-                        ),
+                if (!isCollapsed)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(FileFusionSpacing.sm, 4, FileFusionSpacing.sm, 6),
+                    child: Text(
+                      'WORKSPACES',
+                      style: TextStyle(
+                        fontSize: 10,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: 1.1,
+                        color: textMuted.withValues(alpha: 0.8),
                       ),
                     ),
-                  ],
-                  for (final dest in cat.destinations)
-                    _buildNavItem(context, dest, isDark, primaryColor, textMuted, borderColor),
-                ],
+                  ),
+                for (final group in workspaces) _buildWorkspaceItem(context, group, isDark, primaryColor, textMuted),
               ],
             ),
           ),
 
-          // Rail Footer with Offline Status indicator
+          // Rail Footer with Offline Status indicator & quick Settings button
           const Divider(height: 1),
           Container(
             padding: EdgeInsets.symmetric(
               horizontal: isCollapsed ? FileFusionSpacing.xs : FileFusionSpacing.md,
               vertical: FileFusionSpacing.sm,
             ),
-            child: Row(
-              mainAxisAlignment: isCollapsed ? MainAxisAlignment.center : MainAxisAlignment.start,
-              children: [
-                Container(
-                  width: 8,
-                  height: 8,
-                  decoration: const BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: Color(0xFF10B981),
-                  ),
-                ),
-                if (!isCollapsed) ...[
-                  const SizedBox(width: FileFusionSpacing.sm),
-                  Text(
-                    '100% Offline Core',
-                    style: TextStyle(
-                      fontSize: 10,
-                      fontWeight: FontWeight.w600,
-                      color: textMuted,
+            child: isCollapsed
+                ? Center(
+                    child: Container(
+                      width: 8,
+                      height: 8,
+                      decoration: const BoxDecoration(shape: BoxShape.circle, color: Color(0xFF10B981)),
                     ),
+                  )
+                : Row(
+                    children: [
+                      Container(
+                        width: 8,
+                        height: 8,
+                        decoration: const BoxDecoration(shape: BoxShape.circle, color: Color(0xFF10B981)),
+                      ),
+                      const SizedBox(width: FileFusionSpacing.sm),
+                      Expanded(
+                        child: Text(
+                          '100% Offline Core',
+                          style: TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: textMuted),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                      IconButton(
+                        tooltip: 'Settings',
+                        icon: Icon(Icons.settings_rounded, size: 16, color: textMuted),
+                        padding: EdgeInsets.zero,
+                        visualDensity: VisualDensity.compact,
+                        constraints: const BoxConstraints(minWidth: 24, minHeight: 24),
+                        onPressed: () => onDestinationSelected(StudioDestination.settings),
+                      ),
+                    ],
                   ),
-                ],
-              ],
-            ),
           ),
         ],
       ),
     );
   }
 
-  Widget _buildNavItem(
+  Widget _buildLogoBadge(Color primaryColor) {
+    return Container(
+      width: 32,
+      height: 32,
+      decoration: BoxDecoration(
+        color: primaryColor.withValues(alpha: 0.15),
+        borderRadius: FileFusionRadii.radiusSm,
+        border: Border.all(color: primaryColor, width: 1.5),
+        boxShadow: [BoxShadow(color: primaryColor.withValues(alpha: 0.25), blurRadius: 8, spreadRadius: 1)],
+      ),
+      child: Center(child: Icon(Icons.hub_rounded, size: 18, color: primaryColor)),
+    );
+  }
+
+  Widget _buildWorkspaceItem(
     BuildContext context,
-    StudioDestination dest,
+    WorkspaceGroup group,
     bool isDark,
     Color primaryColor,
     Color textMuted,
-    Color borderColor,
   ) {
     final theme = Theme.of(context);
-    final isSelected = dest == selectedDestination;
-    final badge = badgeCounts[dest] ?? 0;
+    final isSelected = group.contains(selectedDestination);
+    var badge = 0;
+    for (final member in group.members) {
+      badge += badgeCounts[member] ?? 0;
+    }
 
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 1.5),
+      padding: const EdgeInsets.symmetric(vertical: 2),
       child: Tooltip(
-        message: '${dest.title} — ${dest.description}',
-        waitDuration: const Duration(milliseconds: 600),
+        message: '${group.label} — ${group.tooltip}',
+        waitDuration: const Duration(milliseconds: 500),
         child: InkWell(
-          onTap: () => onDestinationSelected(dest),
+          key: Key('workspace_nav_${group.id}'),
+          onTap: () => onDestinationSelected(group.defaultDestination),
           borderRadius: FileFusionRadii.radiusSm,
           child: AnimatedContainer(
             duration: FileFusionDurations.fast,
             padding: EdgeInsets.symmetric(
               horizontal: isCollapsed ? FileFusionSpacing.sm : FileFusionSpacing.md,
-              vertical: 7.0,
+              vertical: 9.0,
             ),
             decoration: BoxDecoration(
               color: isSelected ? primaryColor.withValues(alpha: 0.12) : Colors.transparent,
               borderRadius: FileFusionRadii.radiusSm,
-              border: isSelected
-                  ? Border.all(color: primaryColor.withValues(alpha: 0.45), width: 1)
-                  : Border.all(color: Colors.transparent, width: 1),
+              border: Border.all(
+                color: isSelected ? primaryColor.withValues(alpha: 0.45) : Colors.transparent,
+                width: 1,
+              ),
             ),
             child: Row(
               mainAxisAlignment: isCollapsed ? MainAxisAlignment.center : MainAxisAlignment.start,
               children: [
-                Icon(
-                  dest.icon,
-                  size: 19,
-                  color: isSelected ? primaryColor : textMuted,
-                ),
+                Icon(group.icon, size: 19, color: isSelected ? primaryColor : textMuted),
                 if (!isCollapsed) ...[
                   const SizedBox(width: FileFusionSpacing.md),
                   Expanded(
                     child: Text(
-                      dest.shortName,
+                      group.label,
                       style: theme.textTheme.bodyMedium?.copyWith(
-                        fontWeight: isSelected ? FontWeight.w600 : FontWeight.w400,
+                        fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
                         fontSize: 13,
                         color: isSelected
                             ? (isDark ? FileFusionColors.darkTextPrimary : FileFusionColors.lightTextPrimary)
@@ -345,17 +345,10 @@ class StudioRail extends StatelessWidget {
                   if (badge > 0)
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                      decoration: BoxDecoration(
-                        color: primaryColor,
-                        borderRadius: FileFusionRadii.radiusPill,
-                      ),
+                      decoration: BoxDecoration(color: primaryColor, borderRadius: FileFusionRadii.radiusPill),
                       child: Text(
                         '$badge',
-                        style: const TextStyle(
-                          fontSize: 10,
-                          fontWeight: FontWeight.w700,
-                          color: Colors.black,
-                        ),
+                        style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: Color(0xFF020617)),
                       ),
                     ),
                 ],
