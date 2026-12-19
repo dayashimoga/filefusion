@@ -2,10 +2,12 @@ import 'package:flutter/material.dart';
 import '../theme/color_palette.dart';
 import '../theme/theme_tokens.dart';
 
-/// Commercial licensing tiers mirrored from `crates/file-core/src/license.rs` (`18.1.1`).
+/// Commercial licensing tiers mirrored from `crates/file-core/src/license.rs` (`18.1.1`, `19.1.1`).
 enum LicenseTier {
   coreFree('Core Free'),
+  restoreAddon('Restore Standalone'),
   pro('Pro'),
+  teams('Teams'),
   enterprise('Enterprise'),
   engineApi('Engine API');
 
@@ -18,6 +20,7 @@ enum FeatureModule {
   coreInspection('Core Inspection'),
   basicTransform('Basic Transform'),
   pdfStudio('PDF Studio'),
+  documentRestore('Document Restore'),
   sanitizeVault('Sanitize & Vault'),
   batchWorkflows('Batch & Workflows'),
   restApi('REST API');
@@ -50,10 +53,23 @@ class LicenseEntitlements {
   static LicenseEntitlements forTier(LicenseTier tier, {String? holder}) {
     final mods = switch (tier) {
       LicenseTier.coreFree => {FeatureModule.coreInspection, FeatureModule.basicTransform},
+      LicenseTier.restoreAddon => {
+          FeatureModule.coreInspection,
+          FeatureModule.basicTransform,
+          FeatureModule.documentRestore,
+        },
       LicenseTier.pro => {
           FeatureModule.coreInspection,
           FeatureModule.basicTransform,
           FeatureModule.pdfStudio,
+          FeatureModule.sanitizeVault,
+          FeatureModule.batchWorkflows,
+        },
+      LicenseTier.teams => {
+          FeatureModule.coreInspection,
+          FeatureModule.basicTransform,
+          FeatureModule.pdfStudio,
+          FeatureModule.documentRestore,
           FeatureModule.sanitizeVault,
           FeatureModule.batchWorkflows,
         },

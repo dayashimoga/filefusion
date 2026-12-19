@@ -12,14 +12,18 @@ use serde::{Deserialize, Serialize};
 /// Envelope prefix identifying `FileFusion` offline license tokens.
 pub const LICENSE_ENVELOPE_PREFIX: &str = "FFLIC1";
 
-/// Commercial licensing tier (`Stage 18`).
+/// Commercial licensing tier (`Stage 18` / `Stage 19`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum LicenseTier {
     /// Free local tier covering inspection and core single-file transforms.
     CoreFree,
+    /// Standalone / add-on tier unlocking the 5-stage local Document Restoration pipeline.
+    RestoreAddon,
     /// Individual creator tier unlocking PDF Studio, Privacy Vault, and Batch Workflows.
     Pro,
+    /// Multi-seat team tier unlocking Pro, Document Restoration, and shared recipes.
+    Teams,
     /// Organization tier unlocking all modules including REST API Engine and enterprise seats.
     Enterprise,
     /// Headless server/automation tier for REST API & CI engine licensing.
@@ -36,6 +40,8 @@ pub enum FeatureModule {
     BasicTransform,
     /// Standalone PDF Studio (merge, split, OCR, watermark, sign).
     PdfStudio,
+    /// 5-stage local Intelligent Document Restoration pipeline (`Stage 16`).
+    DocumentRestore,
     /// Sanitize & Lock Privacy Vault (EXIF scrub, bomb quarantine, `.ffenc`).
     SanitizeVault,
     /// Multi-step visual DAG workflows & scheduled batch queues.
@@ -53,13 +59,23 @@ impl LicenseTier {
         set.insert(FeatureModule::BasicTransform);
         match self {
             Self::CoreFree => {}
+            Self::RestoreAddon => {
+                set.insert(FeatureModule::DocumentRestore);
+            }
             Self::Pro => {
                 set.insert(FeatureModule::PdfStudio);
                 set.insert(FeatureModule::SanitizeVault);
                 set.insert(FeatureModule::BatchWorkflows);
             }
+            Self::Teams => {
+                set.insert(FeatureModule::PdfStudio);
+                set.insert(FeatureModule::DocumentRestore);
+                set.insert(FeatureModule::SanitizeVault);
+                set.insert(FeatureModule::BatchWorkflows);
+            }
             Self::Enterprise => {
                 set.insert(FeatureModule::PdfStudio);
+                set.insert(FeatureModule::DocumentRestore);
                 set.insert(FeatureModule::SanitizeVault);
                 set.insert(FeatureModule::BatchWorkflows);
                 set.insert(FeatureModule::RestApi);
@@ -424,6 +440,24 @@ mod tests {
         assert!(pro.has_module(FeatureModule::SanitizeVault));
         assert!(pro.has_module(FeatureModule::BatchWorkflows));
         assert!(!pro.has_module(FeatureModule::RestApi));
+        assert!(!pro.has_module(FeatureModule::DocumentRestore));
+
+        let restore_token =
+            issue_blake3_license_token(&sample_claims(LicenseTier::RestoreAddon, None), TEST_KEY)
+                .expect("issue restore token");
+        let restore = verify_offline_license(Some(&restore_token), 1_700_000_100, &verifier);
+        assert_eq!(restore.tier, LicenseTier::RestoreAddon);
+        assert!(restore.has_module(FeatureModule::DocumentRestore));
+        assert!(!restore.has_module(FeatureModule::PdfStudio));
+
+        let teams_token =
+            issue_blake3_license_token(&sample_claims(LicenseTier::Teams, None), TEST_KEY)
+                .expect("issue teams token");
+        let teams = verify_offline_license(Some(&teams_token), 1_700_000_100, &verifier);
+        assert_eq!(teams.tier, LicenseTier::Teams);
+        assert!(teams.has_module(FeatureModule::DocumentRestore));
+        assert!(teams.has_module(FeatureModule::PdfStudio));
+        assert!(!teams.has_module(FeatureModule::RestApi));
     }
 
     #[test]

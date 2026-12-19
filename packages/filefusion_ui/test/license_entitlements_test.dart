@@ -11,9 +11,19 @@ void main() {
       final pro = LicenseEntitlements.forTier(LicenseTier.pro, holder: 'Studio User');
       expect(pro.hasModule(FeatureModule.pdfStudio), isTrue);
       expect(pro.hasModule(FeatureModule.sanitizeVault), isTrue);
+      expect(pro.hasModule(FeatureModule.documentRestore), isFalse);
       expect(pro.hasModule(FeatureModule.restApi), isFalse);
 
+      final restore = LicenseEntitlements.forTier(LicenseTier.restoreAddon, holder: 'Archivist');
+      expect(restore.hasModule(FeatureModule.documentRestore), isTrue);
+      expect(restore.hasModule(FeatureModule.pdfStudio), isFalse);
+
+      final teams = LicenseEntitlements.forTier(LicenseTier.teams, holder: 'Team');
+      expect(teams.hasModule(FeatureModule.documentRestore), isTrue);
+      expect(teams.hasModule(FeatureModule.restApi), isFalse);
+
       final ent = LicenseEntitlements.forTier(LicenseTier.enterprise, holder: 'Acme');
+      expect(ent.hasModule(FeatureModule.documentRestore), isTrue);
       expect(ent.hasModule(FeatureModule.restApi), isTrue);
     });
 
