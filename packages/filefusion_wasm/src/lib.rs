@@ -157,4 +157,52 @@ mod tests {
             );
         }
     }
+
+    #[test]
+    fn test_wasm_bridge_extract_pdf_preview_and_rejects_binary_stream() {
+        let bridge = WasmBridge::new();
+        let sample = b"%PDF-1.5\n1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj\n\
+            2 0 obj << /Type /Pages /Count 2 >> endobj\n\
+            3 0 obj << /Length 28 >>\nstream\nBT (Hello WASM PDF!) Tj ET\nendstream\nendobj\n\
+            4 0 obj << /Filter /FlateDecode /Type /ObjStm >>\nstream\n(%vat\x01\x02) Tj\nendstream\nendobj\n%%EOF";
+        let preview = bridge.extract_pdf_preview(sample).expect("preview failed");
+        assert_eq!(preview.pdf_version, "1.5");
+        assert_eq!(preview.total_pages, 2);
+        assert_eq!(preview.pages.len(), 1);
+        assert_eq!(preview.pages[0].text, "Hello WASM PDF!");
+    }
+
+    #[test]
+    fn test_wasm_bridge_ssim_and_archive_pack_roundtrip() {
+        let bridge = WasmBridge::new();
+        let img = vec![120u8; 64];
+        let ssim_same = bridge.compute_ssim_luma(&img, &img).expect("ssim failed");
+        assert!((ssim_same - 1.0).abs() < 1e-6);
+
+        let entries = vec![
+            ("docs/readme.txt".to_string(), b"hello world".to_vec()),
+            ("data.json".to_string(), br#"{"ok":true}"#.to_vec()),
+        ];
+        let (zip_bytes, zip_outcome) = bridge
+            .pack_archive(&entries, WasmArchiveFormat::Zip)
+            .expect("zip pack failed");
+        assert_eq!(zip_outcome.entry_count, 2);
+        let inspected = bridge
+            .inspect_archive(&zip_bytes)
+            .expect("zip inspect failed");
+        assert_eq!(inspected.entries.len(), 2);
+
+        let (tar_bytes, tar_outcome) = bridge
+            .pack_archive(&entries, WasmArchiveFormat::Tar)
+            .expect("tar pack failed");
+        assert_eq!(tar_outcome.format, "tar");
+        assert_eq!(tar_bytes.len() % 512, 0);
+
+        let traversal = vec![("../evil.txt".to_string(), b"bad".to_vec())];
+        assert!(
+            bridge
+                .pack_archive(&traversal, WasmArchiveFormat::Zip)
+                .is_err()
+        );
+    }
 }

@@ -7,10 +7,10 @@
 
 ## Current Active Subphase
 
-- **Stage:** Stage 14 — Critical Bug Fixes, Magic-Byte Accuracy & Desktop Action Parity
-- **Phase:** Phase 14.2 — Desktop Action Routing, Inline Telemetry & Persistent Settings
-- **Subphase:** `14.2.3` — Persist `SettingsStudioView` to `config.toml`, enforce `MemoryGovernor` caps, and render inline `runDoctor()` diagnostics
-- **Status:** `[x] Completed` (Stage 14 Complete — Awaiting user approval to proceed to `15.1.1`)
+- **Stage:** Stage 15 — Web WASM Studio Parity & Full Media Workbenches
+- **Phase:** Phase 15.1 — WASM Engine Exports
+- **Subphase:** `15.1.1` — Expose `extract_pdf_preview`, image transcode/resize/SSIM, archive inspect/pack, and structured job progress events in `packages/filefusion_wasm` via Web Workers
+- **Status:** `[x] Completed` (Awaiting user approval to proceed to `15.2.1`)
 
 ---
 
@@ -29,8 +29,8 @@
 | **`14.1.3`** | MIME/magic-byte binary preview guard & smart-routing banner in Web Convert Studio | `@web-wasm` | `[x] Completed` | `18k` | `~13.0k` | `4e72cde` | `svelte-check` 0 errors · `web` 70/70 · `vite build` PASS |
 | **`14.2.1`** | Fix `CliProcessFileFusionBridge.buildCliArgs` routing for Image/Video/Audio/OCR/Inspect | `@flutter-native` | `[x] Completed` | `24k` | `~15.5k` | `d29b0d3` | `dart format` 0 diffs · `analyze` 0 issues · `ui` 57/57 · `desktop` 12/12 PASS |
 | **`14.2.2`** | Inline telemetry cards in `IntelligenceStudioView`, `RepairStudioView`, `OcrStudioView` | `@ui-ux-systems` | `[x] Completed` | `28k` | `~19.5k` | `cd5f889` | `dart format` 0 diffs · `analyze` 0 issues · `ui` 60/60 · `desktop` 12/12 PASS |
-| **`14.2.3`** | Persist `SettingsStudioView` to `config.toml`, enforce `MemoryGovernor`, inline `runDoctor()` | `@rust-core` + `@flutter-native` | `[x] Completed` | `24k` | `~18.5k` | *This commit* | `dart format` 0 diffs · `analyze` 0 issues · `ui` 62/62 · `desktop` 12/12 · CLI TOML smoke PASS |
-| **`15.1.1`** | Expose `extract_pdf_preview`, image transcode/SSIM, archive pack & job progress in `filefusion_wasm` Workers | `@rust-core` + `@web-wasm` | `[ ] Pending` | `34k` | — | — | Pending |
+| **`14.2.3`** | Persist `SettingsStudioView` to `config.toml`, enforce `MemoryGovernor`, inline `runDoctor()` | `@rust-core` + `@flutter-native` | `[x] Completed` | `24k` | `~18.5k` | `c344fca` | `dart format` 0 diffs · `analyze` 0 issues · `ui` 62/62 · `desktop` 12/12 · CLI TOML smoke PASS |
+| **`15.1.1`** | Expose `extract_pdf_preview`, image transcode/SSIM, archive pack & job progress in `filefusion_wasm` Workers | `@rust-core` + `@web-wasm` | `[x] Completed` | `34k` | `~25.0k` | *This commit* | `fmt`/`clippy` PASS · `wasm` Rust 7/7 · TS `tsc` PASS · Vitest 19/19 · `web` check & build PASS |
 | **`15.2.1`** | Web **Image Studio** & **Archive & Repair Studio** | `@web-wasm` + `@ui-ux-systems` | `[ ] Pending` | `30k` | — | — | Pending |
 | **`15.2.2`** | Web **Video Studio** & **Audio Studio** (codecs, CRF, LUFS, optional API offload) | `@web-wasm` + `@ui-ux-systems` | `[ ] Pending` | `32k` | — | — | Pending |
 | **`15.2.3`** | Web **Preview Studio** & unified **Jobs & Activity Studio** (OPFS downloads) | `@web-wasm` + `@ui-ux-systems` | `[ ] Pending` | `28k` | — | — | Pending |
@@ -53,6 +53,18 @@
 ---
 
 ## Subphase Execution Log
+
+### Subphase 15.1.1 — WASM Worker PDF Preview, Image SSIM, Archive Pack & Progress Events
+
+| **Field** | **Detail** |
+| :--- | :--- |
+| **Stage / Phase / Subphase** | Stage 15 · Phase 15.1 · `15.1.1` |
+| **Owner Agent** | `@rust-core` + `@web-wasm` |
+| **Status** | `[x] Completed` |
+| **Budget (Est. / Cap)** | `~25.0k / 34k tokens` · `~12 min / 45 min` |
+| **Files Changed** | `packages/filefusion_wasm/src/{models.rs,api.rs,lib.rs,types.ts,worker.ts,client.ts}`, `packages/filefusion_wasm/test/worker_client.test.ts`, `docs/PROGRESS.md` |
+| **Verification Output** | `cargo fmt --all -- --check`: PASS. `cargo clippy -p filefusion-wasm --all-targets -- -D warnings`: PASS. `cargo test -p filefusion-wasm --locked`: PASS (`7/7`). `pnpm --dir packages/filefusion_wasm check`: PASS. `pnpm --dir packages/filefusion_wasm test`: PASS (`2/2` files, `19/19` tests). `pnpm --dir apps/web check`: PASS (`0 errors, 0 warnings`). `pnpm --dir apps/web build`: PASS. |
+| **Commit Reference** | Committed on `main` (see `git log -n 1 --grep=stage-15.1.1`) |
 
 ### Subphase 14.2.3 — Persistent `config.toml` Settings & Inline Doctor Diagnostics
 

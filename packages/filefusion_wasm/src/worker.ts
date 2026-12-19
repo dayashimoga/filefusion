@@ -10,11 +10,17 @@ import { MemoryGuard, MemoryGuardError } from './memory_guard.js';
 import type {
   WasmArchiveEntry,
   WasmArchiveInspectReport,
+  WasmArchivePackEntry,
+  WasmArchivePackOutcome,
   WasmConversionOptions,
   WasmConversionOutcome,
   WasmDiffReport,
   WasmDoctorReport,
+  WasmImageTransformOptions,
+  WasmImageTransformOutcome,
   WasmInspectionReport,
+  WasmPdfPreviewPage,
+  WasmPdfPreviewPayload,
   WorkerCommand,
   WorkerEvent,
 } from './types.js';
@@ -173,10 +179,13 @@ export class FileFusionWorkerHost {
           this.postEvent({
             type: 'PROGRESS',
             id: cmd.id,
+            jobId: cmd.id,
+            phase: 'inspect',
             percent: 50,
             stage: 'Reading archive central directory',
             bytesProcessed: 0,
             totalBytes: cmd.buffer.byteLength,
+            currentItem: cmd.fileName,
           });
 
           this.checkCancelled(cmd.id);
@@ -185,12 +194,112 @@ export class FileFusionWorkerHost {
           this.postEvent({
             type: 'PROGRESS',
             id: cmd.id,
+            jobId: cmd.id,
+            phase: 'done',
             percent: 100,
             stage: 'Archive inspection complete',
             bytesProcessed: cmd.buffer.byteLength,
             totalBytes: cmd.buffer.byteLength,
+            currentItem: cmd.fileName,
           });
           this.postEvent({ type: 'COMPLETED', id: cmd.id, result: archiveReport });
+          break;
+        }
+
+        case 'EXTRACT_PDF_PREVIEW': {
+          this.memoryGuard.reserve(cmd.id, cmd.buffer.byteLength);
+          this.postEvent({
+            type: 'PROGRESS',
+            id: cmd.id,
+            jobId: cmd.id,
+            phase: 'inspect',
+            percent: 25,
+            stage: `Parsing PDF structure (${cmd.fileName})`,
+            bytesProcessed: 0,
+            totalBytes: cmd.buffer.byteLength,
+            currentItem: cmd.fileName,
+          });
+
+          this.checkCancelled(cmd.id);
+          const payload = this.executeExtractPdfPreview(cmd.buffer);
+
+          this.postEvent({
+            type: 'PROGRESS',
+            id: cmd.id,
+            jobId: cmd.id,
+            phase: 'done',
+            percent: 100,
+            stage: `Extracted ${payload.pages.length} readable page(s) of ${payload.totalPages}`,
+            bytesProcessed: cmd.buffer.byteLength,
+            totalBytes: cmd.buffer.byteLength,
+            currentItem: cmd.fileName,
+          });
+          this.postEvent({ type: 'COMPLETED', id: cmd.id, result: payload });
+          break;
+        }
+
+        case 'IMAGE_TRANSFORM': {
+          this.memoryGuard.reserve(cmd.id, cmd.buffer.byteLength);
+          this.postEvent({
+            type: 'PROGRESS',
+            id: cmd.id,
+            jobId: cmd.id,
+            phase: 'process',
+            percent: 30,
+            stage: `Preparing ${cmd.options.targetFormat.toUpperCase()} transform (${cmd.fileName})`,
+            bytesProcessed: 0,
+            totalBytes: cmd.buffer.byteLength,
+            currentItem: cmd.fileName,
+          });
+
+          this.checkCancelled(cmd.id);
+          const { outputBuffer, outcome } = await this.executeImageTransform(cmd.buffer, cmd.options);
+
+          this.checkCancelled(cmd.id);
+          this.postEvent({
+            type: 'PROGRESS',
+            id: cmd.id,
+            jobId: cmd.id,
+            phase: 'done',
+            percent: 100,
+            stage: outcome.isNoop ? 'Original retained (No-Op Guard)' : `Transformed to ${outcome.format.toUpperCase()}`,
+            bytesProcessed: cmd.buffer.byteLength,
+            totalBytes: cmd.buffer.byteLength,
+            currentItem: cmd.fileName,
+          });
+          this.postEvent({ type: 'COMPLETED', id: cmd.id, result: outcome, outputBuffer }, [outputBuffer]);
+          break;
+        }
+
+        case 'PACK_ARCHIVE': {
+          const totalBytes = cmd.entries.reduce((acc, e) => acc + e.buffer.byteLength, 0);
+          this.memoryGuard.reserve(cmd.id, totalBytes);
+          this.postEvent({
+            type: 'PROGRESS',
+            id: cmd.id,
+            jobId: cmd.id,
+            phase: 'process',
+            percent: 35,
+            stage: `Packing ${cmd.entries.length} file(s) into ${cmd.format.toUpperCase()}`,
+            bytesProcessed: 0,
+            totalBytes,
+          });
+
+          this.checkCancelled(cmd.id);
+          const { outputBuffer, outcome } = this.executePackArchive(cmd.entries, cmd.format);
+
+          this.checkCancelled(cmd.id);
+          this.postEvent({
+            type: 'PROGRESS',
+            id: cmd.id,
+            jobId: cmd.id,
+            phase: 'done',
+            percent: 100,
+            stage: `Packed ${outcome.entryCount} entry/entries (${outcome.format.toUpperCase()})`,
+            bytesProcessed: totalBytes,
+            totalBytes,
+          });
+          this.postEvent({ type: 'COMPLETED', id: cmd.id, result: outcome, outputBuffer }, [outputBuffer]);
           break;
         }
 
@@ -281,6 +390,24 @@ export class FileFusionWorkerHost {
     } else if (bytes.length >= 12 && bytes[0] === 0x52 && bytes[1] === 0x49 && bytes[2] === 0x46 && bytes[3] === 0x46 && bytes[8] === 0x57 && bytes[9] === 0x45 && bytes[10] === 0x42 && bytes[11] === 0x50) {
       format = 'webp';
       mimeType = 'image/webp';
+    } else if (bytes.length >= 12 && bytes[4] === 0x66 && bytes[5] === 0x74 && bytes[6] === 0x79 && bytes[7] === 0x70) {
+      const major = String.fromCharCode(bytes[8], bytes[9], bytes[10], bytes[11]);
+      if (major === 'avif' || major === 'avis') {
+        format = 'avif';
+        mimeType = 'image/avif';
+      } else if (['heic', 'heix', 'mif1', 'msf1', 'hevc'].includes(major)) {
+        format = 'heic';
+        mimeType = 'image/heic';
+      } else if (major === 'qt  ') {
+        format = 'mov';
+        mimeType = 'video/quicktime';
+      } else if (['M4A ', 'M4B ', 'M4P '].includes(major)) {
+        format = 'm4a';
+        mimeType = 'audio/mp4';
+      } else if (['isom', 'iso2', 'iso4', 'iso5', 'iso6', 'mp41', 'mp42', 'avc1', 'dash', 'mmp4', 'M4V '].includes(major)) {
+        format = 'mp4';
+        mimeType = 'video/mp4';
+      }
     } else if (bytes.length >= 4 && bytes[0] === 0x25 && bytes[1] === 0x50 && bytes[2] === 0x44 && bytes[3] === 0x46) {
       format = 'pdf';
       mimeType = 'application/pdf';
@@ -551,6 +678,358 @@ export class FileFusionWorkerHost {
 
     throw new Error('Unsupported archive format for in-memory WASM inspection.');
   }
+
+  private executeExtractPdfPreview(buffer: ArrayBuffer): WasmPdfPreviewPayload {
+    const bytes = new Uint8Array(buffer);
+    if (bytes.length < 5 || String.fromCharCode(...bytes.subarray(0, 5)) !== '%PDF-') {
+      throw new Error('Input bytes do not start with a valid %PDF- header.');
+    }
+    const header = new TextDecoder('latin1').decode(bytes.subarray(0, Math.min(32, bytes.length)));
+    const verMatch = header.match(/^%PDF-(\d+\.\d+)/);
+    const pdfVersion = verMatch ? verMatch[1] : '1.4';
+    const rawStr = new TextDecoder('latin1').decode(bytes);
+    const isLinearized = rawStr.includes('/Linearized');
+    const isEncrypted = rawStr.includes('/Encrypt');
+    const imageCount = (rawStr.match(/\/Subtype\s*\/Image\b/g) ?? []).length;
+
+    let maxCount = 0;
+    for (const m of rawStr.matchAll(/\/Count\s+(\d+)/g)) {
+      const n = Number.parseInt(m[1], 10);
+      if (n > maxCount) maxCount = n;
+    }
+    const pageMarkers = (rawStr.match(/\/Type\s*\/Page(?![a-zA-Z])/g) ?? []).length;
+    const estimatedPages = Math.max(1, maxCount, pageMarkers);
+
+    const pages: WasmPdfPreviewPage[] = [];
+    const streamRegex = /stream\r?\n([\s\S]*?)\r?\n?endstream/g;
+    for (const match of rawStr.matchAll(streamRegex)) {
+      const idx = match.index ?? 0;
+      const dictHeader = rawStr.slice(Math.max(0, idx - 512), idx);
+      if (
+        dictHeader.includes('/Subtype /Image') ||
+        dictHeader.includes('/Subtype/Image') ||
+        dictHeader.includes('/FontFile') ||
+        dictHeader.includes('/Type /ObjStm') ||
+        dictHeader.includes('/Type/ObjStm') ||
+        dictHeader.includes('/Type /XRef') ||
+        dictHeader.includes('/Type/XRef') ||
+        dictHeader.includes('/Filter')
+      ) {
+        continue;
+      }
+      const body = match[1] ?? '';
+      const lines: string[] = [];
+      for (const tj of body.matchAll(/\(((?:\\.|[^\\)])*)\)\s*Tj/g)) {
+        const text = (tj[1] ?? '')
+          .replace(/\\n/g, '\n')
+          .replace(/\\t/g, ' ')
+          .replace(/\\\(/g, '(')
+          .replace(/\\\)/g, ')')
+          .replace(/\\\\/g, '\\')
+          .trim();
+        if (isReadableTextRun(text)) {
+          lines.push(text);
+        }
+      }
+      if (lines.length > 0) {
+        pages.push({ pageNumber: pages.length + 1, text: lines.join('\n') });
+      }
+    }
+
+    return {
+      pdfVersion,
+      totalPages: Math.max(estimatedPages, pages.length, 1),
+      isLinearized,
+      isEncrypted,
+      imageCount,
+      pages,
+    };
+  }
+
+  private async executeImageTransform(
+    buffer: ArrayBuffer,
+    options: WasmImageTransformOptions,
+  ): Promise<{ outputBuffer: ArrayBuffer; outcome: WasmImageTransformOutcome }> {
+    const startTime = Date.now();
+    const mime =
+      options.targetFormat === 'jpeg'
+        ? 'image/jpeg'
+        : options.targetFormat === 'png'
+          ? 'image/png'
+          : 'image/webp';
+
+    if (typeof createImageBitmap !== 'function' || typeof OffscreenCanvas !== 'function') {
+      return {
+        outputBuffer: buffer,
+        outcome: {
+          bytesIn: buffer.byteLength,
+          bytesOut: buffer.byteLength,
+          format: options.targetFormat,
+          width: 0,
+          height: 0,
+          ssim: 1.0,
+          isNoop: true,
+          durationMs: Date.now() - startTime,
+        },
+      };
+    }
+
+    const srcBlob = new Blob([buffer]);
+    const srcBitmap = await createImageBitmap(srcBlob);
+    let targetW = srcBitmap.width;
+    let targetH = srcBitmap.height;
+    if (options.maxDimension && options.maxDimension > 0) {
+      const maxSide = Math.max(targetW, targetH);
+      if (maxSide > options.maxDimension) {
+        const ratio = options.maxDimension / maxSide;
+        targetW = Math.max(1, Math.round(targetW * ratio));
+        targetH = Math.max(1, Math.round(targetH * ratio));
+      }
+    }
+
+    const canvas = new OffscreenCanvas(targetW, targetH);
+    const ctx = canvas.getContext('2d');
+    if (!ctx) {
+      srcBitmap.close();
+      throw new Error('2D OffscreenCanvas context unavailable.');
+    }
+    ctx.drawImage(srcBitmap, 0, 0, targetW, targetH);
+    const refData = ctx.getImageData(0, 0, targetW, targetH).data;
+    srcBitmap.close();
+
+    const quality = Math.max(0.1, Math.min(1.0, options.quality / 100));
+    const outBlob = await canvas.convertToBlob({ type: mime, quality });
+    const outBuf = await outBlob.arrayBuffer();
+
+    let ssim = 1.0;
+    try {
+      const cmpBitmap = await createImageBitmap(outBlob);
+      ctx.clearRect(0, 0, targetW, targetH);
+      ctx.drawImage(cmpBitmap, 0, 0, targetW, targetH);
+      const cmpData = ctx.getImageData(0, 0, targetW, targetH).data;
+      cmpBitmap.close();
+      ssim = computeSsimRgba(refData, cmpData);
+    } catch {
+      ssim = 1.0;
+    }
+
+    const isNoop = outBuf.byteLength >= buffer.byteLength && targetW === 0;
+    return {
+      outputBuffer: isNoop ? buffer : outBuf,
+      outcome: {
+        bytesIn: buffer.byteLength,
+        bytesOut: isNoop ? buffer.byteLength : outBuf.byteLength,
+        format: options.targetFormat,
+        width: targetW,
+        height: targetH,
+        ssim: Math.round(ssim * 10000) / 10000,
+        isNoop,
+        durationMs: Date.now() - startTime,
+      },
+    };
+  }
+
+  private executePackArchive(
+    entries: WasmArchivePackEntry[],
+    format: 'zip' | 'tar',
+  ): { outputBuffer: ArrayBuffer; outcome: WasmArchivePackOutcome } {
+    const encoder = new TextEncoder();
+    let bytesIn = 0;
+    for (const entry of entries) {
+      validateSafePath(entry.name);
+      bytesIn += entry.buffer.byteLength;
+    }
+
+    const packedBytes = format === 'zip' ? packStoredZipTs(entries, encoder) : packPosixTarTs(entries, encoder);
+    const outputBuffer = packedBytes.buffer.slice(
+      packedBytes.byteOffset,
+      packedBytes.byteOffset + packedBytes.byteLength,
+    ) as ArrayBuffer;
+
+    return {
+      outputBuffer,
+      outcome: {
+        format,
+        entryCount: entries.length,
+        bytesIn,
+        bytesOut: outputBuffer.byteLength,
+      },
+    };
+  }
+}
+
+function isReadableTextRun(text: string): boolean {
+  if (!text) return false;
+  let total = 0;
+  let good = 0;
+  for (let i = 0; i < text.length; i++) {
+    const code = text.charCodeAt(i);
+    if (code === 0xfffd || (code < 0x20 && code !== 0x09 && code !== 0x0a && code !== 0x0d)) {
+      return false;
+    }
+    if (code === 0x20 || code === 0x09 || code === 0x0a || code === 0x0d) continue;
+    total++;
+    if ((code >= 0x21 && code <= 0x7e) || (code >= 0x00a0 && code <= 0x024f)) {
+      good++;
+    }
+  }
+  return total > 0 && good / total >= 0.85;
+}
+
+function computeSsimRgba(ref: Uint8ClampedArray, cmp: Uint8ClampedArray): number {
+  const n = Math.floor(Math.min(ref.length, cmp.length) / 4);
+  if (n === 0) return 1.0;
+  let meanX = 0;
+  let meanY = 0;
+  for (let i = 0; i < n * 4; i += 4) {
+    meanX += 0.299 * ref[i] + 0.587 * ref[i + 1] + 0.114 * ref[i + 2];
+    meanY += 0.299 * cmp[i] + 0.587 * cmp[i + 1] + 0.114 * cmp[i + 2];
+  }
+  meanX /= n;
+  meanY /= n;
+  let varX = 0;
+  let varY = 0;
+  let cov = 0;
+  for (let i = 0; i < n * 4; i += 4) {
+    const lx = 0.299 * ref[i] + 0.587 * ref[i + 1] + 0.114 * ref[i + 2] - meanX;
+    const ly = 0.299 * cmp[i] + 0.587 * cmp[i + 1] + 0.114 * cmp[i + 2] - meanY;
+    varX += lx * lx;
+    varY += ly * ly;
+    cov += lx * ly;
+  }
+  varX /= n;
+  varY /= n;
+  cov /= n;
+  const c1 = 6.5025;
+  const c2 = 58.5225;
+  const num = (2 * meanX * meanY + c1) * (2 * cov + c2);
+  const den = (meanX * meanX + meanY * meanY + c1) * (varX + varY + c2);
+  return Math.max(0, Math.min(1, num / den));
+}
+
+function validateSafePath(name: string): void {
+  if (
+    !name ||
+    name.startsWith('/') ||
+    name.startsWith('\\') ||
+    name.includes('\\') ||
+    name.includes(':') ||
+    name.split('/').some((seg) => seg === '..')
+  ) {
+    throw new Error(`Unsafe archive member path rejected: ${name}`);
+  }
+}
+
+function crc32Bytes(data: Uint8Array): number {
+  let crc = 0xffffffff;
+  for (let i = 0; i < data.length; i++) {
+    crc ^= data[i];
+    for (let j = 0; j < 8; j++) {
+      crc = (crc & 1) !== 0 ? (crc >>> 1) ^ 0xedb88320 : crc >>> 1;
+    }
+  }
+  return (~crc) >>> 0;
+}
+
+function packStoredZipTs(entries: WasmArchivePackEntry[], encoder: TextEncoder): Uint8Array {
+  const chunks: Uint8Array[] = [];
+  const cdChunks: Uint8Array[] = [];
+  let offset = 0;
+  let cdSize = 0;
+
+  for (const entry of entries) {
+    const nameBytes = encoder.encode(entry.name);
+    const data = new Uint8Array(entry.buffer);
+    const crc = crc32Bytes(data);
+
+    const lfh = new Uint8Array(30 + nameBytes.length);
+    const lfv = new DataView(lfh.buffer);
+    lfv.setUint32(0, 0x04034b50, true);
+    lfv.setUint16(4, 20, true);
+    lfv.setUint32(14, crc, true);
+    lfv.setUint32(18, data.length, true);
+    lfv.setUint32(22, data.length, true);
+    lfv.setUint16(26, nameBytes.length, true);
+    lfh.set(nameBytes, 30);
+    chunks.push(lfh, data);
+
+    const cdh = new Uint8Array(46 + nameBytes.length);
+    const cdv = new DataView(cdh.buffer);
+    cdv.setUint32(0, 0x02014b50, true);
+    cdv.setUint16(4, 20, true);
+    cdv.setUint16(6, 20, true);
+    cdv.setUint32(16, crc, true);
+    cdv.setUint32(20, data.length, true);
+    cdv.setUint32(24, data.length, true);
+    cdv.setUint16(28, nameBytes.length, true);
+    cdv.setUint32(42, offset, true);
+    cdh.set(nameBytes, 46);
+    cdChunks.push(cdh);
+    cdSize += cdh.length;
+
+    offset += lfh.length + data.length;
+  }
+
+  const eocd = new Uint8Array(22);
+  const ev = new DataView(eocd.buffer);
+  ev.setUint32(0, 0x06054b50, true);
+  ev.setUint16(8, entries.length, true);
+  ev.setUint16(10, entries.length, true);
+  ev.setUint32(12, cdSize, true);
+  ev.setUint32(16, offset, true);
+
+  const totalLen = offset + cdSize + eocd.length;
+  const result = new Uint8Array(totalLen);
+  let pos = 0;
+  for (const c of [...chunks, ...cdChunks, eocd]) {
+    result.set(c, pos);
+    pos += c.length;
+  }
+  return result;
+}
+
+function packPosixTarTs(entries: WasmArchivePackEntry[], encoder: TextEncoder): Uint8Array {
+  const parts: Uint8Array[] = [];
+  let total = 0;
+  for (const entry of entries) {
+    const nameBytes = encoder.encode(entry.name);
+    if (nameBytes.length > 100) {
+      throw new Error(`TAR entry name exceeds 100 bytes: ${entry.name}`);
+    }
+    const data = new Uint8Array(entry.buffer);
+    const hdr = new Uint8Array(512);
+    hdr.set(nameBytes, 0);
+    hdr.set(encoder.encode('0000644'), 100);
+    hdr.set(encoder.encode('0000000'), 108);
+    hdr.set(encoder.encode('0000000'), 116);
+    hdr.set(encoder.encode(data.length.toString(8).padStart(11, '0')), 124);
+    hdr.set(encoder.encode('00000000000'), 136);
+    hdr.set(encoder.encode('        '), 148);
+    hdr[156] = 0x30;
+    hdr.set(encoder.encode('ustar'), 257);
+    hdr.set(encoder.encode('00'), 263);
+    let sum = 0;
+    for (let i = 0; i < 512; i++) sum += hdr[i];
+    hdr.set(encoder.encode(sum.toString(8).padStart(6, '0') + '\0 '), 148);
+    parts.push(hdr, data);
+    total += 512 + data.length;
+    const rem = data.length % 512;
+    if (rem !== 0) {
+      const pad = new Uint8Array(512 - rem);
+      parts.push(pad);
+      total += pad.length;
+    }
+  }
+  parts.push(new Uint8Array(1024));
+  total += 1024;
+
+  const out = new Uint8Array(total);
+  let pos = 0;
+  for (const p of parts) {
+    out.set(p, pos);
+    pos += p.length;
+  }
+  return out;
 }
 
 function escapeHtml(s: string): string {

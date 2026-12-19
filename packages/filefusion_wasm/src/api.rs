@@ -3,8 +3,9 @@
 use std::fmt::Write as _;
 
 use crate::models::{
-    WasmArchiveEntry, WasmArchiveInspectReport, WasmConversionOptions, WasmConversionOutcome,
-    WasmDiffReport, WasmDoctorReport, WasmInspectionReport,
+    WasmArchiveEntry, WasmArchiveFormat, WasmArchiveInspectReport, WasmArchivePackOutcome,
+    WasmConversionOptions, WasmConversionOutcome, WasmDiffReport, WasmDoctorReport,
+    WasmInspectionReport, WasmPdfPreviewPage, WasmPdfPreviewPayload,
 };
 use codec_registry::collect_baseline_doctor_report;
 use file_core::{
@@ -335,6 +336,380 @@ impl WasmBridge {
             status: "ready".to_string(),
         }
     }
+
+    /// Extracts PDF structural metadata and readable uncompressed text pages cleanly
+    /// while skipping binary `/ObjStm`, `/XRef`, `/FontFile`, and `/Subtype /Image` streams.
+    ///
+    /// # Errors
+    /// Returns `FileFusionError` if input bytes are empty or lack a `%PDF-` header.
+    pub fn extract_pdf_preview(&self, raw_pdf: &[u8]) -> FileFusionResult<WasmPdfPreviewPayload> {
+        if raw_pdf.is_empty() || !raw_pdf.starts_with(b"%PDF-") {
+            return Err(FileFusionError::new(
+                ErrorCode::FmtCorrupt,
+                "Input bytes do not start with a valid %PDF- header",
+            ));
+        }
+        let header = String::from_utf8_lossy(&raw_pdf[..raw_pdf.len().min(32)]);
+        let pdf_version = header
+            .strip_prefix("%PDF-")
+            .map(|rest| rest.chars().take(3).collect::<String>())
+            .filter(|v| !v.is_empty())
+            .unwrap_or_else(|| "1.4".to_string());
+
+        let raw_str: String = raw_pdf.iter().map(|&b| char::from(b)).collect();
+        let is_linearized = raw_str.contains("/Linearized");
+        let is_encrypted = raw_str.contains("/Encrypt");
+        let image_count =
+            raw_str.matches("/Subtype /Image").count() + raw_str.matches("/Subtype/Image").count();
+
+        let max_count = parse_max_pdf_count(&raw_str);
+        let page_marker_count = raw_str.matches("/Type /Page").count();
+        let estimated_pages = max_count.max(page_marker_count).max(1);
+
+        let mut pages = Vec::new();
+        let mut cursor = 0usize;
+        while let Some(rel_start) = raw_str[cursor..].find("stream") {
+            let stream_kw = cursor + rel_start;
+            let dict_start = stream_kw.saturating_sub(512);
+            let dict_header = &raw_str[dict_start..stream_kw];
+            let after_kw = stream_kw + "stream".len();
+            let body_start = if raw_str[after_kw..].starts_with("\r\n") {
+                after_kw + 2
+            } else if raw_str[after_kw..].starts_with('\n') {
+                after_kw + 1
+            } else {
+                cursor = after_kw;
+                continue;
+            };
+            let Some(rel_end) = raw_str[body_start..].find("endstream") else {
+                break;
+            };
+            let body_end = body_start + rel_end;
+            cursor = body_end + "endstream".len();
+
+            if dict_header.contains("/Subtype /Image")
+                || dict_header.contains("/Subtype/Image")
+                || dict_header.contains("/FontFile")
+                || dict_header.contains("/Type /ObjStm")
+                || dict_header.contains("/Type/ObjStm")
+                || dict_header.contains("/Type /XRef")
+                || dict_header.contains("/Type/XRef")
+                || dict_header.contains("/Filter")
+            {
+                continue;
+            }
+
+            let extracted = extract_readable_pdf_strings(&raw_str[body_start..body_end]);
+            if !extracted.is_empty() {
+                pages.push(WasmPdfPreviewPage {
+                    page_number: pages.len() + 1,
+                    text: extracted,
+                });
+            }
+        }
+
+        let total_pages = estimated_pages.max(pages.len()).max(1);
+        Ok(WasmPdfPreviewPayload {
+            pdf_version,
+            total_pages,
+            is_linearized,
+            is_encrypted,
+            image_count,
+            pages,
+        })
+    }
+
+    /// Computes global luminance SSIM (`0.0..=1.0`) between two equal-length luma/RGBA buffers.
+    ///
+    /// # Errors
+    /// Returns `FileFusionError` if buffers are empty or lengths differ.
+    #[allow(clippy::cast_precision_loss)]
+    pub fn compute_ssim_luma(&self, reference: &[u8], candidate: &[u8]) -> FileFusionResult<f64> {
+        const C1: f64 = 6.5025; // (0.01 * 255)^2
+        const C2: f64 = 58.5225; // (0.03 * 255)^2
+        if reference.is_empty() || reference.len() != candidate.len() {
+            return Err(FileFusionError::new(
+                ErrorCode::FmtCorrupt,
+                "SSIM input buffers must be non-empty and equal length",
+            ));
+        }
+        let n = reference.len() as f64;
+        let mean_x = reference.iter().map(|&v| f64::from(v)).sum::<f64>() / n;
+        let mean_y = candidate.iter().map(|&v| f64::from(v)).sum::<f64>() / n;
+        let mut var_x = 0.0;
+        let mut var_y = 0.0;
+        let mut cov_xy = 0.0;
+        for (&x, &y) in reference.iter().zip(candidate.iter()) {
+            let dx = f64::from(x) - mean_x;
+            let dy = f64::from(y) - mean_y;
+            var_x += dx * dx;
+            var_y += dy * dy;
+            cov_xy += dx * dy;
+        }
+        var_x /= n;
+        var_y /= n;
+        cov_xy /= n;
+
+        let num = (2.0 * mean_x * mean_y + C1) * (2.0 * cov_xy + C2);
+        let den = (mean_x * mean_x + mean_y * mean_y + C1) * (var_x + var_y + C2);
+        Ok((num / den).clamp(0.0, 1.0))
+    }
+
+    /// Packs named in-memory entries into a stored `ZIP` or POSIX `TAR` container,
+    /// enforcing strict path-traversal rejection (`FR-SEC-001`).
+    ///
+    /// # Errors
+    /// Returns `FileFusionError` if any entry path is unsafe or empty.
+    pub fn pack_archive(
+        &self,
+        entries: &[(String, Vec<u8>)],
+        format: WasmArchiveFormat,
+    ) -> FileFusionResult<(Vec<u8>, WasmArchivePackOutcome)> {
+        let mut bytes_in = 0usize;
+        for (name, data) in entries {
+            validate_safe_member_path(name)?;
+            bytes_in = bytes_in.saturating_add(data.len());
+        }
+
+        let out = match format {
+            WasmArchiveFormat::Zip => pack_stored_zip(entries)?,
+            WasmArchiveFormat::Tar => pack_posix_tar(entries)?,
+        };
+        let fmt_name = match format {
+            WasmArchiveFormat::Zip => "zip",
+            WasmArchiveFormat::Tar => "tar",
+        };
+        let bytes_out = out.len();
+        Ok((
+            out,
+            WasmArchivePackOutcome {
+                format: fmt_name.to_string(),
+                entry_count: entries.len(),
+                bytes_in,
+                bytes_out,
+            },
+        ))
+    }
+}
+
+fn validate_safe_member_path(name: &str) -> FileFusionResult<()> {
+    if name.is_empty()
+        || name.starts_with('/')
+        || name.starts_with('\\')
+        || name.contains('\\')
+        || name.split('/').any(|seg| seg == "..")
+        || name.contains(':')
+    {
+        return Err(FileFusionError::new(
+            ErrorCode::SecTraversal,
+            format!("Unsafe archive member path rejected: {name}"),
+        ));
+    }
+    Ok(())
+}
+
+fn ieee_crc32(data: &[u8]) -> u32 {
+    let mut crc: u32 = 0xFFFF_FFFF;
+    for &byte in data {
+        crc ^= u32::from(byte);
+        for _ in 0..8 {
+            if (crc & 1) != 0 {
+                crc = (crc >> 1) ^ 0xEDB8_8320;
+            } else {
+                crc >>= 1;
+            }
+        }
+    }
+    !crc
+}
+
+fn pack_stored_zip(entries: &[(String, Vec<u8>)]) -> FileFusionResult<Vec<u8>> {
+    let mut out = Vec::new();
+    let mut central_dir = Vec::new();
+    let entry_count = u16::try_from(entries.len())
+        .map_err(|_| FileFusionError::new(ErrorCode::ResMemory, "ZIP entry count exceeds u16"))?;
+
+    for (name, data) in entries {
+        let name_bytes = name.as_bytes();
+        let name_len = u16::try_from(name_bytes.len())
+            .map_err(|_| FileFusionError::new(ErrorCode::ResMemory, "ZIP entry name too long"))?;
+        let data_len = u32::try_from(data.len())
+            .map_err(|_| FileFusionError::new(ErrorCode::ResMemory, "ZIP entry exceeds 4 GiB"))?;
+        let local_offset = u32::try_from(out.len())
+            .map_err(|_| FileFusionError::new(ErrorCode::ResMemory, "ZIP archive exceeds 4 GiB"))?;
+        let crc = ieee_crc32(data);
+
+        // Local file header
+        out.extend_from_slice(&[0x50, 0x4B, 0x03, 0x04]);
+        out.extend_from_slice(&20u16.to_le_bytes()); // version needed
+        out.extend_from_slice(&0u16.to_le_bytes()); // flags
+        out.extend_from_slice(&0u16.to_le_bytes()); // method=stored
+        out.extend_from_slice(&0u16.to_le_bytes()); // mod time
+        out.extend_from_slice(&0u16.to_le_bytes()); // mod date
+        out.extend_from_slice(&crc.to_le_bytes());
+        out.extend_from_slice(&data_len.to_le_bytes());
+        out.extend_from_slice(&data_len.to_le_bytes());
+        out.extend_from_slice(&name_len.to_le_bytes());
+        out.extend_from_slice(&0u16.to_le_bytes()); // extra len
+        out.extend_from_slice(name_bytes);
+        out.extend_from_slice(data);
+
+        // Central directory header
+        central_dir.extend_from_slice(&[0x50, 0x4B, 0x01, 0x02]);
+        central_dir.extend_from_slice(&20u16.to_le_bytes());
+        central_dir.extend_from_slice(&20u16.to_le_bytes());
+        central_dir.extend_from_slice(&0u16.to_le_bytes());
+        central_dir.extend_from_slice(&0u16.to_le_bytes());
+        central_dir.extend_from_slice(&0u16.to_le_bytes());
+        central_dir.extend_from_slice(&0u16.to_le_bytes());
+        central_dir.extend_from_slice(&crc.to_le_bytes());
+        central_dir.extend_from_slice(&data_len.to_le_bytes());
+        central_dir.extend_from_slice(&data_len.to_le_bytes());
+        central_dir.extend_from_slice(&name_len.to_le_bytes());
+        central_dir.extend_from_slice(&0u16.to_le_bytes());
+        central_dir.extend_from_slice(&0u16.to_le_bytes());
+        central_dir.extend_from_slice(&0u16.to_le_bytes());
+        central_dir.extend_from_slice(&0u16.to_le_bytes());
+        central_dir.extend_from_slice(&0u32.to_le_bytes());
+        central_dir.extend_from_slice(&local_offset.to_le_bytes());
+        central_dir.extend_from_slice(name_bytes);
+    }
+
+    let cd_offset = u32::try_from(out.len())
+        .map_err(|_| FileFusionError::new(ErrorCode::ResMemory, "ZIP archive exceeds 4 GiB"))?;
+    let cd_size = u32::try_from(central_dir.len())
+        .map_err(|_| FileFusionError::new(ErrorCode::ResMemory, "ZIP central dir exceeds 4 GiB"))?;
+    out.extend_from_slice(&central_dir);
+
+    // End of central directory
+    out.extend_from_slice(&[0x50, 0x4B, 0x05, 0x06]);
+    out.extend_from_slice(&0u16.to_le_bytes());
+    out.extend_from_slice(&0u16.to_le_bytes());
+    out.extend_from_slice(&entry_count.to_le_bytes());
+    out.extend_from_slice(&entry_count.to_le_bytes());
+    out.extend_from_slice(&cd_size.to_le_bytes());
+    out.extend_from_slice(&cd_offset.to_le_bytes());
+    out.extend_from_slice(&0u16.to_le_bytes());
+    Ok(out)
+}
+
+fn pack_posix_tar(entries: &[(String, Vec<u8>)]) -> FileFusionResult<Vec<u8>> {
+    let mut out = Vec::new();
+    for (name, data) in entries {
+        let name_bytes = name.as_bytes();
+        if name_bytes.len() > 100 {
+            return Err(FileFusionError::new(
+                ErrorCode::ResMemory,
+                format!("TAR entry name exceeds 100 bytes: {name}"),
+            ));
+        }
+        let mut header = [0u8; 512];
+        header[..name_bytes.len()].copy_from_slice(name_bytes);
+        header[100..107].copy_from_slice(b"0000644");
+        header[108..115].copy_from_slice(b"0000000");
+        header[116..123].copy_from_slice(b"0000000");
+        let size_oct = format!("{:011o}", data.len());
+        header[124..135].copy_from_slice(size_oct.as_bytes());
+        header[136..147].copy_from_slice(b"00000000000");
+        header[148..156].copy_from_slice(b"        ");
+        header[156] = b'0';
+        header[257..262].copy_from_slice(b"ustar");
+        header[263..265].copy_from_slice(b"00");
+        let chksum: u32 = header.iter().map(|&b| u32::from(b)).sum();
+        let chksum_str = format!("{chksum:06o}\0 ");
+        header[148..156].copy_from_slice(chksum_str.as_bytes());
+
+        out.extend_from_slice(&header);
+        out.extend_from_slice(data);
+        let rem = data.len() % 512;
+        if rem != 0 {
+            out.resize(out.len() + (512 - rem), 0);
+        }
+    }
+    out.resize(out.len() + 1024, 0);
+    Ok(out)
+}
+
+fn parse_max_pdf_count(raw: &str) -> usize {
+    let mut best = 0usize;
+    let mut idx = 0usize;
+    while let Some(rel) = raw[idx..].find("/Count") {
+        let start = idx + rel + "/Count".len();
+        let digits: String = raw[start..]
+            .chars()
+            .skip_while(char::is_ascii_whitespace)
+            .take_while(char::is_ascii_digit)
+            .collect();
+        if let Ok(n) = digits.parse::<usize>() {
+            best = best.max(n);
+        }
+        idx = start;
+    }
+    best
+}
+
+fn is_readable_run(s: &str) -> bool {
+    let trimmed = s.trim();
+    if trimmed.is_empty() {
+        return false;
+    }
+    let mut total = 0usize;
+    let mut good = 0usize;
+    for ch in trimmed.chars() {
+        if ch == '\u{FFFD}' || (ch.is_control() && ch != '\n' && ch != '\t') {
+            return false;
+        }
+        if ch.is_whitespace() {
+            continue;
+        }
+        total += 1;
+        if ch.is_ascii_graphic() || ('\u{00A0}'..='\u{024F}').contains(&ch) {
+            good += 1;
+        }
+    }
+    total > 0 && good * 100 >= total * 85
+}
+
+fn extract_readable_pdf_strings(stream: &str) -> String {
+    let mut lines = Vec::new();
+    let bytes = stream.as_bytes();
+    let mut i = 0usize;
+    while i < bytes.len() {
+        if bytes[i] == b'(' {
+            let mut buf = String::new();
+            i += 1;
+            let mut closed = false;
+            while i < bytes.len() {
+                if bytes[i] == b'\\' && i + 1 < bytes.len() {
+                    let next = bytes[i + 1];
+                    match next {
+                        b'n' => buf.push('\n'),
+                        b't' => buf.push(' '),
+                        b'(' | b')' | b'\\' => buf.push(char::from(next)),
+                        _ => {}
+                    }
+                    i += 2;
+                    continue;
+                }
+                if bytes[i] == b')' {
+                    closed = true;
+                    i += 1;
+                    break;
+                }
+                buf.push(char::from(bytes[i]));
+                i += 1;
+            }
+            if closed {
+                let tail = stream[i..].trim_start();
+                if tail.starts_with("Tj") && is_readable_run(&buf) {
+                    lines.push(buf.trim().to_string());
+                }
+            }
+            continue;
+        }
+        i += 1;
+    }
+    lines.join("\n")
 }
 
 fn html_escape(s: &str) -> String {

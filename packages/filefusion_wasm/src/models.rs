@@ -139,3 +139,93 @@ pub struct WasmDoctorReport {
     /// Health status string.
     pub status: String,
 }
+
+/// Single page returned from `WasmBridge::extract_pdf_preview`.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct WasmPdfPreviewPage {
+    /// 1-indexed page number.
+    pub page_number: usize,
+    /// Extracted readable Unicode text (binary/CID noise stripped).
+    pub text: String,
+}
+
+/// Full-document PDF preview payload extracted in WASM memory.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct WasmPdfPreviewPayload {
+    /// PDF header version (e.g. `"1.5"`).
+    pub pdf_version: String,
+    /// Total estimated page count detected from `/Pages /Count` or `/Type /Page`.
+    pub total_pages: usize,
+    /// Whether `/Linearized` hint dictionary is present.
+    pub is_linearized: bool,
+    /// Whether `/Encrypt` security dictionary is present.
+    pub is_encrypted: bool,
+    /// Number of `/Subtype /Image` `XObjects` detected.
+    pub image_count: usize,
+    /// Ordered extracted readable pages.
+    pub pages: Vec<WasmPdfPreviewPage>,
+}
+
+/// Options for client-side image transcode / resize / SSIM evaluation.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Default)]
+pub struct WasmImageTransformOptions {
+    /// Target format (`"webp"`, `"jpeg"`, `"png"`).
+    pub target_format: String,
+    /// Encoding quality (`1..=100`).
+    pub quality: u8,
+    /// Optional maximum width or height in pixels.
+    pub max_dimension: Option<u32>,
+    /// Whether to strip EXIF/metadata during re-encoding.
+    pub strip_metadata: bool,
+}
+
+/// Outcome returned from client-side image transformation.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct WasmImageTransformOutcome {
+    /// Input size in bytes.
+    pub bytes_in: usize,
+    /// Output size in bytes.
+    pub bytes_out: usize,
+    /// Output format identifier.
+    pub format: String,
+    /// Output width in pixels (0 if dimensions unchanged/unavailable).
+    pub width: u32,
+    /// Output height in pixels (0 if dimensions unchanged/unavailable).
+    pub height: u32,
+    /// Empirical luminance SSIM score (`0.0..=1.0`).
+    pub ssim: f64,
+    /// True if No-Op Guard retained original bytes.
+    pub is_noop: bool,
+    /// Processing duration in milliseconds.
+    pub duration_ms: u64,
+}
+
+/// Outcome returned from packing files into a ZIP or TAR archive in WASM.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct WasmArchivePackOutcome {
+    /// Output container format (`"zip"` or `"tar"`).
+    pub format: String,
+    /// Number of archived entries.
+    pub entry_count: usize,
+    /// Total uncompressed input bytes across entries.
+    pub bytes_in: usize,
+    /// Resulting archive size in bytes.
+    pub bytes_out: usize,
+}
+
+/// Structured job progress event emitted by WASM Web Workers.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct WasmJobProgressEvent {
+    /// Operation / job correlation ID.
+    pub job_id: String,
+    /// Normalized completion percentage (`0.0..=100.0`).
+    pub percent: f64,
+    /// Machine-readable execution phase (`inspect`, `process`, `verify`, `done`).
+    pub phase: String,
+    /// Human-readable status description.
+    pub stage: String,
+    /// Bytes processed so far.
+    pub bytes_processed: u64,
+    /// Total bytes queued for the job.
+    pub total_bytes: u64,
+}

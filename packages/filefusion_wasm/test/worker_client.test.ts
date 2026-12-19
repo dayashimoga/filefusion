@@ -192,4 +192,76 @@ describe('FileFusionWorkerClient & WorkerHost', () => {
       'FF-ERR-RES-MEMORY',
     );
   });
+
+  it('extracts PDF preview text cleanly and skips compressed/binary streams', async () => {
+    const client = new FileFusionWorkerClient();
+    const pdfStr =
+      '%PDF-1.5\n' +
+      '1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj\n' +
+      '2 0 obj << /Type /Pages /Count 2 >> endobj\n' +
+      '3 0 obj << /Length 28 >>\nstream\nBT (Clean Worker Page) Tj ET\nendstream\nendobj\n' +
+      '4 0 obj << /Filter /FlateDecode /Type /ObjStm >>\nstream\n(%vat\x01\x02) Tj\nendstream\nendobj\n%%EOF';
+    const pdfBytes = new Uint8Array(Array.from(pdfStr, (c) => c.charCodeAt(0)));
+    const phases: Array<string | undefined> = [];
+
+    const payload = await client.extractPdfPreview(pdfBytes.buffer, 'book.pdf', (_pct, _stage, _b, _t, meta) => {
+      phases.push(meta?.phase);
+    });
+
+    expect(payload.pdfVersion).toBe('1.5');
+    expect(payload.totalPages).toBe(2);
+    expect(payload.pages.length).toBe(1);
+    expect(payload.pages[0].text).toBe('Clean Worker Page');
+    expect(phases).toContain('inspect');
+    expect(phases).toContain('done');
+  });
+
+  it('packs ZIP and TAR archives and blocks traversal paths', async () => {
+    const client = new FileFusionWorkerClient();
+    const enc = new TextEncoder();
+
+    const { buffer: zipBuf, outcome: zipOut } = await client.packArchive(
+      [
+        { name: 'docs/notes.txt', buffer: enc.encode('hello').buffer },
+        { name: 'data.json', buffer: enc.encode('{"ok":true}').buffer },
+      ],
+      'zip',
+    );
+    expect(zipOut.format).toBe('zip');
+    expect(zipOut.entryCount).toBe(2);
+
+    const inspected = await client.inspectArchive(zipBuf, 'packed.zip');
+    expect(inspected.entries.map((e) => e.name)).toEqual(['docs/notes.txt', 'data.json']);
+
+    const { buffer: tarBuf, outcome: tarOut } = await client.packArchive(
+      [{ name: 'a.txt', buffer: enc.encode('abc').buffer }],
+      'tar',
+    );
+    expect(tarOut.format).toBe('tar');
+    expect(tarBuf.byteLength % 512).toBe(0);
+
+    await expect(
+      client.packArchive([{ name: '../escape.txt', buffer: enc.encode('x').buffer }], 'zip'),
+    ).rejects.toThrow('Unsafe archive member path');
+  });
+
+  it('handles IMAGE_TRANSFORM gracefully with structured progress events', async () => {
+    const client = new FileFusionWorkerClient();
+    const pngBytes = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+    const stages: string[] = [];
+
+    const { outcome } = await client.transformImage(
+      pngBytes.buffer,
+      'pic.png',
+      { targetFormat: 'webp', quality: 80, maxDimension: 1200 },
+      (_pct, stage) => {
+        stages.push(stage);
+      },
+    );
+
+    expect(outcome.format).toBe('webp');
+    expect(outcome.bytesIn).toBe(8);
+    expect(outcome.ssim).toBeGreaterThanOrEqual(0);
+    expect(stages.length).toBeGreaterThanOrEqual(2);
+  });
 });

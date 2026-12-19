@@ -6,18 +6,30 @@
 import { FileFusionWorkerHost } from './worker.js';
 import type {
   WasmArchiveInspectReport,
+  WasmArchivePackEntry,
+  WasmArchivePackOutcome,
   WasmCompressionOptions,
   WasmConversionOptions,
   WasmConversionOutcome,
   WasmDiffReport,
   WasmDoctorReport,
+  WasmImageTransformOptions,
+  WasmImageTransformOutcome,
   WasmInspectionReport,
+  WasmPdfPreviewPayload,
   WorkerCommand,
   WorkerEvent,
 } from './types.js';
 
+export interface ProgressMeta {
+  phase?: 'inspect' | 'process' | 'verify' | 'done';
+  jobId?: string;
+  etaMs?: number;
+  currentItem?: string;
+}
+
 export interface ProgressCallback {
-  (percent: number, stage: string, bytesProcessed: number, totalBytes: number): void;
+  (percent: number, stage: string, bytesProcessed: number, totalBytes: number, meta?: ProgressMeta): void;
 }
 
 interface PendingRequest {
@@ -131,6 +143,62 @@ export class FileFusionWorkerClient {
   }
 
   /**
+   * Extracts clean PDF preview metadata and readable text pages off the main thread.
+   */
+  public async extractPdfPreview(
+    buffer: ArrayBuffer,
+    fileName: string,
+    onProgress?: ProgressCallback,
+  ): Promise<WasmPdfPreviewPayload> {
+    const id = this.nextId();
+    const res = await this.dispatch({ type: 'EXTRACT_PDF_PREVIEW', id, buffer, fileName }, onProgress);
+    return res as WasmPdfPreviewPayload;
+  }
+
+  /**
+   * Resizes/transcodes an image in worker memory via OffscreenCanvas with empirical SSIM reporting.
+   */
+  public async transformImage(
+    buffer: ArrayBuffer,
+    fileName: string,
+    options: WasmImageTransformOptions,
+    onProgress?: ProgressCallback,
+  ): Promise<{ buffer: ArrayBuffer; outcome: WasmImageTransformOutcome }> {
+    const id = this.nextId();
+    const { result, outputBuffer } = (await this.dispatch(
+      { type: 'IMAGE_TRANSFORM', id, buffer, fileName, options },
+      onProgress,
+      true,
+    )) as { result: WasmImageTransformOutcome; outputBuffer?: ArrayBuffer };
+
+    return {
+      buffer: outputBuffer ?? new ArrayBuffer(0),
+      outcome: result,
+    };
+  }
+
+  /**
+   * Packs named entries into a valid stored ZIP or POSIX TAR container with path-traversal guards.
+   */
+  public async packArchive(
+    entries: WasmArchivePackEntry[],
+    format: 'zip' | 'tar',
+    onProgress?: ProgressCallback,
+  ): Promise<{ buffer: ArrayBuffer; outcome: WasmArchivePackOutcome }> {
+    const id = this.nextId();
+    const { result, outputBuffer } = (await this.dispatch(
+      { type: 'PACK_ARCHIVE', id, entries, format },
+      onProgress,
+      true,
+    )) as { result: WasmArchivePackOutcome; outputBuffer?: ArrayBuffer };
+
+    return {
+      buffer: outputBuffer ?? new ArrayBuffer(0),
+      outcome: result,
+    };
+  }
+
+  /**
    * Cooperatively cancels an active operation within < 500 ms.
    */
   public cancel(operationId: string): void {
@@ -184,6 +252,10 @@ export class FileFusionWorkerClient {
         const transfer: Transferable[] = [];
         if ('buffer' in cmd && cmd.buffer instanceof ArrayBuffer) {
           transfer.push(cmd.buffer);
+        } else if ('entries' in cmd && Array.isArray(cmd.entries)) {
+          for (const entry of cmd.entries) {
+            if (entry.buffer instanceof ArrayBuffer) transfer.push(entry.buffer);
+          }
         } else if ('left' in cmd && cmd.left.buffer instanceof ArrayBuffer) {
           transfer.push(cmd.left.buffer, cmd.right.buffer);
         }
@@ -208,7 +280,12 @@ export class FileFusionWorkerClient {
 
       case 'PROGRESS':
         if (req.onProgress) {
-          req.onProgress(event.percent, event.stage, event.bytesProcessed, event.totalBytes);
+          req.onProgress(event.percent, event.stage, event.bytesProcessed, event.totalBytes, {
+            phase: event.phase,
+            jobId: event.jobId,
+            etaMs: event.etaMs,
+            currentItem: event.currentItem,
+          });
         }
         break;
 
