@@ -9,8 +9,8 @@
 
 - **Stage:** Stage 16 — Native `flutter_rust_bridge` v2 FFI & Cross-Platform Mobile Readiness
 - **Phase:** Phase 16.2 — Real Android & iOS Native Integration
-- **Subphase:** `16.2.1` — Mobile `MobileRustFfiBridge` + real Android SAF (`ACTION_OPEN_DOCUMENT`) & iOS `UIDocumentPickerViewController` streaming
-- **Status:** `[x] Completed` (Awaiting user approval to proceed to `16.2.2`)
+- **Subphase:** `16.2.2` — Responsive adaptive shell across Phone (`< 600px`), Tablet (`600–1199px`), and Desktop/Ultrawide (`>= 1200px`)
+- **Status:** `[x] Completed` (Stage 16 Complete — Awaiting user approval to proceed to `17.1.1`)
 
 ---
 
@@ -36,8 +36,8 @@
 | **`15.2.3`** | Web **Preview Studio** & unified **Jobs & Activity Studio** (OPFS downloads) | `@web-wasm` + `@ui-ux-systems` | `[x] Completed` | `28k` | `~21.5k` | `109f5ef` | `svelte-check` 0 errors · `web` 19/19 files (82/82 tests) · `vite build` PASS |
 | **`16.1.1`** | Finalize `crates/flutter-bridge` v2 async streams & generate Dart bindings | `@rust-core` + `@flutter-native` | `[x] Completed` | `40k` | `~24.5k` | `26fdc01` | `fmt`/`clippy` PASS · `flutter-bridge` 4/4 · `dart format` 0 diffs · `analyze` 0 issues · `ui` 64/64 |
 | **`16.1.2`** | Migrate `apps/desktop` to in-process `RustFfiFileFusionBridge` + benchmark (`< 10 ms`) | `@flutter-native` | `[x] Completed` | `32k` | `~18.5k` | `4e80f87` | `dart format` 0 diffs · `analyze` 0 issues · `desktop` 14/14 PASS (`< 10 ms` benchmark) |
-| **`16.2.1`** | Real Android/iOS Rust FFI (`libflutter_bridge.so`, `.xcframework`) + SAF / `UIDocumentPicker` | `@flutter-native` | `[x] Completed` | `45k` | `~26.0k` | *This commit* | `dart format` 0 diffs · `analyze` 0 issues · `mobile` 8/8 PASS (NDK/Xcode script added) |
-| **`16.2.2`** | Responsive adaptive shell (`<600px` Mobile, `600–1199px` Tablet, `>=1200px` Desktop/Ultrawide) | `@ui-ux-systems` + `@flutter-native` | `[ ] Pending` | `30k` | — | — | Pending |
+| **`16.2.1`** | Real Android/iOS Rust FFI (`libflutter_bridge.so`, `.xcframework`) + SAF / `UIDocumentPicker` | `@flutter-native` | `[x] Completed` | `45k` | `~26.0k` | `802ac29` | `dart format` 0 diffs · `analyze` 0 issues · `mobile` 8/8 PASS (NDK/Xcode script added) |
+| **`16.2.2`** | Responsive adaptive shell (`<600px` Mobile, `600–1199px` Tablet, `>=1200px` Desktop/Ultrawide) | `@ui-ux-systems` + `@flutter-native` | `[x] Completed` | `30k` | `~21.0k` | *This commit* | `dart format` 0 diffs · `analyze` 0 issues · `ui` 67/67 · `desktop` 14/14 PASS |
 | **`17.1.1`** | Consolidate rail to **8 workspaces**, add `36px` Global Intake Pill Bar & auto-collapse headers | `@ui-ux-systems` | `[ ] Pending` | `32k` | — | — | Pending |
 | **`17.1.2`** | Layered tonal Dark/Light surfaces, glassmorphism, `#020617` on-cyan contrast, transitions, 1-click cards | `@ui-ux-systems` | `[ ] Pending` | `24k` | — | — | Pending |
 | **`17.2.1`** | Interactive **Before / After Split-Curtain Diff Viewer** (SSIM/PSNR + size delta) | `@ui-ux-systems` + `@rust-core` | `[ ] Pending` | `30k` | — | — | Pending |
@@ -53,6 +53,18 @@
 ---
 
 ## Subphase Execution Log
+
+### Subphase 16.2.2 — Responsive Adaptive Shell Breakpoints
+
+| **Field** | **Detail** |
+| :--- | :--- |
+| **Stage / Phase / Subphase** | Stage 16 · Phase 16.2 · `16.2.2` |
+| **Owner Agent** | `@ui-ux-systems` + `@flutter-native` |
+| **Status** | `[x] Completed` (Stage 16 Complete) |
+| **Budget (Est. / Cap)** | `~21.0k / 30k tokens` · `~6 min / 40 min` |
+| **Files Changed** | `packages/filefusion_ui/lib/src/shell/filefusion_shell.dart`, `packages/filefusion_ui/lib/src/navigation/studio_app_bar.dart`, `packages/filefusion_ui/test/{adaptive_shell_test.dart,filefusion_shell_test.dart}`, `apps/desktop/test/desktop_app_test.dart`, `docs/PROGRESS.md` |
+| **Verification Output** | `dart format --output=none --set-exit-if-changed --line-length=120 packages/filefusion_ui apps/desktop`: PASS (`52 files, 0 changed`). `flutter analyze packages/filefusion_ui apps/desktop`: PASS (`0 issues`). `flutter test`: `filefusion_ui` `67/67`, `apps/desktop` `14/14` PASS. |
+| **Commit Reference** | Committed on `main` (see `git log -n 1 --grep=stage-16.2.2`) |
 
 ### Subphase 16.2.1 — Mobile Rust FFI Bridge, Android SAF & iOS DocumentPicker Streaming
 

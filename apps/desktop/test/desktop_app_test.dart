@@ -18,6 +18,11 @@ void main() {
     });
 
     testWidgets('Desktop app boots with FileFusion shell, 14 studios, and ready status', (tester) async {
+      tester.view.physicalSize = const Size(1280, 900);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
       await tester.pumpWidget(FileFusionDesktopApp(themeController: themeController, coreController: coreController));
       await tester.pumpAndSettle();
 

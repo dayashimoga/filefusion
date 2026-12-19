@@ -5,6 +5,11 @@ import 'package:flutter_test/flutter_test.dart';
 void main() {
   group('FileFusionShell Integration Tests', () {
     testWidgets('Renders rail, app bar, drop zone, progressive card, and switches studio', (tester) async {
+      tester.view.physicalSize = const Size(1280, 900);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
       bool themeToggled = false;
       String? triggeredAction;
 
@@ -35,7 +40,8 @@ void main() {
       expect(find.text('FileFusion'), findsOneWidget);
       expect(find.text(StudioDestination.workspace.title), findsOneWidget);
       expect(find.text('Drop files here to inspect & process'), findsOneWidget);
-      expect(find.text('sample.png'), findsOneWidget);
+      expect(find.text('sample.png'), findsWidgets);
+      expect(find.byKey(const Key('adaptive_split_inspector')), findsOneWidget);
       expect(find.text('Optimize PNG'), findsOneWidget);
 
       // Tap navigation rail to switch to Image Studio

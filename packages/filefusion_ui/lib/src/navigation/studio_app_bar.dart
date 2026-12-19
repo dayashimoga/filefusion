@@ -38,120 +38,133 @@ class StudioAppBar extends StatelessWidget implements PreferredSizeWidget {
           bottom: BorderSide(color: borderColor, width: 1),
         ),
       ),
-      child: Row(
-        children: [
-          // Active Studio Icon & Title
-          Icon(currentDestination.icon, color: primaryColor, size: 22),
-          const SizedBox(width: FileFusionSpacing.sm),
-          Expanded(
-            child: Text(
-              currentDestination.title,
-              style: theme.textTheme.titleMedium?.copyWith(
-                fontWeight: FontWeight.w600,
-                letterSpacing: -0.2,
-              ),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-            ),
-          ),
-          const SizedBox(width: FileFusionSpacing.sm),
-          // Command Palette Search Pill
-          InkWell(
-            onTap: onOpenCommandPalette,
-            borderRadius: FileFusionRadii.radiusSm,
-            child: Container(
-              padding: const EdgeInsets.symmetric(
-                horizontal: FileFusionSpacing.sm,
-                vertical: FileFusionSpacing.xs,
-              ),
-              decoration: BoxDecoration(
-                color: isDark ? FileFusionColors.darkSurfaceCard : FileFusionColors.lightSurfaceCard,
-                borderRadius: FileFusionRadii.radiusSm,
-                border: Border.all(color: borderColor),
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(Icons.search_rounded, size: 16, color: textMuted),
-                  const SizedBox(width: FileFusionSpacing.xs),
-                  Text(
-                    'Search...',
-                    style: theme.textTheme.bodySmall?.copyWith(color: textMuted),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final isCompact = constraints.maxWidth < 520;
+          return Row(
+            children: [
+              // Active Studio Icon & Title
+              Icon(currentDestination.icon, color: primaryColor, size: 22),
+              const SizedBox(width: FileFusionSpacing.sm),
+              Expanded(
+                child: Text(
+                  currentDestination.title,
+                  style: theme.textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.w600,
+                    letterSpacing: -0.2,
                   ),
-                  const SizedBox(width: FileFusionSpacing.xs),
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1.5),
-                    decoration: BoxDecoration(
-                      color: isDark ? FileFusionColors.darkSurface : FileFusionColors.lightSurface,
-                      borderRadius: BorderRadius.circular(3),
-                      border: Border.all(color: borderColor, width: 0.5),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+              const SizedBox(width: FileFusionSpacing.sm),
+              // Command Palette Search Trigger (compact icon on phone, pill with shortcut on wider viewports)
+              if (isCompact)
+                IconButton(
+                  tooltip: 'Search commands',
+                  onPressed: onOpenCommandPalette,
+                  icon: Icon(Icons.search_rounded, size: 20, color: textMuted),
+                  visualDensity: VisualDensity.compact,
+                )
+              else
+                InkWell(
+                  onTap: onOpenCommandPalette,
+                  borderRadius: FileFusionRadii.radiusSm,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: FileFusionSpacing.sm,
+                      vertical: FileFusionSpacing.xs,
                     ),
-                    child: Text(
-                      'Ctrl+K',
-                      style: TextStyle(
-                        fontSize: 10,
-                        fontWeight: FontWeight.w600,
-                        color: textMuted,
+                    decoration: BoxDecoration(
+                      color: isDark ? FileFusionColors.darkSurfaceCard : FileFusionColors.lightSurfaceCard,
+                      borderRadius: FileFusionRadii.radiusSm,
+                      border: Border.all(color: borderColor),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(Icons.search_rounded, size: 16, color: textMuted),
+                        const SizedBox(width: FileFusionSpacing.xs),
+                        Text(
+                          'Search...',
+                          style: theme.textTheme.bodySmall?.copyWith(color: textMuted),
+                        ),
+                        const SizedBox(width: FileFusionSpacing.xs),
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1.5),
+                          decoration: BoxDecoration(
+                            color: isDark ? FileFusionColors.darkSurface : FileFusionColors.lightSurface,
+                            borderRadius: BorderRadius.circular(3),
+                            border: Border.all(color: borderColor, width: 0.5),
+                          ),
+                          child: Text(
+                            'Ctrl+K',
+                            style: TextStyle(
+                              fontSize: 10,
+                              fontWeight: FontWeight.w600,
+                              color: textMuted,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              const SizedBox(width: FileFusionSpacing.sm),
+              // Core Engine Readiness Indicator Dot
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                decoration: BoxDecoration(
+                  color: isCoreReady
+                      ? (isDark
+                          ? FileFusionColors.darkSuccess.withValues(alpha: 0.15)
+                          : FileFusionColors.lightSuccess.withValues(alpha: 0.15))
+                      : (isDark
+                          ? FileFusionColors.darkWarning.withValues(alpha: 0.15)
+                          : FileFusionColors.lightWarning.withValues(alpha: 0.15)),
+                  borderRadius: FileFusionRadii.radiusPill,
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Container(
+                      width: 6,
+                      height: 6,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: isCoreReady
+                            ? (isDark ? FileFusionColors.darkSuccess : FileFusionColors.lightSuccess)
+                            : (isDark ? FileFusionColors.darkWarning : FileFusionColors.lightWarning),
                       ),
                     ),
-                  ),
-                ],
+                    const SizedBox(width: 5),
+                    Text(
+                      isCoreReady ? 'Ready' : 'Offline',
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w600,
+                        color: isCoreReady
+                            ? (isDark ? FileFusionColors.darkSuccess : FileFusionColors.lightSuccess)
+                            : (isDark ? FileFusionColors.darkWarning : FileFusionColors.lightWarning),
+                      ),
+                    ),
+                  ],
+                ),
               ),
-            ),
-          ),
-          const SizedBox(width: FileFusionSpacing.sm),
-          // Core Engine Readiness Indicator Dot
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-            decoration: BoxDecoration(
-              color: isCoreReady
-                  ? (isDark
-                      ? FileFusionColors.darkSuccess.withValues(alpha: 0.15)
-                      : FileFusionColors.lightSuccess.withValues(alpha: 0.15))
-                  : (isDark
-                      ? FileFusionColors.darkWarning.withValues(alpha: 0.15)
-                      : FileFusionColors.lightWarning.withValues(alpha: 0.15)),
-              borderRadius: FileFusionRadii.radiusPill,
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Container(
-                  width: 6,
-                  height: 6,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: isCoreReady
-                        ? (isDark ? FileFusionColors.darkSuccess : FileFusionColors.lightSuccess)
-                        : (isDark ? FileFusionColors.darkWarning : FileFusionColors.lightWarning),
-                  ),
+              const SizedBox(width: FileFusionSpacing.xs),
+              // Theme Toggle Button
+              IconButton(
+                onPressed: onToggleTheme,
+                tooltip: 'Toggle Theme',
+                icon: Icon(
+                  isDark ? Icons.light_mode_rounded : Icons.dark_mode_rounded,
+                  color: textMuted,
+                  size: 20,
                 ),
-                const SizedBox(width: 5),
-                Text(
-                  isCoreReady ? 'Ready' : 'Offline',
-                  style: TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w600,
-                    color: isCoreReady
-                        ? (isDark ? FileFusionColors.darkSuccess : FileFusionColors.lightSuccess)
-                        : (isDark ? FileFusionColors.darkWarning : FileFusionColors.lightWarning),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(width: FileFusionSpacing.xs),
-          // Theme Toggle Button
-          IconButton(
-            onPressed: onToggleTheme,
-            tooltip: 'Toggle Theme',
-            icon: Icon(
-              isDark ? Icons.light_mode_rounded : Icons.dark_mode_rounded,
-              color: textMuted,
-              size: 20,
-            ),
-          ),
-        ],
+              ),
+            ],
+          );
+        },
       ),
     );
   }

@@ -157,9 +157,18 @@ class FileFusionShellState extends State<FileFusionShell> {
           autofocus: true,
           child: LayoutBuilder(
             builder: (context, constraints) {
-              final isMobile = constraints.maxWidth < 720;
-              final effectiveCollapsed = _userCollapsedRail ?? isMobile;
+              final width = constraints.maxWidth;
+              final isPhone = width < 600;
+              final isTablet = width >= 600 && width < 1200;
+              final isDesktopWide = width >= 1200;
+              final effectiveCollapsed = _userCollapsedRail ?? isTablet;
               final hidePanelsForPreview = _currentDestination == StudioDestination.preview && _previewFocusMode;
+              final showSplitInspector = isDesktopWide &&
+                  !hidePanelsForPreview &&
+                  widget.inspectedFiles.isNotEmpty &&
+                  _currentDestination != StudioDestination.preview &&
+                  _currentDestination != StudioDestination.settings;
+
               final activeJobIds = <String>{};
               for (final e in widget.activeEvents) {
                 if (e.isComplete) {
@@ -173,8 +182,8 @@ class FileFusionShellState extends State<FileFusionShell> {
                 backgroundColor: theme.scaffoldBackgroundColor,
                 body: Row(
                   children: [
-                    // Responsive Studio Side Rail (hidden when Preview Focus Mode is enabled)
-                    if (!hidePanelsForPreview)
+                    // Responsive Studio Side Rail (Tablet compact 72px / Desktop expanded 240px)
+                    if (!isPhone && !hidePanelsForPreview)
                       StudioRail(
                         selectedDestination: _currentDestination,
                         isCollapsed: effectiveCollapsed,
@@ -210,12 +219,230 @@ class FileFusionShellState extends State<FileFusionShell> {
                         ],
                       ),
                     ),
+                    // Desktop / Ultrawide Split-Pane File Inspector (>= 1200px)
+                    if (showSplitInspector) _buildSplitPaneInspector(context, isDark),
                   ],
                 ),
+                // Phone (< 600px) Modal Parameter Sheet Trigger
+                floatingActionButton: isPhone && !hidePanelsForPreview
+                    ? FloatingActionButton.small(
+                        key: const Key('mobile_parameters_fab'),
+                        tooltip: 'Parameters',
+                        onPressed: () => _showParameterModalSheet(context),
+                        child: const Icon(Icons.tune_rounded),
+                      )
+                    : null,
+                // Phone (< 600px) 4-tab Bottom Navigation Bar
+                bottomNavigationBar:
+                    isPhone && !hidePanelsForPreview ? _buildPhoneBottomBar(context, activeJobIds.length) : null,
               );
             },
           ),
         ),
+      ),
+    );
+  }
+
+  Widget _buildPhoneBottomBar(BuildContext context, int activeJobCount) {
+    const destinations = [
+      StudioDestination.workspace,
+      StudioDestination.convert,
+      StudioDestination.preview,
+      StudioDestination.jobs,
+    ];
+    final currentIndex = switch (_currentDestination) {
+      StudioDestination.workspace => 0,
+      StudioDestination.convert ||
+      StudioDestination.compress ||
+      StudioDestination.pdf ||
+      StudioDestination.image ||
+      StudioDestination.video ||
+      StudioDestination.audio ||
+      StudioDestination.archive =>
+        1,
+      StudioDestination.preview => 2,
+      _ => 3,
+    };
+
+    return NavigationBar(
+      key: const Key('adaptive_phone_bottom_bar'),
+      selectedIndex: currentIndex,
+      onDestinationSelected: (idx) {
+        final dest = destinations[idx];
+        setState(() => _currentDestination = dest);
+        if (dest == StudioDestination.jobs) {
+          widget.onRefreshHistory?.call();
+        }
+      },
+      destinations: [
+        const NavigationDestination(
+          icon: Icon(Icons.home_outlined),
+          selectedIcon: Icon(Icons.home_rounded),
+          label: 'Home',
+        ),
+        const NavigationDestination(
+          icon: Icon(Icons.transform_outlined),
+          selectedIcon: Icon(Icons.transform_rounded),
+          label: 'Transform',
+        ),
+        const NavigationDestination(
+          icon: Icon(Icons.visibility_outlined),
+          selectedIcon: Icon(Icons.visibility_rounded),
+          label: 'Preview',
+        ),
+        NavigationDestination(
+          icon: Badge(
+            isLabelVisible: activeJobCount > 0,
+            label: Text('$activeJobCount'),
+            child: const Icon(Icons.work_outline_rounded),
+          ),
+          selectedIcon: Badge(
+            isLabelVisible: activeJobCount > 0,
+            label: Text('$activeJobCount'),
+            child: const Icon(Icons.work_rounded),
+          ),
+          label: 'Jobs',
+        ),
+      ],
+    );
+  }
+
+  void _showParameterModalSheet(BuildContext context) {
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (sheetCtx) {
+        return StatefulBuilder(
+          builder: (ctx, setSheetState) {
+            return SafeArea(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Processing Parameters',
+                      style: Theme.of(ctx).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
+                    ),
+                    const SizedBox(height: 12),
+                    ProgressiveDisclosureCard(
+                      selectedPreset: _selectedPreset,
+                      onPresetChanged: (preset) {
+                        setState(() => _selectedPreset = preset);
+                        setSheetState(() {});
+                      },
+                      quality: _quality,
+                      onQualityChanged: (val) {
+                        setState(() => _quality = val);
+                        setSheetState(() {});
+                      },
+                      threads: _threads,
+                      onThreadsChanged: (val) {
+                        setState(() => _threads = val);
+                        setSheetState(() {});
+                      },
+                      stripMetadata: _stripMetadata,
+                      onStripMetadataChanged: (val) {
+                        setState(() => _stripMetadata = val);
+                        setSheetState(() {});
+                      },
+                      dryRun: _dryRun,
+                      onDryRunChanged: (val) {
+                        setState(() => _dryRun = val);
+                        setSheetState(() {});
+                      },
+                      onExecuteAction: () {
+                        Navigator.of(ctx).pop();
+                        widget.onActionTriggered?.call(_selectedPreset.name);
+                      },
+                    ),
+                  ],
+                ),
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+
+  Widget _buildSplitPaneInspector(BuildContext context, bool isDark) {
+    final file = widget.inspectedFiles.first;
+    final borderColor = isDark ? FileFusionColors.darkBorder : FileFusionColors.lightBorder;
+    final cardColor = isDark ? FileFusionColors.darkSurface : FileFusionColors.lightSurface;
+    final muted = isDark ? FileFusionColors.darkTextSecondary : FileFusionColors.lightTextSecondary;
+    final fileName = file.path.split(RegExp(r'[/\\]')).last;
+
+    return Container(
+      key: const Key('adaptive_split_inspector'),
+      width: 280,
+      decoration: BoxDecoration(
+        color: cardColor,
+        border: Border(left: BorderSide(color: borderColor, width: 1)),
+      ),
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            'FILE INSPECTOR',
+            style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: 1.0, color: muted),
+          ),
+          const SizedBox(height: 12),
+          Text(
+            fileName,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            '${(file.detectedExtension ?? file.format).toUpperCase()} • ${file.domain} • ${file.sizeBytes} B',
+            style: TextStyle(fontSize: 12, color: muted),
+          ),
+          const SizedBox(height: 14),
+          _inspectorMetaRow('MIME', file.mime, muted),
+          _inspectorMetaRow('Entropy', '${file.entropy.toStringAsFixed(2)} b/B', muted),
+          _inspectorMetaRow('Spoof Check', file.isSpoofed ? 'Mismatch' : 'Verified', muted),
+          if (file.blake3.isNotEmpty)
+            _inspectorMetaRow(
+              'BLAKE3',
+              file.blake3.length > 16 ? '${file.blake3.substring(0, 16)}...' : file.blake3,
+              muted,
+            ),
+          const Spacer(),
+          OutlinedButton.icon(
+            onPressed: () => _openPreviewStudio(file.path),
+            icon: const Icon(Icons.visibility_rounded, size: 16),
+            label: const Text('Open in Preview'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _inspectorMetaRow(String label, String value, Color muted) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 4),
+      child: Row(
+        children: [
+          Expanded(
+            flex: 2,
+            child: Text(label, style: TextStyle(fontSize: 12, color: muted)),
+          ),
+          Expanded(
+            flex: 3,
+            child: Text(
+              value,
+              textAlign: TextAlign.right,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+            ),
+          ),
+        ],
       ),
     );
   }
