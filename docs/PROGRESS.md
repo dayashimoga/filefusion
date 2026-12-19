@@ -9,8 +9,8 @@
 
 - **Stage:** Stage 14 — Critical Bug Fixes, Magic-Byte Accuracy & Desktop Action Parity
 - **Phase:** Phase 14.1 — Magic-Byte Classifier & Web Intake Isolation
-- **Subphase:** `14.1.2` — Fix Audio/Video intake state leakage in `apps/web`
-- **Status:** `[x] Completed` (Awaiting user approval to proceed to `14.1.3`)
+- **Subphase:** `14.1.3` — Add MIME/magic-byte binary preview guard & smart-routing banner in Web Convert Studio
+- **Status:** `[x] Completed` (Phase 14.1 Complete — Awaiting user approval to proceed to `14.2.1`)
 
 ---
 
@@ -25,8 +25,8 @@
 | **`13.2.1`** | Upgrade `docs/PROGRESS.md` with Stage 13–18 tracking matrix | `@orchestrator` | `[x] Completed` | `10k` | `~4.5k` | `ed96310` | Docs-only · Stage 13–18 matrix indexed |
 | **`13.2.2`** | GitHub repo hygiene (`main`/`develop`, `.gitignore`, `.gitattributes`, `CODEOWNERS`, templates, hooks, `stage-12.2.6`) | `@devops-qa` | `[x] Completed` | `14k` | `~6.0k` | `ee023b0` | `commit-msg` hook PASS · `origin/stage-12.2.6` verified · `main` & `develop` pushed |
 | **`14.1.1`** | ISO Base Media (`ftyp*`) magic-byte detection in `file-core` & `filefusion_wasm` + unit tests | `@rust-core` + `@web-wasm` | `[x] Completed` | `18k` | `~14.5k` | `e61d745` | `fmt`/`clippy` PASS · `file-core` 30/30 · `wasm` 5/5 · `web` 64/64 & build PASS |
-| **`14.1.2`** | Fix Audio/Video intake state leakage in `apps/web` | `@web-wasm` | `[x] Completed` | `16k` | `~11.0k` | *This commit* | `svelte-check` 0 errors · `web` 67/67 · `vite build` PASS |
-| **`14.1.3`** | MIME/magic-byte binary preview guard & smart-routing banner in Web Convert Studio | `@web-wasm` | `[ ] Pending` | `18k` | — | — | Pending |
+| **`14.1.2`** | Fix Audio/Video intake state leakage in `apps/web` | `@web-wasm` | `[x] Completed` | `16k` | `~11.0k` | `2ad1a98` | `svelte-check` 0 errors · `web` 67/67 · `vite build` PASS |
+| **`14.1.3`** | MIME/magic-byte binary preview guard & smart-routing banner in Web Convert Studio | `@web-wasm` | `[x] Completed` | `18k` | `~13.0k` | *This commit* | `svelte-check` 0 errors · `web` 70/70 · `vite build` PASS |
 | **`14.2.1`** | Fix `CliProcessFileFusionBridge.buildCliArgs` routing for Image/Video/Audio/OCR/Inspect | `@flutter-native` | `[ ] Pending` | `24k` | — | — | Pending |
 | **`14.2.2`** | Inline telemetry cards in `IntelligenceStudioView`, `RepairStudioView`, `OcrStudioView` | `@ui-ux-systems` | `[ ] Pending` | `28k` | — | — | Pending |
 | **`14.2.3`** | Persist `SettingsStudioView` to `config.toml`, enforce `MemoryGovernor`, inline `runDoctor()` | `@rust-core` + `@flutter-native` | `[ ] Pending` | `24k` | — | — | Pending |
@@ -53,6 +53,18 @@
 ---
 
 ## Subphase Execution Log
+
+### Subphase 14.1.3 — Web Convert Studio Binary Preview Guard & Smart Routing
+
+| **Field** | **Detail** |
+| :--- | :--- |
+| **Stage / Phase / Subphase** | Stage 14 · Phase 14.1 · `14.1.3` |
+| **Owner Agent** | `@web-wasm` |
+| **Status** | `[x] Completed` |
+| **Budget (Est. / Cap)** | `~13.0k / 18k tokens` · `~3 min / 25 min` |
+| **Files Changed** | `apps/web/src/lib/components/studios/{convert_guard.ts,convert_guard.test.ts,ConvertStudio.svelte}`, `docs/PROGRESS.md` |
+| **Verification Output** | `pnpm --dir apps/web check`: PASS (`0 errors, 0 warnings`). `pnpm --dir apps/web test`: PASS (`15/15` files, `70/70` tests). `pnpm --dir apps/web build`: PASS. Rust/Flutter unchanged. |
+| **Commit Reference** | Committed on `main` (see `git log -n 1 --grep=stage-14.1.3`) |
 
 ### Subphase 14.1.2 — Web Studio Media Category Isolation
 

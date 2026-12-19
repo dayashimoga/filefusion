@@ -1,6 +1,8 @@
 <script lang="ts">
   import FileDropZone, { type InspectedItem } from '$lib/components/intake/FileDropZone.svelte';
-  import { formatBytes } from '$lib/wasm/inspection';
+  import { formatBytes, inspectFileBytes } from '$lib/wasm/inspection';
+  import { evaluateConvertSource, type ConvertSourceAssessment } from './convert_guard';
+  import { navigation } from '$lib/navigation/navigation.svelte';
   import UiIcon from '$lib/components/icons/UiIcon.svelte';
 
   interface Props {
@@ -11,10 +13,12 @@
   let { initialFile, onOpenDiff }: Props = $props();
 
   let activeFile = $state<File | null>(null);
+  let sourceAssessment = $state<ConvertSourceAssessment | null>(null);
 
   $effect(() => {
     if (initialFile) {
       activeFile = initialFile;
+      void inspectAndLoad(initialFile);
     }
   });
   let fileContent = $state<string>('');
@@ -36,29 +40,62 @@
     { id: 'txt', label: 'Plain Text (.txt)', desc: 'Unformatted plain text stream' }
   ];
 
+  async function inspectAndLoad(file: File, existingReport?: InspectedItem['report']) {
+    let report = existingReport;
+    if (!report) {
+      const slice = new Uint8Array(await file.slice(0, 65536).arrayBuffer());
+      report = inspectFileBytes(file.name, slice);
+    }
+
+    const assessment = evaluateConvertSource(report);
+    sourceAssessment = assessment;
+    convertedOutput = null;
+    durationMs = 0;
+
+    if (!assessment.isTextConvertible) {
+      fileContent = '';
+      sourceFormat = assessment.detectedLabel.toLowerCase();
+      return;
+    }
+
+    fileContent = await file.text();
+    sourceFormat = file.name.split('.').pop()?.toLowerCase() ?? 'txt';
+
+    // Sensible target default
+    if (sourceFormat === 'md' || sourceFormat === 'markdown') {
+      targetFormat = 'html';
+    } else if (sourceFormat === 'json') {
+      targetFormat = 'yaml';
+    } else if (sourceFormat === 'csv') {
+      targetFormat = 'json';
+    } else {
+      targetFormat = 'markdown';
+    }
+  }
+
   async function handleFileSelected(items: InspectedItem[]) {
     if (items.length > 0) {
       activeFile = items[0].file;
-      const text = await activeFile.text();
-      fileContent = text;
-      sourceFormat = activeFile.name.split('.').pop()?.toLowerCase() ?? 'txt';
-      convertedOutput = null;
+      await inspectAndLoad(items[0].file, items[0].report);
+    }
+  }
 
-      // Sensible target default
-      if (sourceFormat === 'md' || sourceFormat === 'markdown') {
-        targetFormat = 'html';
-      } else if (sourceFormat === 'json') {
-        targetFormat = 'yaml';
-      } else if (sourceFormat === 'csv') {
-        targetFormat = 'json';
-      } else {
-        targetFormat = 'markdown';
-      }
+  function resetSource() {
+    activeFile = null;
+    sourceAssessment = null;
+    fileContent = '';
+    convertedOutput = null;
+    durationMs = 0;
+  }
+
+  function openRecommendedStudio() {
+    if (sourceAssessment?.recommendedStudioId) {
+      navigation.selectStudio(sourceAssessment.recommendedStudioId);
     }
   }
 
   async function executeConversion() {
-    if (!fileContent) return;
+    if (!fileContent || (sourceAssessment && !sourceAssessment.isTextConvertible)) return;
     isConverting = true;
     const startTime = Date.now();
 
@@ -133,7 +170,7 @@
             <span class="source-name">{activeFile.name}</span>
             <span class="source-meta">Format: {sourceFormat.toUpperCase()} &bull; {formatBytes(activeFile.size)}</span>
           </div>
-          <button type="button" class="switch-file-btn" onclick={() => (activeFile = null)}>
+          <button type="button" class="switch-file-btn" onclick={resetSource}>
             Switch File
           </button>
         </div>
@@ -190,7 +227,7 @@
         <button
           type="button"
           class="convert-btn"
-          disabled={isConverting}
+          disabled={isConverting || (sourceAssessment !== null && !sourceAssessment.isTextConvertible)}
           onclick={executeConversion}
         >
           <UiIcon name={isConverting ? 'cpu' : 'sparkles'} size={18} />
@@ -203,14 +240,37 @@
         <div class="preview-card">
           <div class="preview-header">
             <span class="preview-title">
-              {convertedOutput ? `Converted Result (${targetFormat.toUpperCase()})` : 'Source Preview'}
+              {#if sourceAssessment && !sourceAssessment.isTextConvertible}
+                Binary File Detected ({sourceAssessment.detectedLabel})
+              {:else}
+                {convertedOutput ? `Converted Result (${targetFormat.toUpperCase()})` : 'Source Preview'}
+              {/if}
             </span>
             {#if durationMs > 0}
               <span class="duration-badge">{durationMs} ms</span>
             {/if}
           </div>
 
-          <pre class="preview-body"><code>{convertedOutput ?? fileContent.substring(0, 2000)}</code></pre>
+          {#if sourceAssessment && !sourceAssessment.isTextConvertible}
+            <div class="binary-guard-panel" role="alert">
+              <div class="binary-guard-badge">
+                <UiIcon name="shield" size={18} color="var(--ff-warning, #f59e0b)" />
+                <span>{sourceAssessment.detectedLabel} Binary Preview Blocked</span>
+              </div>
+              <p class="binary-guard-desc">{sourceAssessment.reason}</p>
+              {#if sourceAssessment.recommendedStudioId && sourceAssessment.recommendedStudioLabel}
+                <button
+                  type="button"
+                  class="smart-route-btn"
+                  onclick={openRecommendedStudio}
+                >
+                  Open in {sourceAssessment.recommendedStudioLabel} &rarr;
+                </button>
+              {/if}
+            </div>
+          {:else}
+            <pre class="preview-body"><code>{convertedOutput ?? fileContent.substring(0, 2000)}</code></pre>
+          {/if}
 
           {#if convertedOutput}
             <div class="preview-footer">
@@ -348,6 +408,8 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 12px;
   }
 
   .toggle-option {
@@ -416,6 +478,59 @@
 
   .convert-btn:hover:not(:disabled) {
     box-shadow: 0 0 15px var(--ff-primary);
+    transform: translateY(-1px);
+  }
+
+  .convert-btn:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+
+  .binary-guard-panel {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    gap: 14px;
+    padding: 32px 24px;
+    color: var(--ff-text-secondary);
+  }
+
+  .binary-guard-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 14px;
+    border-radius: var(--ff-radius-full);
+    background: rgba(245, 158, 11, 0.14);
+    border: 1px solid rgba(245, 158, 11, 0.4);
+    color: var(--ff-text-primary);
+    font-size: 0.8125rem;
+    font-weight: 600;
+  }
+
+  .binary-guard-desc {
+    max-width: 400px;
+    font-size: 0.875rem;
+    line-height: 1.5;
+    margin: 0;
+  }
+
+  .smart-route-btn {
+    padding: 10px 18px;
+    border-radius: var(--ff-radius-md);
+    background: var(--ff-primary);
+    color: #020617;
+    font-size: 0.875rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all var(--ff-transition-speed);
+  }
+
+  .smart-route-btn:hover {
+    box-shadow: 0 0 14px var(--ff-primary);
     transform: translateY(-1px);
   }
 
