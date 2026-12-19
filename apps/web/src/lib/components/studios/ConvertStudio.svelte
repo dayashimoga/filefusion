@@ -4,6 +4,7 @@
   import { evaluateConvertSource, type ConvertSourceAssessment } from './convert_guard';
   import { navigation } from '$lib/navigation/navigation.svelte';
   import UiIcon from '$lib/components/icons/UiIcon.svelte';
+  import DocumentConvertPanel from './DocumentConvertPanel.svelte';
 
   interface Props {
     initialFile?: File;
@@ -14,6 +15,7 @@
 
   let activeFile = $state<File | null>(null);
   let sourceAssessment = $state<ConvertSourceAssessment | null>(null);
+  let convertMode = $state<'markup' | 'document'>('markup');
 
   $effect(() => {
     if (initialFile) {
@@ -157,7 +159,32 @@
 </script>
 
 <div class="convert-studio">
-  {#if !activeFile}
+  <div class="convert-mode-tabs" role="tablist" aria-label="Convert Studio Mode">
+    <button
+      type="button"
+      class="convert-mode-tab"
+      class:active={convertMode === 'markup'}
+      role="tab"
+      aria-selected={convertMode === 'markup'}
+      onclick={() => (convertMode = 'markup')}
+    >
+      Markup &amp; Data
+    </button>
+    <button
+      type="button"
+      class="convert-mode-tab"
+      class:active={convertMode === 'document'}
+      role="tab"
+      aria-selected={convertMode === 'document'}
+      onclick={() => (convertMode = 'document')}
+    >
+      Convert Document (PDF &harr; EPUB / DOCX / ODT)
+    </button>
+  </div>
+
+  {#if convertMode === 'document'}
+    <DocumentConvertPanel />
+  {:else if !activeFile}
     <div class="intake-container">
       <FileDropZone onFilesInspected={handleFileSelected} />
     </div>
@@ -292,6 +319,37 @@
 <style>
   .convert-studio {
     width: 100%;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+
+  .convert-mode-tabs {
+    display: inline-flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    padding: 4px;
+    width: fit-content;
+    border-radius: var(--ff-radius-md);
+    background: var(--ff-surface-well, var(--ff-surface));
+    border: 1px solid var(--ff-border);
+  }
+
+  .convert-mode-tab {
+    padding: 7px 14px;
+    border-radius: var(--ff-radius-sm);
+    font-size: 0.8125rem;
+    font-weight: 600;
+    color: var(--ff-text-muted);
+    background: transparent;
+    border: 1px solid transparent;
+    cursor: pointer;
+  }
+
+  .convert-mode-tab.active {
+    color: var(--ff-text-primary);
+    background: var(--ff-surface-elevated, var(--ff-surface-card));
+    border-color: var(--ff-border-glow, var(--ff-primary));
   }
 
   .convert-grid {

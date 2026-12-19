@@ -55,6 +55,15 @@ describe('Live UI-Route & Production Bundle Smoke Test (20.1.2)', () => {
 
     // Prevent regression where PDF files dropped on Home failed to pass into PdfStudio.
     expect(pageSrc).toContain('<PdfStudio initialFiles={studioFiltered.visible}');
+
+    // Confirm bidirectional Document Convert panel is mounted in both PdfStudio and ConvertStudio.
+    const pdfStudioSrc = readFileSync(join(WEB_ROOT, 'src', 'lib', 'components', 'studios', 'PdfStudio.svelte'), 'utf8');
+    const convertStudioSrc = readFileSync(
+      join(WEB_ROOT, 'src', 'lib', 'components', 'studios', 'ConvertStudio.svelte'),
+      'utf8'
+    );
+    expect(pdfStudioSrc).toContain('<DocumentConvertPanel');
+    expect(convertStudioSrc).toContain('<DocumentConvertPanel');
   });
 
   it('activates all 7 Core Workspaces and Settings cleanly via navigation store', () => {
@@ -109,6 +118,7 @@ describe('Live UI-Route & Production Bundle Smoke Test (20.1.2)', () => {
       'Workflows & Vault',
       'Global workspace intake dock',
       'Restore Scan',
+      'Convert Document',
       '10-Band Parametric EQ',
       'True Redact'
     ];

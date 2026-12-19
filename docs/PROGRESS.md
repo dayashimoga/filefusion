@@ -9,8 +9,8 @@
 
 - **Stage:** Stage 20 (`v1.2.0`) — Live UI Wiring, Document Suite, Scanner & Batch Completion
 - **Phase:** Phase 20.2 — Universal Document Reader & Bidirectional Document Conversion
-- **Subphase:** `20.2.1` — Wire & upgrade Document Reader (`Preview`) workspace in `apps/web` (PDF thumbnails/zoom/`Ctrl+F`, EPUB TOC/themes/font scale, Word `DOCX`/`ODT` headings & tables, Markdown/Notes `.md`/`.txt`/`.rtf` split-view quick edit, Images)
-- **Status:** `[x] Completed` (Awaiting user approval to proceed to `20.2.2`)
+- **Subphase:** `20.2.2` — Bidirectional **PDF ↔ EPUB / DOCX / ODT / MD / HTML / TXT** converter & live **Convert Document** tab inside **PDF & Restore** and **Transform** studios
+- **Status:** `[x] Completed` (Phase 20.2 Complete — Awaiting user approval to proceed to `20.3.1`)
 
 ---
 
@@ -81,8 +81,8 @@ Prior Stages 13–18 (`9661dc1..b183d4d`) are complete and pushed to `origin/mai
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
 | **`20.1.1`** | Live router audit, 7-workspace wiring, `GlobalIntakeDock`, `v1.2.0` badge, `favicon.svg`, restart preview server | `@web-wasm` + `@ui-ux-systems` | `[x] Completed` | `24k` | `~18.5k` | `7706b65` | `svelte-check` 0 errors/0 warnings · `web` 21/21 (93/93) & build PASS · `STALE_COUNT=0` · fresh preview live on `:4173` |
 | **`20.1.2`** | Automated Live UI-Route Smoke Test (`apps/web/tests/routes.smoke.spec.ts`) | `@devops-qa` + `@web-wasm` | `[x] Completed` | `16k` | `~11.5k` | `0f80a54` | `svelte-check` 0 errors/0 warnings · `smoke:routes` 3/3 · `web` 22/22 (96/96) PASS |
-| **`20.2.1`** | Wire & upgrade **Document Reader (`Preview`)** workspace (PDF, EPUB, DOCX/ODT, MD/Notes split-edit, Images) | `@web-wasm` + `@ui-ux-systems` | `[x] Completed` | `34k` | `~25.0k` | *This commit* | `svelte-check` 0 errors/0 warnings · `vite build` PASS · `web` 22/22 (97/97 incl. `smoke:routes`) PASS |
-| **`20.2.2`** | Expose `conversion-core` bidirectional **PDF ↔ EPUB/DOCX/ODT/MD/HTML/TXT** in WASM + live **Convert Document** tab | `@rust-core` + `@web-wasm` | `[ ] Pending` | `34k` | — | — | Pending |
+| **`20.2.1`** | Wire & upgrade **Document Reader (`Preview`)** workspace (PDF, EPUB, DOCX/ODT, MD/Notes split-edit, Images) | `@web-wasm` + `@ui-ux-systems` | `[x] Completed` | `34k` | `~25.0k` | `ac2aa49` | `svelte-check` 0 errors/0 warnings · `vite build` PASS · `web` 22/22 (97/97 incl. `smoke:routes`) PASS |
+| **`20.2.2`** | Expose `conversion-core` bidirectional **PDF ↔ EPUB/DOCX/ODT/MD/HTML/TXT** in WASM + live **Convert Document** tab | `@rust-core` + `@web-wasm` | `[x] Completed` | `34k` | `~22.5k` | *This commit* | `svelte-check` 0 errors/0 warnings · `vite build` PASS · `web` 23/23 (99/99 incl. `doc_convert` & `smoke:routes`) PASS |
 | **`20.3.1`** | 2D perspective homography, curved/tilted region rectification & adaptive clarity in `ai-engine` + WASM | `@ml-vision` + `@rust-core` | `[ ] Pending` | `44k` | — | — | Pending |
 | **`20.3.2`** | **Intelligent Document Scanner** UI (file/batch + camera capture + 4-corner draggable handles + Split-Curtain) | `@ui-ux-systems` + `@web-wasm` | `[ ] Pending` | `34k` | — | — | Pending |
 | **`20.4.1`** | Wire & verify upgraded **Image Studio** (crop/rotate/perspective, exposure/sharpen, redaction, AVIF, diff) | `@web-wasm` + `@ui-ux-systems` | `[ ] Pending` | `28k` | — | — | Pending |
@@ -96,6 +96,18 @@ Prior Stages 13–18 (`9661dc1..b183d4d`) are complete and pushed to `origin/mai
 ---
 
 ## Subphase Execution Log
+
+### Subphase 20.2.2 — Bidirectional Document Conversion & Live `Convert Document` Tab (`apps/web`)
+
+| **Field** | **Detail** |
+| :--- | :--- |
+| **Stage / Phase / Subphase** | Stage 20 (`v1.2.0`) · Phase 20.2 · `20.2.2` |
+| **Owner Agent** | `@rust-core` + `@web-wasm` |
+| **Status** | `[x] Completed` (Phase 20.2 Complete) |
+| **Budget (Est. / Cap)** | `~22.5k / 34k tokens` · `~5 min / 45 min` |
+| **Files Changed** | `apps/web/src/lib/components/studios/{doc_convert.ts,doc_convert.test.ts,DocumentConvertPanel.svelte,pdf_ops.ts,PdfStudio.svelte,ConvertStudio.svelte}`, `apps/web/tests/routes.smoke.spec.ts`, `docs/PROGRESS.md` |
+| **Verification Output** | `pnpm --dir apps/web check`: PASS (`0 errors, 0 warnings`). `pnpm --dir apps/web build`: PASS (emitted fresh `apps/web/build/` served on `:4173`). `pnpm --dir apps/web test`: PASS (`23/23` files, `99/99` tests incl. `doc_convert.test.ts` `2/2` and `routes.smoke.spec.ts` `3/3`). *Live route audit:* confirmed `<DocumentConvertPanel>` is mounted in both `PdfStudio.svelte` (`Convert Document` tab) and `ConvertStudio.svelte` (`Convert Document (PDF ↔ EPUB / DOCX / ODT)` mode toggle) with page-range selection, fidelity pre-flight warnings, 100+ page offload notice, and CLI parity command. |
+| **Commit Reference** | Committed on `main` (see `git log -n 1 --grep=stage-20.2.2`) |
 
 ### Subphase 20.2.1 — Universal Document Reader (`Preview`) Upgrade (`apps/web`)
 

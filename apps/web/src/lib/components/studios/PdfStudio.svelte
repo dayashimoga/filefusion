@@ -16,6 +16,7 @@
   import { formatBytes } from '$lib/wasm/inspection';
   import UiIcon from '$lib/components/icons/UiIcon.svelte';
   import RestoreWorkbench from './RestoreWorkbench.svelte';
+  import DocumentConvertPanel from './DocumentConvertPanel.svelte';
   import {
     buildCompactPageRangeSpec,
     buildPdfCliCommand,
@@ -226,6 +227,7 @@
   <div class="pdf-tabs" role="tablist" aria-label="PDF Studio Operations">
     {#each [
       { id: 'compress', label: 'Compress & DPI' },
+      { id: 'convert', label: 'Convert Document' },
       { id: 'restore', label: 'Restore Scan' },
       { id: 'reorder', label: 'Reorder Pages' },
       { id: 'merge', label: 'Merge' },
@@ -250,6 +252,8 @@
 
   {#if activeTab === 'restore'}
     <RestoreWorkbench />
+  {:else if activeTab === 'convert'}
+    <DocumentConvertPanel {initialFiles} />
   {:else}
   <div class="pdf-body-grid">
     <!-- Left: File Queue & Real Worker Telemetry -->

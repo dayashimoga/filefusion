@@ -2,6 +2,7 @@ export const PDF_PAGE_BATCH_SIZE = 20;
 
 export type PdfStudioTab =
   | 'compress'
+  | 'convert'
   | 'restore'
   | 'reorder'
   | 'merge'
@@ -140,6 +141,11 @@ export function buildPdfCliCommand(params: {
       return `filefusion pdf-annotate ${quotedIn} -o "${base}_annotated.pdf" --count ${params.annotations.length}`;
     case 'restore':
       return `filefusion restore ${quotedIn} -o "${base}_restored.pdf" --format pdfa-1b --sauvola`;
+    case 'convert': {
+      const range = params.pageRange.trim();
+      const rangeFlag = range && range.toLowerCase() !== 'all' ? ` --page-range "${range}"` : '';
+      return `filefusion convert ${quotedIn} -o "${base}.epub"${rangeFlag}`;
+    }
     case 'protect':
       return `filefusion pdf-protect ${quotedIn} -o "${base}_protected.pdf" --aes-256 --watermark "${params.watermarkText.trim()}"`;
   }
