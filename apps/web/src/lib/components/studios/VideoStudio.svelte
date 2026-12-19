@@ -17,6 +17,7 @@
     buildVideoCliCommand,
     formatDuration,
     formatTimecode,
+    probeBrowserMediaCapabilities,
     probeVideoContainer,
     VIDEO_CODECS,
     VIDEO_SCALE_PRESETS,
@@ -69,6 +70,7 @@
   let isSubmitting = $state<boolean>(false);
   let statusMessage = $state<string | null>(null);
   let errorMessage = $state<string | null>(null);
+  const mediaCaps = probeBrowserMediaCapabilities();
 
   $effect(() => {
     if (!activeFile && initialFiles.length > 0) {
@@ -299,7 +301,9 @@
         <section class="panel">
           <div class="panel-head">
             <h3 class="panel-title">Video Codec</h3>
-            <span class="badge">CLI / API Offload</span>
+            <span class="badge">
+              {mediaCaps.videoEncoder ? 'WebCodecs + CLI/API' : 'CLI / API Offload'}
+            </span>
           </div>
           <div class="codec-grid">
             {#each VIDEO_CODECS as item}

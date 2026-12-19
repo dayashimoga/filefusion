@@ -576,3 +576,26 @@ export function formatDuration(seconds: number): string {
   const s = total % 60;
   return `${m}:${String(s).padStart(2, '0')}`;
 }
+
+export interface BrowserMediaCapabilities {
+  audioContext: boolean;
+  audioEncoder: boolean;
+  videoEncoder: boolean;
+  offscreenCanvas: boolean;
+  webAssembly: boolean;
+}
+
+/**
+ * Probes live browser WebAudio / WebCodecs / WASM execution capabilities honestly
+ * so Audio & Video Studios show accurate local vs. native CLI/API offload badges.
+ */
+export function probeBrowserMediaCapabilities(): BrowserMediaCapabilities {
+  const g = typeof globalThis !== 'undefined' ? (globalThis as Record<string, unknown>) : {};
+  return {
+    audioContext: typeof g.AudioContext === 'function' || typeof g.webkitAudioContext === 'function',
+    audioEncoder: typeof g.AudioEncoder === 'function',
+    videoEncoder: typeof g.VideoEncoder === 'function',
+    offscreenCanvas: typeof g.OffscreenCanvas === 'function',
+    webAssembly: typeof g.WebAssembly === 'object' && g.WebAssembly !== null
+  };
+}

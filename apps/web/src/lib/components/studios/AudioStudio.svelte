@@ -28,6 +28,7 @@
     estimateLoudnessLufs,
     formatDuration,
     LOUDNESS_PRESETS,
+    probeBrowserMediaCapabilities,
     type AudioCodecId,
     type LoudnessTargetLufs,
     type VoiceDenoiseMode
@@ -73,6 +74,7 @@
   let copiedCmd = $state<boolean>(false);
   let statusMessage = $state<string | null>(null);
   let errorMessage = $state<string | null>(null);
+  const mediaCaps = probeBrowserMediaCapabilities();
 
   $effect(() => {
     if (!activeFile && initialFiles.length > 0) {
@@ -412,7 +414,9 @@
         <section class="panel">
           <div class="panel-head">
             <h3 class="panel-title">Target Audio Format</h3>
-            <span class={`badge ${codecMeta.localReady ? 'local' : 'offload'}`}>{codecMeta.badge}</span>
+            <span class={`badge ${codecMeta.localReady ? 'local' : 'offload'}`}>
+              {codecMeta.badge} &bull; {mediaCaps.audioEncoder ? 'WebCodecs' : mediaCaps.audioContext ? 'WebAudio' : 'CLI'}
+            </span>
           </div>
           <div class="codec-grid">
             {#each AUDIO_CODECS as item}

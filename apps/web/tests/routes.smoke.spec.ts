@@ -123,6 +123,10 @@ describe('Live UI-Route & Production Bundle Smoke Test (20.1.2)', () => {
       'Convert Document',
       'Color, Exposure, Sharpen',
       '10-Band Parametric EQ',
+      'EBU R128 Loudness Normalization',
+      'Adaptive Gate',
+      'Video Codec',
+      'WebCodecs',
       'True Redact'
     ];
     for (const marker of requiredLiveMarkers) {

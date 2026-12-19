@@ -11,6 +11,7 @@ import {
   estimateLoudnessLufs,
   formatDuration,
   formatTimecode,
+  probeBrowserMediaCapabilities,
   probeVideoContainer
 } from './media_ops';
 
@@ -83,6 +84,14 @@ describe('media_ops', () => {
     expect(cmd).toContain('--crop 640:480:20:10');
     expect(cmd).toContain('--burn-subs "en.srt"');
     expect(cmd).toContain('--segments "1.0-3.5,6.0-8.5"');
+  });
+
+  it('probes browser WebAudio/WebCodecs/WASM capabilities safely without throwing (20.4.2)', () => {
+    const caps = probeBrowserMediaCapabilities();
+    expect(typeof caps.audioContext).toBe('boolean');
+    expect(typeof caps.audioEncoder).toBe('boolean');
+    expect(typeof caps.videoEncoder).toBe('boolean');
+    expect(typeof caps.webAssembly).toBe('boolean');
   });
 
   it('computes waveform peaks, applies fade ramps, 10-band EQ, and voice denoise gate', () => {
