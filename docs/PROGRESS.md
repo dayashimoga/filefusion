@@ -8,9 +8,9 @@
 ## Current Active Subphase
 
 - **Stage:** Stage 14 — Critical Bug Fixes, Magic-Byte Accuracy & Desktop Action Parity
-- **Phase:** Phase 14.1 — Magic-Byte Classifier & Web Intake Isolation
-- **Subphase:** `14.1.3` — Add MIME/magic-byte binary preview guard & smart-routing banner in Web Convert Studio
-- **Status:** `[x] Completed` (Phase 14.1 Complete — Awaiting user approval to proceed to `14.2.1`)
+- **Phase:** Phase 14.2 — Desktop Action Routing, Inline Telemetry & Persistent Settings
+- **Subphase:** `14.2.1` — Fix `CliProcessFileFusionBridge.buildCliArgs` routing for Image/Video/Audio/OCR/Inspect
+- **Status:** `[x] Completed` (Awaiting user approval to proceed to `14.2.2`)
 
 ---
 
@@ -26,8 +26,8 @@
 | **`13.2.2`** | GitHub repo hygiene (`main`/`develop`, `.gitignore`, `.gitattributes`, `CODEOWNERS`, templates, hooks, `stage-12.2.6`) | `@devops-qa` | `[x] Completed` | `14k` | `~6.0k` | `ee023b0` | `commit-msg` hook PASS · `origin/stage-12.2.6` verified · `main` & `develop` pushed |
 | **`14.1.1`** | ISO Base Media (`ftyp*`) magic-byte detection in `file-core` & `filefusion_wasm` + unit tests | `@rust-core` + `@web-wasm` | `[x] Completed` | `18k` | `~14.5k` | `e61d745` | `fmt`/`clippy` PASS · `file-core` 30/30 · `wasm` 5/5 · `web` 64/64 & build PASS |
 | **`14.1.2`** | Fix Audio/Video intake state leakage in `apps/web` | `@web-wasm` | `[x] Completed` | `16k` | `~11.0k` | `2ad1a98` | `svelte-check` 0 errors · `web` 67/67 · `vite build` PASS |
-| **`14.1.3`** | MIME/magic-byte binary preview guard & smart-routing banner in Web Convert Studio | `@web-wasm` | `[x] Completed` | `18k` | `~13.0k` | *This commit* | `svelte-check` 0 errors · `web` 70/70 · `vite build` PASS |
-| **`14.2.1`** | Fix `CliProcessFileFusionBridge.buildCliArgs` routing for Image/Video/Audio/OCR/Inspect | `@flutter-native` | `[ ] Pending` | `24k` | — | — | Pending |
+| **`14.1.3`** | MIME/magic-byte binary preview guard & smart-routing banner in Web Convert Studio | `@web-wasm` | `[x] Completed` | `18k` | `~13.0k` | `4e72cde` | `svelte-check` 0 errors · `web` 70/70 · `vite build` PASS |
+| **`14.2.1`** | Fix `CliProcessFileFusionBridge.buildCliArgs` routing for Image/Video/Audio/OCR/Inspect | `@flutter-native` | `[x] Completed` | `24k` | `~15.5k` | *This commit* | `dart format` 0 diffs · `analyze` 0 issues · `ui` 57/57 · `desktop` 12/12 PASS |
 | **`14.2.2`** | Inline telemetry cards in `IntelligenceStudioView`, `RepairStudioView`, `OcrStudioView` | `@ui-ux-systems` | `[ ] Pending` | `28k` | — | — | Pending |
 | **`14.2.3`** | Persist `SettingsStudioView` to `config.toml`, enforce `MemoryGovernor`, inline `runDoctor()` | `@rust-core` + `@flutter-native` | `[ ] Pending` | `24k` | — | — | Pending |
 | **`15.1.1`** | Expose `extract_pdf_preview`, image transcode/SSIM, archive pack & job progress in `filefusion_wasm` Workers | `@rust-core` + `@web-wasm` | `[ ] Pending` | `34k` | — | — | Pending |
@@ -53,6 +53,18 @@
 ---
 
 ## Subphase Execution Log
+
+### Subphase 14.2.1 — Desktop CLI Action Routing Parity
+
+| **Field** | **Detail** |
+| :--- | :--- |
+| **Stage / Phase / Subphase** | Stage 14 · Phase 14.2 · `14.2.1` |
+| **Owner Agent** | `@flutter-native` |
+| **Status** | `[x] Completed` |
+| **Budget (Est. / Cap)** | `~15.5k / 24k tokens` · `~4 min / 30 min` |
+| **Files Changed** | `apps/desktop/lib/src/cli_bridge.dart`, `apps/desktop/test/cli_bridge_test.dart`, `packages/filefusion_ui/lib/src/studios/studio_views.dart`, `docs/PROGRESS.md` |
+| **Verification Output** | `dart format --output=none --set-exit-if-changed --line-length=120 packages/filefusion_ui apps/desktop`: PASS (`0` changed). `flutter analyze packages/filefusion_ui apps/desktop`: PASS (`0 issues`). `flutter test`: `filefusion_ui` `57/57`, `apps/desktop` `12/12` PASS. Rust/Web unchanged. |
+| **Commit Reference** | Committed on `main` (see `git log -n 1 --grep=stage-14.2.1`) |
 
 ### Subphase 14.1.3 — Web Convert Studio Binary Preview Guard & Smart Routing
 

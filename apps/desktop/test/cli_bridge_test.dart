@@ -103,6 +103,40 @@ void main() {
       expect(repairArgs.contains('analyze'), isFalse);
     });
 
+    test('Maps Image, Video, Audio, OCR, and Deep Inspect studio payloads cleanly', () {
+      final imgArgs = bridge.buildCliArgs(
+        'image_transcode_to_png_(oxipng)?scale=0.50&auto_orient=true',
+        '/tmp/photo.jpg',
+        ['/tmp/photo.jpg'],
+      );
+      expect(
+        imgArgs,
+        equals(['compress', '/tmp/photo.jpg', '--format', 'png', '--json', '--dpi', '150', '--strip-metadata']),
+      );
+
+      final av1Args = bridge.buildCliArgs('video_transcode?codec=av1&crf=32&hw_accel=true', '/tmp/clip.mkv', [
+        '/tmp/clip.mkv',
+      ]);
+      expect(av1Args, equals(['compress', '/tmp/clip.mkv', '--profile', 'extreme', '--format', 'mp4', '--json']));
+
+      final vp9Args = bridge.buildCliArgs('video_transcode?codec=vp9&crf=20&hw_accel=false', '/tmp/clip.mp4', [
+        '/tmp/clip.mp4',
+      ]);
+      expect(vp9Args, equals(['compress', '/tmp/clip.mp4', '--profile', 'balanced', '--format', 'webm', '--json']));
+
+      final audioArgs = bridge.buildCliArgs('audio_process?codec=flac&lufs=-14', '/tmp/song.wav', ['/tmp/song.wav']);
+      expect(audioArgs, equals(['compress', '/tmp/song.wav', '--profile', 'lossless', '--format', 'flac', '--json']));
+
+      final opusArgs = bridge.buildCliArgs('audio_process?codec=opus&lufs=-14', '/tmp/song.wav', ['/tmp/song.wav']);
+      expect(opusArgs, equals(['compress', '/tmp/song.wav', '--profile', 'balanced', '--format', 'opus', '--json']));
+
+      final ocrArgs = bridge.buildCliArgs('ocr_extract', '/tmp/scan.png', ['/tmp/scan.png']);
+      expect(ocrArgs, equals(['pdf', 'ocr', '/tmp/scan.png', '-o', '/tmp/scan.png.ocr.pdf']));
+
+      final deepArgs = bridge.buildCliArgs('deep_inspect', '/tmp/blob.bin', ['/tmp/blob.bin']);
+      expect(deepArgs, equals(['inspect', '/tmp/blob.bin', '--json']));
+    });
+
     test('Resolves native CLI binary path when available on host', () {
       final cliPath = bridge.resolveCliPath();
       expect(cliPath, isNotNull);

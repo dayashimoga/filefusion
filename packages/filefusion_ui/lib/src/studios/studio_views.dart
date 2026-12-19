@@ -846,7 +846,13 @@ class _ImageStudioViewState extends State<ImageStudioView> {
           const SizedBox(height: FileFusionSpacing.xl),
           ElevatedButton.icon(
             onPressed: () {
-              widget.onActionTriggered?.call('image_transcode_to_${_imageFormat.toLowerCase().replaceAll(' ', '_')}');
+              final fmtId = _imageFormat.startsWith('PNG')
+                  ? 'png'
+                  : _imageFormat.startsWith('JPEG')
+                      ? 'jpeg'
+                      : _imageFormat.toLowerCase();
+              final params = 'scale=${_scale.toStringAsFixed(2)}&auto_orient=$_autoOrient';
+              widget.onActionTriggered?.call('image_transcode_to_$fmtId?$params');
             },
             icon: const Icon(Icons.photo_filter_rounded),
             label: Text('Transcode to $_imageFormat'),
@@ -933,7 +939,15 @@ class _VideoStudioViewState extends State<VideoStudioView> {
           const SizedBox(height: FileFusionSpacing.xl),
           ElevatedButton.icon(
             onPressed: () {
-              widget.onActionTriggered?.call('video_transcode');
+              final codecId = _codec.startsWith('AV1')
+                  ? 'av1'
+                  : _codec.startsWith('HEVC')
+                      ? 'hevc'
+                      : _codec.startsWith('H.264')
+                          ? 'h264'
+                          : 'vp9';
+              widget.onActionTriggered
+                  ?.call('video_transcode?codec=$codecId&crf=${_crf.round()}&hw_accel=$_useHwAccel');
             },
             icon: const Icon(Icons.movie_creation_outlined),
             label: const Text('Start Video Transcoding'),
@@ -1011,7 +1025,13 @@ class _AudioStudioViewState extends State<AudioStudioView> {
           const SizedBox(height: FileFusionSpacing.xl),
           ElevatedButton.icon(
             onPressed: () {
-              widget.onActionTriggered?.call('audio_process');
+              final codecId = _codec.startsWith('FLAC')
+                  ? 'flac'
+                  : _codec.startsWith('Opus')
+                      ? 'opus'
+                      : _codec.toLowerCase();
+              final lufs = _normalizeLoudness ? -14 : 0;
+              widget.onActionTriggered?.call('audio_process?codec=$codecId&lufs=$lufs');
             },
             icon: const Icon(Icons.music_note_rounded),
             label: const Text('Process Audio Tracks'),

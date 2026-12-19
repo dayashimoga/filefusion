@@ -397,7 +397,7 @@ class CliProcessFileFusionBridge implements FileFusionBridge {
                   }
                 } catch (_) {}
               }
-              if (!isNoOp) {
+              if (!isNoOp && !_isReadOnlyAction(request.action)) {
                 itemOutputPath ??= _inferOutputPath(inputPath, request.action);
               }
             } else {
@@ -597,9 +597,46 @@ class CliProcessFileFusionBridge implements FileFusionBridge {
       final out = _inferMergedPdfPath(inputPath);
       return ['pdf', 'merge', out, ...allInputs];
     }
-    if (baseAction == 'pdf_ocr') {
-      final out = inputPath.replaceAll(RegExp(r'\.pdf$', caseSensitive: false), '.ocr.pdf');
+    if (baseAction == 'pdf_ocr' || baseAction == 'ocr_extract') {
+      final out = RegExp(r'\.pdf$', caseSensitive: false).hasMatch(inputPath)
+          ? inputPath.replaceAll(RegExp(r'\.pdf$', caseSensitive: false), '.ocr.pdf')
+          : '$inputPath.ocr.pdf';
       return ['pdf', 'ocr', inputPath, '-o', out];
+    }
+
+    // 1b. Image Studio transcode/resize (`image_transcode_to_<fmt>?scale=...&auto_orient=...`)
+    if (baseAction.startsWith('image_transcode_to_')) {
+      final fmt = _normalizeImageTargetFormat(baseAction.replaceFirst('image_transcode_to_', ''));
+      final args = ['compress', inputPath, '--format', fmt, '--json'];
+      final scale = double.tryParse(queryParams['scale'] ?? '');
+      if (scale != null && scale > 0 && scale < 1.0) {
+        final dpi = (scale * 300).round().clamp(72, 300);
+        args.addAll(['--dpi', '$dpi']);
+      }
+      final quality = int.tryParse(queryParams['quality'] ?? '');
+      if (quality != null) {
+        args.addAll(['--image-quality', '${quality.clamp(30, 95)}']);
+      }
+      if (queryParams['auto_orient'] == 'true' || queryParams['strip'] == 'true') {
+        args.add('--strip-metadata');
+      }
+      return args;
+    }
+
+    // 1c. Video Studio transcode (`video_transcode?codec=...&crf=...&hw_accel=...`)
+    if (baseAction == 'video_transcode') {
+      final codec = (queryParams['codec'] ?? 'av1').toLowerCase();
+      final container = codec == 'vp9' ? 'webm' : 'mp4';
+      final crf = int.tryParse(queryParams['crf'] ?? '') ?? 28;
+      final profile = crf <= 22 ? 'balanced' : (crf >= 31 ? 'extreme' : 'web');
+      return ['compress', inputPath, '--profile', profile, '--format', container, '--json'];
+    }
+
+    // 1d. Audio Studio processing (`audio_process?codec=...&lufs=...`)
+    if (baseAction == 'audio_process') {
+      final codec = _normalizeAudioTargetFormat(queryParams['codec'] ?? 'opus');
+      final profile = codec == 'flac' ? 'lossless' : 'balanced';
+      return ['compress', inputPath, '--profile', profile, '--format', codec, '--json'];
     }
 
     // 2. Image / Generic Document Compression
@@ -652,10 +689,10 @@ class CliProcessFileFusionBridge implements FileFusionBridge {
     }
 
     // 5. Diagnostics and Intelligence
-    if (lower == 'inspect_hex_entropy') {
+    if (baseAction == 'inspect_hex_entropy' || baseAction == 'deep_inspect') {
       return ['inspect', inputPath, '--json'];
     }
-    if (lower.startsWith('repair_')) {
+    if (baseAction.startsWith('repair_')) {
       return ['repair', inputPath, '--diagnose-only', '--json'];
     }
 
@@ -663,10 +700,61 @@ class CliProcessFileFusionBridge implements FileFusionBridge {
     return ['compress', inputPath, '--profile', 'balanced', '--json'];
   }
 
+  bool _isReadOnlyAction(String action) {
+    final uri = Uri.tryParse(action);
+    final base = (uri != null && uri.path.isNotEmpty) ? uri.path.toLowerCase() : action.toLowerCase();
+    return base == 'inspect_hex_entropy' || base == 'deep_inspect';
+  }
+
+  String _normalizeImageTargetFormat(String raw) {
+    final lower = raw.toLowerCase();
+    if (lower.startsWith('png')) return 'png';
+    if (lower.startsWith('jpeg') || lower.startsWith('jpg')) return 'jpeg';
+    if (lower.startsWith('webp')) return 'webp';
+    if (lower.startsWith('avif')) return 'avif';
+    if (lower.startsWith('tiff') || lower.startsWith('tif')) return 'tiff';
+    if (lower.startsWith('gif')) return 'gif';
+    if (lower.startsWith('bmp')) return 'bmp';
+    if (lower.startsWith('ico')) return 'ico';
+    return 'webp';
+  }
+
+  String _normalizeAudioTargetFormat(String raw) {
+    final lower = raw.toLowerCase();
+    if (lower.startsWith('flac')) return 'flac';
+    if (lower.startsWith('opus')) return 'opus';
+    if (lower.startsWith('aac')) return 'aac';
+    if (lower.startsWith('mp3')) return 'mp3';
+    if (lower.startsWith('wav')) return 'wav';
+    if (lower.startsWith('ogg')) return 'ogg';
+    if (lower.startsWith('m4a')) return 'm4a';
+    return 'opus';
+  }
+
   String _inferOutputPath(String inputPath, String action) {
-    if (action.startsWith('convert_to_')) {
-      final ext = action.replaceFirst('convert_to_', '');
+    final uri = Uri.tryParse(action);
+    final base = (uri != null && uri.path.isNotEmpty) ? uri.path.toLowerCase() : action.toLowerCase();
+    if (base.startsWith('convert_to_')) {
+      final ext = base.replaceFirst('convert_to_', '');
       return inputPath.replaceAll(RegExp(r'\.[^.]+$'), '.$ext');
+    }
+    if (base.startsWith('image_transcode_to_')) {
+      final ext = _normalizeImageTargetFormat(base.replaceFirst('image_transcode_to_', ''));
+      return inputPath.replaceAll(RegExp(r'\.[^.]+$'), '.$ext');
+    }
+    if (base == 'video_transcode') {
+      final codec = (uri?.queryParameters['codec'] ?? 'av1').toLowerCase();
+      final ext = codec == 'vp9' ? 'webm' : 'mp4';
+      return inputPath.replaceAll(RegExp(r'\.[^.]+$'), '.opt.$ext');
+    }
+    if (base == 'audio_process') {
+      final ext = _normalizeAudioTargetFormat(uri?.queryParameters['codec'] ?? 'opus');
+      return inputPath.replaceAll(RegExp(r'\.[^.]+$'), '.$ext');
+    }
+    if (base == 'pdf_ocr' || base == 'ocr_extract') {
+      return RegExp(r'\.pdf$', caseSensitive: false).hasMatch(inputPath)
+          ? inputPath.replaceAll(RegExp(r'\.pdf$', caseSensitive: false), '.ocr.pdf')
+          : '$inputPath.ocr.pdf';
     }
     final dot = inputPath.lastIndexOf('.');
     if (dot > 0) {
