@@ -2,6 +2,50 @@ export type VideoCodecId = 'h264' | 'hevc' | 'vp9' | 'av1';
 export type VideoContainerId = 'mp4' | 'mkv' | 'webm';
 export type AudioCodecId = 'wav' | 'flac' | 'opus' | 'aac' | 'mp3';
 export type LoudnessTargetLufs = -14 | -16 | -23 | 0;
+export type VoiceDenoiseMode = 'none' | 'adaptive-gate' | 'rnnoise' | 'deepfilternet';
+
+export const EQ_BANDS: Array<{ label: string; freqHz: number }> = [
+  { label: '31', freqHz: 31.25 },
+  { label: '63', freqHz: 62.5 },
+  { label: '125', freqHz: 125 },
+  { label: '250', freqHz: 250 },
+  { label: '500', freqHz: 500 },
+  { label: '1k', freqHz: 1000 },
+  { label: '2k', freqHz: 2000 },
+  { label: '4k', freqHz: 4000 },
+  { label: '8k', freqHz: 8000 },
+  { label: '16k', freqHz: 16000 }
+];
+
+export const EQ_PRESETS: Array<{ id: string; label: string; gainsDb: number[] }> = [
+  { id: 'flat', label: 'Flat', gainsDb: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0] },
+  { id: 'vocal', label: 'Vocal Boost', gainsDb: [-4, -3, -1, 1, 2, 4, 4, 3, 1, 0] },
+  { id: 'podcast', label: 'Podcast Warm', gainsDb: [-3, 1, 2, 2, 0, 2, 3, 2, 0, -1] },
+  { id: 'basscut', label: 'Bass Cut', gainsDb: [-10, -8, -4, -1, 0, 0, 0, 0, 0, 0] },
+  { id: 'air', label: 'Air Clarity', gainsDb: [0, 0, 0, 0, 0, 1, 2, 3, 4, 5] }
+];
+
+export const DENOISE_MODELS: Array<{ id: VoiceDenoiseMode; label: string; localBrowser: boolean; note: string }> = [
+  { id: 'none', label: 'Off', localBrowser: true, note: 'Preserve original background ambiance.' },
+  {
+    id: 'adaptive-gate',
+    label: 'Adaptive Gate',
+    localBrowser: true,
+    note: 'Runs offline in browser & Rust core with zero model downloads.'
+  },
+  {
+    id: 'rnnoise',
+    label: 'RNNoise (ONNX)',
+    localBrowser: false,
+    note: 'Local neural voice suppressor via native CLI when rnnoise.onnx is installed.'
+  },
+  {
+    id: 'deepfilternet',
+    label: 'DeepFilterNet (ONNX)',
+    localBrowser: false,
+    note: 'Studio speech enhancement via native CLI when deepfilternet.onnx is installed.'
+  }
+];
 
 export interface VideoCodecMeta {
   id: VideoCodecId;
@@ -209,6 +253,10 @@ export function buildAudioCliCommand(params: {
   bitrateKbps: number;
   targetLufs: LoudnessTargetLufs;
   extractStreamOnly: boolean;
+  fadeInSec?: number;
+  fadeOutSec?: number;
+  denoiseMode?: VoiceDenoiseMode;
+  eqGainsDb?: number[];
 }): string {
   const meta = AUDIO_CODECS.find((c) => c.id === params.codec) ?? AUDIO_CODECS[0];
   const base = params.fileName.includes('.') ? params.fileName.slice(0, params.fileName.lastIndexOf('.')) : params.fileName;
@@ -223,7 +271,176 @@ export function buildAudioCliCommand(params: {
   if (params.extractStreamOnly) {
     parts.push('--extract-audio');
   }
+  if (params.fadeInSec && params.fadeInSec > 0) {
+    parts.push(`--fade-in ${params.fadeInSec.toFixed(1)}`);
+  }
+  if (params.fadeOutSec && params.fadeOutSec > 0) {
+    parts.push(`--fade-out ${params.fadeOutSec.toFixed(1)}`);
+  }
+  if (params.denoiseMode && params.denoiseMode !== 'none') {
+    parts.push(`--denoise ${params.denoiseMode}`);
+  }
+  if (params.eqGainsDb && params.eqGainsDb.some((g) => Math.abs(g) >= 0.1)) {
+    parts.push(`--eq "${params.eqGainsDb.map((g) => g.toFixed(1)).join(',')}"`);
+  }
   return parts.join(' ');
+}
+
+/**
+ * Downsamples decoded audio channels into normalized amplitude bars (`0..1`) for Canvas rendering.
+ */
+export function computeWaveformPeaks(channels: Float32Array[], barCount = 128): number[] {
+  const bars = Math.max(8, Math.min(512, Math.floor(barCount)));
+  const totalLen = channels[0]?.length ?? 0;
+  if (totalLen === 0 || channels.length === 0) {
+    return new Array(bars).fill(0.05);
+  }
+  const blockSize = Math.max(1, Math.floor(totalLen / bars));
+  const rawPeaks = new Array<number>(bars).fill(0);
+  let maxPeak = 0;
+
+  for (let b = 0; b < bars; b++) {
+    const start = b * blockSize;
+    const end = b === bars - 1 ? totalLen : Math.min(totalLen, start + blockSize);
+    let peak = 0;
+    for (let ch = 0; ch < channels.length; ch++) {
+      const data = channels[ch];
+      for (let i = start; i < end; i++) {
+        const abs = Math.abs(data[i] ?? 0);
+        if (abs > peak) peak = abs;
+      }
+    }
+    rawPeaks[b] = peak;
+    if (peak > maxPeak) maxPeak = peak;
+  }
+
+  const denom = maxPeak > 1e-6 ? maxPeak : 1;
+  return rawPeaks.map((p) => Math.max(0.04, Math.min(1, p / denom)));
+}
+
+/**
+ * Applies linear fade-in and fade-out ramps in-place across planar float channels.
+ */
+export function applyFadeRamps(
+  channels: Float32Array[],
+  sampleRate: number,
+  fadeInSec: number,
+  fadeOutSec: number
+): void {
+  if (sampleRate <= 0) return;
+  for (const ch of channels) {
+    const len = ch.length;
+    if (len === 0) continue;
+    const fi = Math.min(len, Math.max(0, Math.round(fadeInSec * sampleRate)));
+    for (let i = 0; i < fi; i++) {
+      ch[i] *= i / Math.max(1, fi);
+    }
+    const fo = Math.min(len, Math.max(0, Math.round(fadeOutSec * sampleRate)));
+    const startOut = len - fo;
+    for (let i = 0; i < fo; i++) {
+      ch[startOut + i] *= (fo - i) / Math.max(1, fo);
+    }
+  }
+}
+
+/**
+ * Applies a 10-band RBJ peaking biquad EQ cascade in-place (`gainsDb` clamped to `[-12, +12]` dB).
+ */
+export function apply10BandEqOffline(
+  channels: Float32Array[],
+  sampleRate: number,
+  gainsDb: number[]
+): void {
+  if (sampleRate <= 0) return;
+  const nyquist = sampleRate * 0.49;
+  const q = 1.414;
+
+  for (let b = 0; b < Math.min(EQ_BANDS.length, gainsDb.length); b++) {
+    const gainDb = Math.max(-12, Math.min(12, gainsDb[b] ?? 0));
+    if (Math.abs(gainDb) < 0.05) continue;
+    const freq = EQ_BANDS[b].freqHz;
+    if (freq >= nyquist) continue;
+
+    const a = Math.pow(10, gainDb / 40);
+    const omega = (2 * Math.PI * freq) / sampleRate;
+    const sinW = Math.sin(omega);
+    const cosW = Math.cos(omega);
+    const alpha = sinW / (2 * q);
+
+    const a0 = 1 + alpha / a;
+    const nb0 = (1 + alpha * a) / a0;
+    const nb1 = (-2 * cosW) / a0;
+    const nb2 = (1 - alpha * a) / a0;
+    const na1 = (-2 * cosW) / a0;
+    const na2 = (1 - alpha / a) / a0;
+
+    for (const ch of channels) {
+      let x1 = 0;
+      let x2 = 0;
+      let y1 = 0;
+      let y2 = 0;
+      for (let i = 0; i < ch.length; i++) {
+        const x0 = ch[i];
+        const y0 = nb0 * x0 + nb1 * x1 + nb2 * x2 - na1 * y1 - na2 * y2;
+        x2 = x1;
+        x1 = x0;
+        y2 = y1;
+        y1 = y0;
+        ch[i] = Math.max(-1, Math.min(1, y0));
+      }
+    }
+  }
+}
+
+/**
+ * Pure-TS adaptive RMS noise-floor voice gate (`strength` in `0..1`).
+ */
+export function applyAdaptiveDenoiseGate(
+  channels: Float32Array[],
+  sampleRate: number,
+  strength: number
+): void {
+  const amt = Math.max(0, Math.min(1, strength));
+  const frameLen = channels[0]?.length ?? 0;
+  if (channels.length === 0 || frameLen === 0 || sampleRate <= 0 || amt <= 0.01) return;
+
+  const blockSize = Math.max(16, Math.floor(sampleRate / 50));
+  const numBlocks = Math.ceil(frameLen / blockSize);
+  const rmsArr = new Array<number>(numBlocks).fill(0);
+
+  for (let b = 0; b < numBlocks; b++) {
+    const start = b * blockSize;
+    const end = Math.min(frameLen, start + blockSize);
+    let sumSq = 0;
+    let count = 0;
+    for (const ch of channels) {
+      for (let i = start; i < end; i++) {
+        const v = ch[i];
+        sumSq += v * v;
+        count++;
+      }
+    }
+    rmsArr[b] = Math.sqrt(sumSq / Math.max(1, count));
+  }
+
+  const sorted = [...rmsArr].sort((a, b) => a - b);
+  const floor = sorted[Math.min(sorted.length - 1, Math.floor(sorted.length / 5))] ?? 0;
+  const threshold = Math.max(0.002 * amt, floor * (1.2 + amt * 2.5));
+  const attenuation = 1 - amt * 0.85;
+  let smooth = 1;
+
+  for (let b = 0; b < numBlocks; b++) {
+    const target = rmsArr[b] < threshold ? attenuation : 1;
+    const coeff = target > smooth ? 0.65 : 0.25;
+    smooth += (target - smooth) * coeff;
+    const start = b * blockSize;
+    const end = Math.min(frameLen, start + blockSize);
+    for (const ch of channels) {
+      for (let i = start; i < end; i++) {
+        ch[i] *= smooth;
+      }
+    }
+  }
 }
 
 /**

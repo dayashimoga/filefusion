@@ -6,6 +6,7 @@
 #![forbid(unsafe_code)]
 
 pub mod dsp;
+pub mod enhancer;
 #[cfg(feature = "native-process")]
 pub mod ffmpeg_adapter;
 pub mod tags;
@@ -33,6 +34,10 @@ pub use dsp::{
     decode_via_symphonia, decode_wav_path, encode_flac_path, encode_wav_path,
     evaluate_pcm_equivalence, measure_integrated_lufs, normalize_loudness_lufs, remap_channels,
     resample_pcm,
+};
+pub use enhancer::{
+    EQ_BAND_FREQUENCIES_HZ, VoiceDenoiseBackend, apply_fade_in_out, apply_parametric_eq_10band,
+    apply_voice_denoise_gate, detect_available_denoise_backend,
 };
 #[cfg(feature = "native-process")]
 pub use ffmpeg_adapter::{

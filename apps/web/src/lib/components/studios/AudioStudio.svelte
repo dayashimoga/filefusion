@@ -1,9 +1,10 @@
 <!--
   @file AudioStudio.svelte
-  Dedicated Web Audio Studio (`15.2.2`):
-  - Real offline Web Audio decode + EBU R128 loudness normalization (-14 / -16 / -23 LUFS) + trim -> 16-bit PCM WAV download
-  - FLAC / Opus / AAC / MP3 codec selector, stream extraction, and honest CLI / REST API offload
-  - Live HTML5 `<audio>` source & processed preview
+  Dedicated Web Audio Studio (`15.1.2`):
+  - Interactive Canvas waveform visualizer with click-drag trim & fade-in/out handles
+  - Real offline Web Audio decode + adaptive voice denoise gate + 10-band parametric EQ
+    + fade ramps + EBU R128 loudness normalization (-14 / -16 / -23 LUFS) -> 16-bit PCM WAV download
+  - FLAC / Opus / AAC / MP3 & RNNoise / DeepFilterNet ONNX CLI / REST API offload
 -->
 <script lang="ts">
   import { onDestroy } from 'svelte';
@@ -13,15 +14,23 @@
   import { formatBytes } from '$lib/wasm/inspection';
   import UiIcon from '$lib/components/icons/UiIcon.svelte';
   import {
+    apply10BandEqOffline,
+    applyAdaptiveDenoiseGate,
+    applyFadeRamps,
     AUDIO_CODECS,
     buildAudioCliCommand,
     computeGainForTargetLufs,
+    computeWaveformPeaks,
+    DENOISE_MODELS,
     encodePcm16Wav,
+    EQ_BANDS,
+    EQ_PRESETS,
     estimateLoudnessLufs,
     formatDuration,
     LOUDNESS_PRESETS,
     type AudioCodecId,
-    type LoudnessTargetLufs
+    type LoudnessTargetLufs,
+    type VoiceDenoiseMode
   } from './media_ops';
 
   interface Props {
@@ -41,10 +50,24 @@
   let extractStreamOnly = $state<boolean>(false);
   let trimStartSec = $state<number>(0);
   let trimEndSec = $state<number>(0);
+  let fadeInSec = $state<number>(0);
+  let fadeOutSec = $state<number>(0);
   let durationSec = $state<number>(0);
   let measuredLufs = $state<number | null>(null);
   let sampleRate = $state<number>(0);
   let channelCount = $state<number>(0);
+
+  // Waveform visualizer state
+  let waveformPeaks = $state<number[]>([]);
+  let waveformLoading = $state<boolean>(false);
+  let waveformCanvas = $state<HTMLCanvasElement | null>(null);
+  let dragHandle = $state<'start' | 'end' | null>(null);
+
+  // 10-band parametric EQ & voice denoising state
+  let eqGains = $state<number[]>([0, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
+  let activeEqPreset = $state<string>('flat');
+  let denoiseMode = $state<VoiceDenoiseMode>('none');
+  let denoiseStrength = $state<number>(65);
 
   let isProcessing = $state<boolean>(false);
   let copiedCmd = $state<boolean>(false);
@@ -55,6 +78,10 @@
     if (!activeFile && initialFiles.length > 0) {
       loadAudioFile(initialFiles[0].file);
     }
+  });
+
+  $effect(() => {
+    drawWaveform(waveformCanvas, waveformPeaks, durationSec, trimStartSec, trimEndSec, fadeInSec, fadeOutSec);
   });
 
   onDestroy(() => {
@@ -75,8 +102,160 @@
     durationSec = 0;
     trimStartSec = 0;
     trimEndSec = 0;
+    fadeInSec = 0;
+    fadeOutSec = 0;
+    waveformPeaks = [];
     statusMessage = null;
     errorMessage = null;
+    void decodeWaveformPreview(file);
+  }
+
+  async function decodeWaveformPreview(file: File) {
+    const AudioCtx =
+      typeof window !== 'undefined'
+        ? window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext
+        : undefined;
+    if (!AudioCtx) return;
+
+    waveformLoading = true;
+    const ctx = new AudioCtx();
+    try {
+      const raw = await file.arrayBuffer();
+      const decoded = await ctx.decodeAudioData(raw.slice(0));
+      if (activeFile !== file) return;
+      sampleRate = decoded.sampleRate;
+      channelCount = decoded.numberOfChannels;
+      durationSec = decoded.duration;
+      if (trimEndSec === 0) {
+        trimEndSec = Math.round(decoded.duration * 10) / 10;
+      }
+      const channels: Float32Array[] = [];
+      for (let c = 0; c < decoded.numberOfChannels; c++) {
+        channels.push(decoded.getChannelData(c));
+      }
+      waveformPeaks = computeWaveformPeaks(channels, 120);
+      measuredLufs = estimateLoudnessLufs(channels);
+    } catch {
+      // Browser could not decode waveform preview; audio element may still play or offload to CLI.
+    } finally {
+      waveformLoading = false;
+      await ctx.close();
+    }
+  }
+
+  function drawWaveform(
+    canvas: HTMLCanvasElement | null,
+    peaks: number[],
+    totalDur: number,
+    startSec: number,
+    endSec: number,
+    fIn: number,
+    fOut: number
+  ) {
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    const w = canvas.width;
+    const h = canvas.height;
+    ctx.clearRect(0, 0, w, h);
+
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.55)';
+    ctx.fillRect(0, 0, w, h);
+
+    const bars = peaks.length > 0 ? peaks : new Array<number>(80).fill(0.12);
+    const barW = w / bars.length;
+    const safeDur = totalDur > 0 ? totalDur : 1;
+    const sRatio = Math.max(0, Math.min(1, startSec / safeDur));
+    const eRatio = endSec > startSec ? Math.max(sRatio + 0.01, Math.min(1, endSec / safeDur)) : 1;
+    const startX = sRatio * w;
+    const endX = eRatio * w;
+
+    for (let i = 0; i < bars.length; i++) {
+      const x = i * barW;
+      const center = x + barW / 2;
+      const active = center >= startX && center <= endX;
+      const amp = bars[i] * (h * 0.78);
+      ctx.fillStyle = active ? '#00f0ff' : 'rgba(148, 163, 184, 0.35)';
+      ctx.fillRect(x + 1, (h - amp) / 2, Math.max(1.5, barW - 2), amp);
+    }
+
+    // Dim excluded trim regions
+    ctx.fillStyle = 'rgba(2, 6, 23, 0.52)';
+    if (startX > 0) ctx.fillRect(0, 0, startX, h);
+    if (endX < w) ctx.fillRect(endX, 0, w - endX, h);
+
+    // Fade-in / fade-out envelope triangles
+    const winDur = Math.max(0.1, (endSec > startSec ? endSec : safeDur) - startSec);
+    if (fIn > 0) {
+      const fx = Math.min(endX - startX, (fIn / winDur) * (endX - startX));
+      ctx.fillStyle = 'rgba(16, 185, 129, 0.25)';
+      ctx.beginPath();
+      ctx.moveTo(startX, h);
+      ctx.lineTo(startX, 0);
+      ctx.lineTo(startX + fx, 0);
+      ctx.closePath();
+      ctx.fill();
+    }
+    if (fOut > 0) {
+      const fx = Math.min(endX - startX, (fOut / winDur) * (endX - startX));
+      ctx.fillStyle = 'rgba(245, 158, 11, 0.25)';
+      ctx.beginPath();
+      ctx.moveTo(endX, h);
+      ctx.lineTo(endX, 0);
+      ctx.lineTo(endX - fx, 0);
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    // Trim handle bars
+    ctx.fillStyle = '#00f0ff';
+    ctx.fillRect(Math.max(0, startX - 2), 0, 4, h);
+    ctx.fillRect(Math.min(w - 4, endX - 2), 0, 4, h);
+  }
+
+  function pointerToSec(event: PointerEvent): number | null {
+    if (!waveformCanvas || durationSec <= 0) return null;
+    const rect = waveformCanvas.getBoundingClientRect();
+    if (rect.width <= 0) return null;
+    const ratio = Math.max(0, Math.min(1, (event.clientX - rect.left) / rect.width));
+    return Math.round(ratio * durationSec * 10) / 10;
+  }
+
+  function handleWaveDown(event: PointerEvent) {
+    const sec = pointerToSec(event);
+    if (sec === null) return;
+    const curEnd = trimEndSec > trimStartSec ? trimEndSec : durationSec;
+    dragHandle = Math.abs(sec - trimStartSec) <= Math.abs(sec - curEnd) ? 'start' : 'end';
+    updateTrimFromSec(sec);
+  }
+
+  function handleWaveMove(event: PointerEvent) {
+    if (!dragHandle) return;
+    const sec = pointerToSec(event);
+    if (sec === null) return;
+    updateTrimFromSec(sec);
+  }
+
+  function updateTrimFromSec(sec: number) {
+    if (dragHandle === 'start') {
+      const maxStart = Math.max(0, (trimEndSec > 0 ? trimEndSec : durationSec) - 0.2);
+      trimStartSec = Math.max(0, Math.min(maxStart, sec));
+    } else if (dragHandle === 'end') {
+      trimEndSec = Math.max(trimStartSec + 0.2, Math.min(durationSec, sec));
+    }
+  }
+
+  function applyEqPreset(presetId: string) {
+    const preset = EQ_PRESETS.find((p) => p.id === presetId);
+    if (!preset) return;
+    activeEqPreset = presetId;
+    eqGains = [...preset.gainsDb];
+  }
+
+  function setEqBand(idx: number, val: number) {
+    activeEqPreset = 'custom';
+    eqGains = eqGains.map((g, i) => (i === idx ? val : g));
   }
 
   function handleFilesSelected(items: InspectedItem[]) {
@@ -87,20 +266,25 @@
 
   function handleMetadata(e: Event) {
     const el = e.currentTarget as HTMLAudioElement;
-    durationSec = Number.isFinite(el.duration) ? el.duration : 0;
-    if (durationSec > 0 && trimEndSec === 0) {
+    if (durationSec === 0 && Number.isFinite(el.duration)) {
+      durationSec = el.duration;
       trimEndSec = Math.round(durationSec * 10) / 10;
     }
   }
 
   const codecMeta = $derived(AUDIO_CODECS.find((c) => c.id === codec) ?? AUDIO_CODECS[0]);
+  const denoiseMeta = $derived(DENOISE_MODELS.find((m) => m.id === denoiseMode) ?? DENOISE_MODELS[0]);
   const cliCommand = $derived(
     buildAudioCliCommand({
       fileName: activeFile?.name ?? 'input.wav',
       codec,
       bitrateKbps,
       targetLufs,
-      extractStreamOnly
+      extractStreamOnly,
+      fadeInSec,
+      fadeOutSec,
+      denoiseMode,
+      eqGainsDb: eqGains
     })
   );
 
@@ -132,6 +316,13 @@
           channels.push(decoded.getChannelData(c).slice(startSample, endSample));
         }
 
+        // DSP chain: Adaptive denoise -> 10-band EQ -> Fade ramps -> EBU R128 LUFS normalize
+        if (denoiseMode === 'adaptive-gate') {
+          applyAdaptiveDenoiseGate(channels, decoded.sampleRate, denoiseStrength / 100);
+        }
+        apply10BandEqOffline(channels, decoded.sampleRate, eqGains);
+        applyFadeRamps(channels, decoded.sampleRate, fadeInSec, fadeOutSec);
+
         const measured = estimateLoudnessLufs(channels);
         measuredLufs = measured;
         const gain = computeGainForTargetLufs(measured, targetLufs);
@@ -140,10 +331,14 @@
         if (outputPreviewUrl) URL.revokeObjectURL(outputPreviewUrl);
         outputWavBytes = wavBytes;
         outputPreviewUrl = URL.createObjectURL(new Blob([wavBytes as BlobPart], { type: 'audio/wav' }));
+        const extraNote =
+          denoiseMode === 'rnnoise' || denoiseMode === 'deepfilternet'
+            ? ` (Note: ${denoiseMeta.label} neural model runs via native CLI; exported without ONNX stage.)`
+            : '';
         statusMessage =
           targetLufs === 0
-            ? `Exported WAV (${formatBytes(wavBytes.byteLength)}) with original dynamics preserved.`
-            : `Normalized from ${measured} LUFS to ${targetLufs} LUFS target (${formatBytes(wavBytes.byteLength)} WAV ready).`;
+            ? `Exported WAV (${formatBytes(wavBytes.byteLength)}) with EQ/fades applied.${extraNote}`
+            : `Normalized from ${measured} LUFS to ${targetLufs} LUFS target (${formatBytes(wavBytes.byteLength)} WAV ready).${extraNote}`;
       } finally {
         await ctx.close();
       }
@@ -256,7 +451,7 @@
         </section>
 
         <section class="panel">
-          <h3 class="panel-title">Bitrate, Trim &amp; Stream Extraction</h3>
+          <h3 class="panel-title">Trim, Fades &amp; Stream Extraction</h3>
           {#if codec !== 'wav' && codec !== 'flac'}
             <div class="panel-head">
               <span class="muted-note">Target Bitrate</span>
@@ -273,45 +468,135 @@
               <span>Trim End (s)</span>
               <input type="number" min="0" step="0.5" bind:value={trimEndSec} />
             </label>
+            <label>
+              <span>Fade In (s)</span>
+              <input type="number" min="0" max="15" step="0.2" bind:value={fadeInSec} />
+            </label>
+            <label>
+              <span>Fade Out (s)</span>
+              <input type="number" min="0" max="15" step="0.2" bind:value={fadeOutSec} />
+            </label>
           </div>
           <label class="toggle-row">
             <input type="checkbox" bind:checked={extractStreamOnly} />
             <span>Extract audio stream only (strip video/cover art tracks)</span>
           </label>
         </section>
+
+        <section class="panel">
+          <div class="panel-head">
+            <h3 class="panel-title">Local Voice Denoising</h3>
+            <span class={`badge ${denoiseMeta.localBrowser ? 'local' : 'offload'}`}>
+              {denoiseMeta.localBrowser ? 'Browser Ready' : 'ONNX CLI'}
+            </span>
+          </div>
+          <div class="codec-grid">
+            {#each DENOISE_MODELS as model}
+              <button
+                type="button"
+                class="pill-card"
+                class:active={denoiseMode === model.id}
+                onclick={() => (denoiseMode = model.id)}
+              >
+                <span>{model.label}</span>
+                <small>{model.localBrowser ? 'Local' : 'Native ONNX'}</small>
+              </button>
+            {/each}
+          </div>
+          {#if denoiseMode !== 'none'}
+            <div class="panel-head">
+              <span class="muted-note">Reduction Strength</span>
+              <span class="badge local">{denoiseStrength}%</span>
+            </div>
+            <input type="range" class="slider" min="15" max="100" step="5" bind:value={denoiseStrength} />
+          {/if}
+          <p class="muted-note">{denoiseMeta.note}</p>
+        </section>
       </div>
 
       <div class="col">
         <section class="panel">
-          <h3 class="panel-title">Source Playback Preview</h3>
+          <div class="panel-head">
+            <h3 class="panel-title">Interactive Waveform &amp; Playback</h3>
+            <span class="muted-note">
+              {waveformLoading ? 'Decoding waveform...' : 'Drag cyan handles to trim'}
+            </span>
+          </div>
+          <canvas
+            class="waveform-canvas"
+            width="640"
+            height="120"
+            bind:this={waveformCanvas}
+            onpointerdown={handleWaveDown}
+            onpointermove={handleWaveMove}
+            onpointerup={() => (dragHandle = null)}
+            onpointerleave={() => (dragHandle = null)}
+          ></canvas>
           {#if sourcePreviewUrl}
             <audio src={sourcePreviewUrl} controls class="audio-player" onloadedmetadata={handleMetadata}></audio>
           {/if}
 
           {#if outputPreviewUrl && outputWavBytes}
-            <h3 class="panel-title spaced">Normalized Output Preview</h3>
+            <h3 class="panel-title spaced">Processed Output Preview</h3>
             <audio src={outputPreviewUrl} controls class="audio-player"></audio>
             <button type="button" class="primary-btn" onclick={downloadWav}>
               <UiIcon name="upload" size={16} />
-              <span>Download Normalized WAV ({formatBytes(outputWavBytes.byteLength)})</span>
+              <span>Download Processed WAV ({formatBytes(outputWavBytes.byteLength)})</span>
             </button>
           {/if}
+        </section>
+
+        <section class="panel">
+          <div class="panel-head">
+            <h3 class="panel-title">10-Band Parametric EQ</h3>
+            <button type="button" class="link-btn" onclick={() => applyEqPreset('flat')}>Reset Flat</button>
+          </div>
+          <div class="eq-presets">
+            {#each EQ_PRESETS as preset}
+              <button
+                type="button"
+                class="eq-preset-btn"
+                class:active={activeEqPreset === preset.id}
+                onclick={() => applyEqPreset(preset.id)}
+              >
+                {preset.label}
+              </button>
+            {/each}
+          </div>
+          <div class="eq-grid">
+            {#each EQ_BANDS as band, idx}
+              <div class="eq-band">
+                <span class="eq-db">{eqGains[idx] > 0 ? `+${eqGains[idx]}` : eqGains[idx]}</span>
+                <input
+                  type="range"
+                  class="eq-slider"
+                  min="-12"
+                  max="12"
+                  step="1"
+                  aria-label={`EQ ${band.label} Hz`}
+                  value={eqGains[idx]}
+                  oninput={(e) => setEqBand(idx, Number((e.currentTarget as HTMLInputElement).value))}
+                />
+                <span class="eq-freq">{band.label}</span>
+              </div>
+            {/each}
+          </div>
         </section>
 
         <section class="panel">
           {#if codecMeta.localReady}
             <h3 class="panel-title">Run Offline in Browser</h3>
             <p class="muted-note">
-              Decodes the audio track with the Web Audio API, applies your trim window and LUFS normalization gain (with +/-18 dB safety clamp &amp; peak limiting), and exports a downloadable 16-bit PCM `.wav` file locally.
+              Decodes the audio track with the Web Audio API, applies your trim window, adaptive voice gate, 10-band parametric EQ, fades, and LUFS normalization gain (with +/-18 dB safety clamp &amp; peak limiting), and exports a downloadable 16-bit PCM <code>.wav</code> file locally.
             </p>
             <button type="button" class="primary-btn" disabled={isProcessing} onclick={processLocalWav}>
               <UiIcon name={isProcessing ? 'cpu' : 'sparkles'} size={16} />
-              <span>{isProcessing ? 'Processing Audio...' : 'Normalize & Export WAV Locally'}</span>
+              <span>{isProcessing ? 'Processing Audio...' : 'Process & Export WAV Locally'}</span>
             </button>
           {:else}
             <h3 class="panel-title">CLI / REST API Offload</h3>
             <p class="muted-note">
-              Encoding {codecMeta.label} requires the native Rust CLI (`filefusion`) or an enabled REST API offload server.
+              Encoding {codecMeta.label} requires the native Rust CLI (<code>filefusion</code>) or an enabled REST API offload server.
             </p>
             <code class="cli-box">{cliCommand}</code>
             <div class="action-row">
@@ -520,6 +805,75 @@
 
   .audio-player {
     width: 100%;
+  }
+
+  .waveform-canvas {
+    width: 100%;
+    height: 112px;
+    border-radius: var(--ff-radius-sm);
+    border: 1px solid var(--ff-border);
+    cursor: ew-resize;
+    display: block;
+    touch-action: none;
+  }
+
+  .eq-presets {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .eq-preset-btn {
+    border: 1px solid var(--ff-border);
+    background: var(--ff-surface-elevated);
+    color: var(--ff-text-secondary);
+    border-radius: var(--ff-radius-sm);
+    padding: 4px 8px;
+    font-size: 0.72rem;
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  .eq-preset-btn.active {
+    border-color: var(--ff-primary);
+    color: var(--ff-primary);
+  }
+
+  .eq-grid {
+    display: grid;
+    grid-template-columns: repeat(10, minmax(0, 1fr));
+    gap: 4px;
+    align-items: center;
+  }
+
+  @media (max-width: 600px) {
+    .eq-grid {
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      row-gap: 10px;
+    }
+  }
+
+  .eq-band {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+  }
+
+  .eq-slider {
+    writing-mode: vertical-lr;
+    direction: rtl;
+    width: 20px;
+    height: 82px;
+    accent-color: var(--ff-primary);
+    cursor: pointer;
+  }
+
+  .eq-db,
+  .eq-freq {
+    font-size: 0.66rem;
+    color: var(--ff-text-muted);
+    font-variant-numeric: tabular-nums;
   }
 
   .cli-box {

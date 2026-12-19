@@ -1,8 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import {
+  apply10BandEqOffline,
+  applyAdaptiveDenoiseGate,
+  applyFadeRamps,
   buildAudioCliCommand,
   buildVideoCliCommand,
   computeGainForTargetLufs,
+  computeWaveformPeaks,
   encodePcm16Wav,
   estimateLoudnessLufs,
   formatDuration,
@@ -49,6 +53,52 @@ describe('media_ops', () => {
     expect(aCmd).toContain('--bitrate 128k');
     expect(aCmd).toContain('--lufs -16');
     expect(aCmd).toContain('--extract-audio');
+  });
+
+  it('computes waveform peaks, applies fade ramps, 10-band EQ, and voice denoise gate', () => {
+    const sr = 16000;
+    const ch = new Float32Array(sr);
+    for (let i = 0; i < sr / 2; i++) ch[i] = 0.005;
+    for (let i = sr / 2; i < sr; i++) ch[i] = Math.sin((2 * Math.PI * 1000 * i) / sr) * 0.3;
+
+    const peaks = computeWaveformPeaks([ch], 32);
+    expect(peaks).toHaveLength(32);
+    expect(Math.max(...peaks)).toBeCloseTo(1, 3);
+    expect(peaks[0]).toBeLessThan(peaks[24]);
+
+    const quietBefore = ch.slice(0, sr / 2).reduce((acc, v) => acc + Math.abs(v), 0);
+    applyAdaptiveDenoiseGate([ch], sr, 0.85);
+    const quietAfter = ch.slice(0, sr / 2).reduce((acc, v) => acc + Math.abs(v), 0);
+    expect(quietAfter).toBeLessThan(quietBefore * 0.5);
+
+    const eqBuf = new Float32Array(4800);
+    for (let i = 0; i < eqBuf.length; i++) eqBuf[i] = Math.sin((2 * Math.PI * 1000 * i) / 48000) * 0.2;
+    const beforeEnergy = eqBuf.reduce((acc, v) => acc + v * v, 0);
+    apply10BandEqOffline([eqBuf], 48000, [0, 0, 0, 0, 0, 6, 0, 0, 0, 0]);
+    const afterEnergy = eqBuf.reduce((acc, v) => acc + v * v, 0);
+    expect(afterEnergy).toBeGreaterThan(beforeEnergy * 1.8);
+
+    const fadeBuf = new Float32Array(1000).fill(1);
+    applyFadeRamps([fadeBuf], 1000, 0.1, 0.1);
+    expect(fadeBuf[0]).toBeCloseTo(0, 4);
+    expect(fadeBuf[500]).toBeCloseTo(1, 4);
+    expect(fadeBuf[999]).toBeLessThan(0.02);
+
+    const cmd = buildAudioCliCommand({
+      fileName: 'voice.wav',
+      codec: 'opus',
+      bitrateKbps: 96,
+      targetLufs: -16,
+      extractStreamOnly: false,
+      fadeInSec: 1.0,
+      fadeOutSec: 2.0,
+      denoiseMode: 'rnnoise',
+      eqGainsDb: [0, 0, 0, 0, 0, 3, 0, 0, 0, 0]
+    });
+    expect(cmd).toContain('--fade-in 1.0');
+    expect(cmd).toContain('--fade-out 2.0');
+    expect(cmd).toContain('--denoise rnnoise');
+    expect(cmd).toContain('--eq "0.0,0.0,0.0,0.0,0.0,3.0,0.0,0.0,0.0,0.0"');
   });
 
   it('estimates loudness, computes bounded gain, and encodes valid 16-bit WAV PCM', () => {
