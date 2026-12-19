@@ -14,6 +14,7 @@
 
 pub mod consent;
 pub mod heuristic;
+pub mod layout;
 pub mod onnx;
 pub mod provider;
 pub mod restoration;
@@ -29,6 +30,10 @@ use file_core::{ErrorCode, FileFusionError, FileFusionResult};
 pub use heuristic::{
     LocalHeuristicEngine, SynthesizedWorkflowPipeline, SynthesizedWorkflowStep,
     format_table_as_csv, format_table_as_json,
+};
+pub use layout::{
+    LayoutRegion, LayoutRegionKind, LayoutSegmentationReport, NormalizedBBox,
+    segment_document_layout, sort_reading_order,
 };
 pub use onnx::{OnnxModelMetadata, OnnxRuntimeAdapter, OnnxStatus};
 pub use provider::{ExternalAiClient, ProviderConfig, ProviderResponse};
