@@ -15,6 +15,7 @@
   import { batchQueue } from '$lib/components/batch/batch_queue.svelte';
   import { formatBytes } from '$lib/wasm/inspection';
   import UiIcon from '$lib/components/icons/UiIcon.svelte';
+  import RestoreWorkbench from './RestoreWorkbench.svelte';
   import {
     buildCompactPageRangeSpec,
     buildPdfCliCommand,
@@ -225,6 +226,7 @@
   <div class="pdf-tabs" role="tablist" aria-label="PDF Studio Operations">
     {#each [
       { id: 'compress', label: 'Compress & DPI' },
+      { id: 'restore', label: 'Restore Scan' },
       { id: 'reorder', label: 'Reorder Pages' },
       { id: 'merge', label: 'Merge' },
       { id: 'split', label: 'Split' },
@@ -246,6 +248,9 @@
     {/each}
   </div>
 
+  {#if activeTab === 'restore'}
+    <RestoreWorkbench />
+  {:else}
   <div class="pdf-body-grid">
     <!-- Left: File Queue & Real Worker Telemetry -->
     <div class="pdf-col">
@@ -502,6 +507,7 @@
       </div>
     </div>
   </div>
+  {/if}
 </div>
 
 <style>

@@ -2,6 +2,7 @@ export const PDF_PAGE_BATCH_SIZE = 20;
 
 export type PdfStudioTab =
   | 'compress'
+  | 'restore'
   | 'reorder'
   | 'merge'
   | 'split'
@@ -137,6 +138,8 @@ export function buildPdfCliCommand(params: {
     }
     case 'annotate':
       return `filefusion pdf-annotate ${quotedIn} -o "${base}_annotated.pdf" --count ${params.annotations.length}`;
+    case 'restore':
+      return `filefusion restore ${quotedIn} -o "${base}_restored.pdf" --format pdfa-1b --sauvola`;
     case 'protect':
       return `filefusion pdf-protect ${quotedIn} -o "${base}_protected.pdf" --aes-256 --watermark "${params.watermarkText.trim()}"`;
   }

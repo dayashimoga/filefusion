@@ -9,8 +9,8 @@
 
 - **Stage:** Stage 16 (Rev. Stages 13–19 Delta) — Intelligent Document Restoration Pipeline (Open-Source Local AI)
 - **Phase:** Phase 16.2 — Per-Layer Processing, Reconstruction & Studio UI
-- **Subphase:** `16.2.1` — Stages 4–5: OCR binary probe, pure-Rust SVG diagram vectorization, continuous-tone 3x3 median photo denoising, Markdown assembly, and PDF/A-1b XMP generator
-- **Status:** `[x] Completed` (Awaiting user approval to proceed to `16.2.2`)
+- **Subphase:** `16.2.2` — Document Restoration Workbench UI inside PDF & Restore studio (Web live Sauvola/layout engine + layer-overlay toggles + Split-Curtain compare + Flutter parity card)
+- **Status:** `[x] Completed` (Stage 16 v2 Complete — Awaiting user approval to proceed to `18.1.1`)
 
 ---
 
@@ -66,8 +66,8 @@ Prior Stages 13–18 (`9661dc1..b183d4d`) are complete and pushed to `origin/mai
 | **`15.2.2`** | Upgrade PDF Studio (Web + Flutter): drag-drop thumbnails, target-MB/DPI parity, true redaction, vector annotations, lazy 20-page batches | `@rust-core` + `@ui-ux-systems` | `[x] Completed` | `40k` | `~31.0k` | `1ab3521` | `cargo fmt`/`clippy` PASS · `compression-pdf` redact 1/1 PASS · `web` check 0 errors, 89/89 & build PASS · Flutter 2/2 PASS |
 | **`16.1.1`** | Doc Restoration Stages 1–2: deskew/dewarp + Sauvola background removal + optional Real-ESRGAN fallback & model catalog | `@ml-vision` | `[x] Completed` | `44k` | `~21.5k` | `6b72c57` | `cargo fmt`/`clippy` PASS · `ai-engine` restoration 2/2 PASS (incl. residual skew check) |
 | **`16.1.2`** | Doc Restoration Stage 3: layout segmentation (`DocLayout-YOLO` probe + morphological Text/Table/Diagram/Photo + reading order) | `@ml-vision` | `[x] Completed` | `46k` | `~18.0k` | `cae1bd9` | `cargo fmt`/`clippy` PASS · `ai-engine` layout 1/1 PASS |
-| **`16.2.1`** | Doc Restoration Stages 4–5: OCR probe + SVG diagram vectorizer + photo median denoise → Markdown & PDF/A-1b | `@ml-vision` + `@rust-core` | `[x] Completed` | `44k` | `~20.5k` | *This commit* | `cargo fmt`/`clippy` PASS · `ai-engine` reconstruct 2/2 PASS |
-| **`16.2.2`** | Document Restoration Workbench UI (layer-overlay toggles + Split-Curtain scan compare) | `@ui-ux-systems` + `@web-wasm` | `[ ] Pending` | `30k` | — | — | Pending |
+| **`16.2.1`** | Doc Restoration Stages 4–5: OCR probe + SVG diagram vectorizer + photo median denoise → Markdown & PDF/A-1b | `@ml-vision` + `@rust-core` | `[x] Completed` | `44k` | `~20.5k` | `398f5fa` | `cargo fmt`/`clippy` PASS · `ai-engine` reconstruct 2/2 PASS |
+| **`16.2.2`** | Document Restoration Workbench UI (live Sauvola/layout, layer-overlay toggles, Split-Curtain scan compare, Flutter card) | `@ui-ux-systems` + `@web-wasm` | `[x] Completed` | `30k` | `~24.5k` | *This commit* | `web` check 0 errors, 91/91 & build PASS · `dart format` 0 diffs · `analyze` 0 issues · Flutter 3/3 PASS |
 | **`18.1.1`** | Consolidate rail into **7 Core Workspaces** + pinned Settings gear + `36px` Global Intake Dock (Web + Flutter) | `@ui-ux-systems` + `@web-wasm` | `[ ] Pending` | `34k` | — | — | Pending |
 | **`18.2.1`** | Precision Command-Deck 3-tier tonal theme (`#080C14`), Frost Light parity, action-capable `Ctrl+K` | `@ui-ux-systems` | `[ ] Pending` | `28k` | — | — | Pending |
 | **`18.2.2`** | `Workflows & Vault` inline telemetry & 1-click completion cards polish | `@ui-ux-systems` + `@rust-core` | `[ ] Pending` | `28k` | — | — | Pending |
@@ -78,6 +78,18 @@ Prior Stages 13–18 (`9661dc1..b183d4d`) are complete and pushed to `origin/mai
 ---
 
 ## Subphase Execution Log
+
+### Subphase 16.2.2 (Stages 13–19 Revision) — Document Restoration Workbench UI (Web + Flutter)
+
+| **Field** | **Detail** |
+| :--- | :--- |
+| **Stage / Phase / Subphase** | Stage 16 (v2) · Phase 16.2 · `16.2.2` |
+| **Owner Agent** | `@ui-ux-systems` + `@web-wasm` |
+| **Status** | `[x] Completed` (Stage 16 v2 Complete) |
+| **Budget (Est. / Cap)** | `~24.5k / 30k tokens` · `~5 min / 40 min` |
+| **Files Changed** | `apps/web/src/lib/components/studios/{restore_ops.ts,restore_ops.test.ts,RestoreWorkbench.svelte,pdf_ops.ts,PdfStudio.svelte}`, `packages/filefusion_ui/lib/src/studios/{restore_workbench_card.dart,studio_views.dart}`, `packages/filefusion_ui/lib/filefusion_ui.dart`, `packages/filefusion_ui/test/restore_workbench_card_test.dart`, `docs/PROGRESS.md` |
+| **Verification Output** | `pnpm --dir apps/web check`: PASS (`0 errors, 0 warnings`). `pnpm --dir apps/web test`: PASS (`21/21` files, `91/91` tests). `pnpm --dir apps/web build`: PASS. `dart format --output=none --set-exit-if-changed --line-length=120 packages/filefusion_ui`: PASS (`61 files, 0 changed`). `flutter analyze packages/filefusion_ui`: PASS (`0 issues`). `flutter test test/restore_workbench_card_test.dart test/pdf_advanced_tools_card_test.dart`: PASS (`3/3`). |
+| **Commit Reference** | Committed on `main` (see `git log -n 1 --grep=stage-16.2.2`) |
 
 ### Subphase 16.2.1 (Stages 13–19 Revision) — Document Restoration Stages 4–5 Reconstruction (`crates/ai-engine`)
 

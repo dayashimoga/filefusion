@@ -28,6 +28,7 @@ export 'src/studios/image_edit_controls_card.dart';
 export 'src/studios/jobs_studio_view.dart';
 export 'src/studios/pdf_advanced_tools_card.dart';
 export 'src/studios/preview_studio_view.dart';
+export 'src/studios/restore_workbench_card.dart';
 export 'src/studios/sanitize_lock_vault_card.dart';
 export 'src/studios/studio_views.dart';
 export 'src/theme/color_palette.dart';

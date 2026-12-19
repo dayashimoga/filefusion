@@ -9,6 +9,7 @@ import '../workflow/visual_workflow_builder.dart';
 import '../workflow/workflow_node_model.dart';
 import 'image_edit_controls_card.dart';
 import 'pdf_advanced_tools_card.dart';
+import 'restore_workbench_card.dart';
 
 /// Reusable studio header component.
 class StudioHeader extends StatelessWidget {
@@ -606,6 +607,7 @@ class _PdfStudioViewState extends State<PdfStudioView> {
   bool _grayscale = false;
   bool _stripMetadata = true;
   PdfAdvancedToolsState _advancedState = const PdfAdvancedToolsState();
+  RestoreWorkbenchState _restoreState = const RestoreWorkbenchState();
 
   @override
   Widget build(BuildContext context) {
@@ -753,6 +755,17 @@ class _PdfStudioViewState extends State<PdfStudioView> {
           PdfAdvancedToolsCard(
             state: _advancedState,
             onChanged: (next) => setState(() => _advancedState = next),
+          ),
+          const SizedBox(height: FileFusionSpacing.md),
+          RestoreWorkbenchCard(
+            state: _restoreState,
+            onChanged: (next) => setState(() => _restoreState = next),
+            onRunRestore: () {
+              final fmt = _restoreState.exportFormat;
+              final sauvola = _restoreState.sauvolaEnabled;
+              final up = _restoreState.upscale2x;
+              widget.onActionTriggered?.call('pdf_restore?format=$fmt&sauvola=$sauvola&upscale_2x=$up');
+            },
           ),
           const SizedBox(height: FileFusionSpacing.xl),
           ElevatedButton.icon(
