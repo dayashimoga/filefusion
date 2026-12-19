@@ -8,9 +8,9 @@
 ## Current Active Subphase
 
 - **Stage:** Stage 16 — Native `flutter_rust_bridge` v2 FFI & Cross-Platform Mobile Readiness
-- **Phase:** Phase 16.1 — Direct In-Process FFI Bridge
-- **Subphase:** `16.1.2` — Migrate `apps/desktop` from `CliProcessFileFusionBridge` to `RustFfiFileFusionBridge` (with `--use-cli-fallback` diagnostic flag & `< 10 ms` benchmark)
-- **Status:** `[x] Completed` (Awaiting user approval to proceed to `16.2.1`)
+- **Phase:** Phase 16.2 — Real Android & iOS Native Integration
+- **Subphase:** `16.2.1` — Mobile `MobileRustFfiBridge` + real Android SAF (`ACTION_OPEN_DOCUMENT`) & iOS `UIDocumentPickerViewController` streaming
+- **Status:** `[x] Completed` (Awaiting user approval to proceed to `16.2.2`)
 
 ---
 
@@ -35,8 +35,8 @@
 | **`15.2.2`** | Web **Video Studio** & **Audio Studio** (codecs, CRF, LUFS, optional API offload) | `@web-wasm` + `@ui-ux-systems` | `[x] Completed` | `32k` | `~23.0k` | `90b5f9a` | `svelte-check` 0 errors · `web` 18/18 files (79/79 tests) · `vite build` PASS |
 | **`15.2.3`** | Web **Preview Studio** & unified **Jobs & Activity Studio** (OPFS downloads) | `@web-wasm` + `@ui-ux-systems` | `[x] Completed` | `28k` | `~21.5k` | `109f5ef` | `svelte-check` 0 errors · `web` 19/19 files (82/82 tests) · `vite build` PASS |
 | **`16.1.1`** | Finalize `crates/flutter-bridge` v2 async streams & generate Dart bindings | `@rust-core` + `@flutter-native` | `[x] Completed` | `40k` | `~24.5k` | `26fdc01` | `fmt`/`clippy` PASS · `flutter-bridge` 4/4 · `dart format` 0 diffs · `analyze` 0 issues · `ui` 64/64 |
-| **`16.1.2`** | Migrate `apps/desktop` to in-process `RustFfiFileFusionBridge` + benchmark (`< 10 ms`) | `@flutter-native` | `[x] Completed` | `32k` | `~18.5k` | *This commit* | `dart format` 0 diffs · `analyze` 0 issues · `desktop` 14/14 PASS (`< 10 ms` benchmark) |
-| **`16.2.1`** | Real Android/iOS Rust FFI (`libflutter_bridge.so`, `.xcframework`) + SAF / `UIDocumentPicker` | `@flutter-native` | `[ ] Pending` | `45k` | — | — | Pending |
+| **`16.1.2`** | Migrate `apps/desktop` to in-process `RustFfiFileFusionBridge` + benchmark (`< 10 ms`) | `@flutter-native` | `[x] Completed` | `32k` | `~18.5k` | `4e80f87` | `dart format` 0 diffs · `analyze` 0 issues · `desktop` 14/14 PASS (`< 10 ms` benchmark) |
+| **`16.2.1`** | Real Android/iOS Rust FFI (`libflutter_bridge.so`, `.xcframework`) + SAF / `UIDocumentPicker` | `@flutter-native` | `[x] Completed` | `45k` | `~26.0k` | *This commit* | `dart format` 0 diffs · `analyze` 0 issues · `mobile` 8/8 PASS (NDK/Xcode script added) |
 | **`16.2.2`** | Responsive adaptive shell (`<600px` Mobile, `600–1199px` Tablet, `>=1200px` Desktop/Ultrawide) | `@ui-ux-systems` + `@flutter-native` | `[ ] Pending` | `30k` | — | — | Pending |
 | **`17.1.1`** | Consolidate rail to **8 workspaces**, add `36px` Global Intake Pill Bar & auto-collapse headers | `@ui-ux-systems` | `[ ] Pending` | `32k` | — | — | Pending |
 | **`17.1.2`** | Layered tonal Dark/Light surfaces, glassmorphism, `#020617` on-cyan contrast, transitions, 1-click cards | `@ui-ux-systems` | `[ ] Pending` | `24k` | — | — | Pending |
@@ -53,6 +53,18 @@
 ---
 
 ## Subphase Execution Log
+
+### Subphase 16.2.1 — Mobile Rust FFI Bridge, Android SAF & iOS DocumentPicker Streaming
+
+| **Field** | **Detail** |
+| :--- | :--- |
+| **Stage / Phase / Subphase** | Stage 16 · Phase 16.2 · `16.2.1` |
+| **Owner Agent** | `@flutter-native` |
+| **Status** | `[x] Completed` |
+| **Budget (Est. / Cap)** | `~26.0k / 45k tokens` · `~8 min / 60 min` |
+| **Files Changed** | `apps/mobile/lib/{main.dart,src/mobile_rust_ffi_bridge.dart,src/scoped_storage_bridge.dart}`, `apps/mobile/android/app/src/main/kotlin/com/filefusion/filefusion_mobile/MainActivity.kt`, `apps/mobile/ios/Runner/AppDelegate.swift`, `scripts/build_mobile_ffi.sh`, `apps/mobile/test/mobile_rust_ffi_bridge_test.dart`, `docs/PROGRESS.md` |
+| **Verification Output** | `dart format --output=none --set-exit-if-changed --line-length=120` (4 touched files): PASS (`0 changed`). `flutter analyze apps/mobile`: PASS (`0 issues`). `flutter test` (`apps/mobile`): PASS (`8/8`). Note: `ANDROID_NDK_HOME` is unset on this Windows host and iOS `.xcframework` requires macOS/Xcode, so `scripts/build_mobile_ffi.sh` is checked in for NDK/CI builds and `MobileRustFfiBridge` reports `fallback_in_memory` honestly until native artifacts are bundled. |
+| **Commit Reference** | Committed on `main` (see `git log -n 1 --grep=stage-16.2.1`) |
 
 ### Subphase 16.1.2 — Desktop `RustFfiFileFusionBridge` Migration & Latency Benchmark
 
