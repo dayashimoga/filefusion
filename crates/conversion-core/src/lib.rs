@@ -40,7 +40,10 @@ use compression_video::{VideoCompressionEngine, VideoCompressionOptions};
 use file_core::IsolatedProcessRunner;
 
 pub use graph::{ConversionGraph, ResolvedConversionPlan};
-pub use office_epub::{PdfPreviewPage, PdfPreviewPayload, extract_pdf_preview};
+pub use office_epub::{
+    PdfPreviewPage, PdfPreviewPayload, detect_pdf_rasterizer_backend, extract_pdf_preview,
+    extract_pdf_preview_range, parse_preview_page_range,
+};
 pub use preflight::{
     StructuralInventory, analyze_markup_structure, build_fidelity_report, evaluate_preflight,
 };

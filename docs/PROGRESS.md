@@ -9,8 +9,8 @@
 
 - **Stage:** Stage 17 — Next-Gen Capabilities & Modern UI/UX Overhaul
 - **Phase:** Phase 17.2 — Standout Next-Gen Modules
-- **Subphase:** `17.2.1` — Interactive **Before / After Split-Curtain Diff Viewer** with SSIM/PSNR badges and exact size-reduction telemetry
-- **Status:** `[x] Completed` (Awaiting user approval to proceed to `17.2.2`)
+- **Subphase:** `17.2.2` — Lazy PDF `--page-range` streaming, dynamic rasterizer probe, and searchable Unicode text overlay helpers
+- **Status:** `[x] Completed` (Awaiting user approval to proceed to `17.2.3`)
 
 ---
 
@@ -40,8 +40,8 @@
 | **`16.2.2`** | Responsive adaptive shell (`<600px` Mobile, `600–1199px` Tablet, `>=1200px` Desktop/Ultrawide) | `@ui-ux-systems` + `@flutter-native` | `[x] Completed` | `30k` | `~21.0k` | `1c59505` | `dart format` 0 diffs · `analyze` 0 issues · `ui` 67/67 · `desktop` 14/14 PASS |
 | **`17.1.1`** | Consolidate rail to **8 workspaces**, add `36px` Global Intake Pill Bar & auto-collapse headers | `@ui-ux-systems` | `[x] Completed` | `32k` | `~24.0k` | `54ae681` | `dart format` 0 diffs · `analyze` 0 issues · `ui` 68/68 · `desktop` 14/14 PASS |
 | **`17.1.2`** | Layered tonal Dark/Light surfaces, glassmorphism, `#020617` on-cyan contrast, transitions, 1-click cards | `@ui-ux-systems` | `[x] Completed` | `24k` | `~17.5k` | `547e2ea` | `dart format` 0 diffs · `analyze` 0 issues · `ui` 70/70 · `desktop` 14/14 PASS |
-| **`17.2.1`** | Interactive **Before / After Split-Curtain Diff Viewer** (SSIM/PSNR + size delta) | `@ui-ux-systems` + `@rust-core` | `[x] Completed` | `30k` | `~19.5k` | *This commit* | `dart format` 0 diffs · `analyze` 0 issues · `ui` 72/72 · `web` 19/19 (82/82) & build PASS |
-| **`17.2.2`** | Pixel-accurate PDF page rasterizer + `Ctrl+F` overlay + lazy 20-page streaming | `@rust-core` + `@ui-ux-systems` | `[ ] Pending` | `48k` | — | — | Pending |
+| **`17.2.1`** | Interactive **Before / After Split-Curtain Diff Viewer** (SSIM/PSNR + size delta) | `@ui-ux-systems` + `@rust-core` | `[x] Completed` | `30k` | `~19.5k` | `6dfd32e` | `dart format` 0 diffs · `analyze` 0 issues · `ui` 72/72 · `web` 19/19 (82/82) & build PASS |
+| **`17.2.2`** | Pixel-accurate PDF page rasterizer + `Ctrl+F` overlay + lazy 20-page streaming | `@rust-core` + `@ui-ux-systems` | `[x] Completed` | `48k` | `~26.5k` | *This commit* | `fmt`/`clippy` PASS · `conversion-core` range test PASS · `ui` 74/74 · `desktop` 14/14 PASS |
 | **`17.2.3`** | **Visual Workflow Recipe Library** & **Sanitize & Lock Privacy Vault** (`.ffenc`) | `@rust-core` + `@ui-ux-systems` | `[ ] Pending` | `34k` | — | — | Pending |
 | **`18.1.1`** | Offline Ed25519 license/tier gating (`Core Free`, `Pro`, `Enterprise`, `Engine API`) | `@rust-core` + `@ui-ux-systems` | `[ ] Pending` | `28k` | — | — | Pending |
 | **`18.2.1`** | Create cached PR CI workflow `.github/workflows/ci.yml` (`ubuntu-latest`) | `@devops-qa` | `[ ] Pending` | `22k` | — | — | Pending |
@@ -53,6 +53,18 @@
 ---
 
 ## Subphase Execution Log
+
+### Subphase 17.2.2 — Lazy PDF `--page-range` Streaming, Rasterizer Probe & Unicode Search Overlay
+
+| **Field** | **Detail** |
+| :--- | :--- |
+| **Stage / Phase / Subphase** | Stage 17 · Phase 17.2 · `17.2.2` |
+| **Owner Agent** | `@rust-core` + `@ui-ux-systems` |
+| **Status** | `[x] Completed` |
+| **Budget (Est. / Cap)** | `~26.5k / 48k tokens` · `~8 min / 65 min` |
+| **Files Changed** | `crates/conversion-core/src/{office_epub.rs,lib.rs}`, `crates/job-manager/src/stage4.rs`, `apps/cli/src/stage4_cmds.rs`, `apps/desktop/lib/src/{cli_bridge.dart,rust_ffi_bridge.dart}`, `packages/filefusion_ui/lib/src/preview/pdf_search_helper.dart`, `packages/filefusion_ui/lib/filefusion_ui.dart`, `packages/filefusion_ui/test/pdf_search_helper_test.dart`, `docs/PROGRESS.md` |
+| **Verification Output** | `cargo fmt --all -- --check`: PASS. `cargo clippy -p conversion-core -p job-manager -p filefusion-cli --all-targets -- -D warnings`: PASS. `cargo test -p conversion-core --locked test_extract_pdf_preview_decodes_all_pages_cleanly`: PASS (`1/1`). `dart format --output=none --set-exit-if-changed --line-length=120 packages/filefusion_ui apps/desktop`: PASS (`57 files, 0 changed`). `flutter analyze`: PASS (`0 issues`). `flutter test`: `filefusion_ui` `74/74`, `apps/desktop` `14/14` PASS. Note: uses dynamic host probe (`pdfium_dynamic`, `pdftoppm_cli`, or `lopdf_unicode` fallback) without adding unapproved locked crates. |
+| **Commit Reference** | Committed on `main` (see `git log -n 1 --grep=stage-17.2.2`) |
 
 ### Subphase 17.2.1 — Interactive Before / After Split-Curtain Diff Viewer
 

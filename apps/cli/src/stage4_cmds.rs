@@ -287,11 +287,14 @@ pub(crate) enum PdfAction {
         #[arg(long)]
         json: bool,
     },
-    /// Extract clean per-page Unicode text and embedded images across all pages for UI preview (`FR-DOC-003`).
+    /// Extract clean per-page Unicode text and embedded images across all pages or a lazy `--page-range` batch (`FR-DOC-003`, `17.2.2`).
     Preview {
         /// Input PDF path.
         #[arg(value_name = "INPUT")]
         input: PathBuf,
+        /// Optional 1-based page range batch (e.g. `"1-20"` or `"21-40"`).
+        #[arg(long, value_name = "RANGE")]
+        page_range: Option<String>,
         /// Emit machine-readable JSON output.
         #[arg(long)]
         json: bool,
@@ -756,12 +759,22 @@ fn handle_pdf_inspect(
             ),
             Err(err) => report_cli_error(&err, *json || log_json),
         },
-        PdfAction::Preview { input, json } => match mgr.pdf_preview(input, ctx) {
+        PdfAction::Preview {
+            input,
+            page_range,
+            json,
+        } => match mgr.pdf_preview_range(input, page_range.as_deref(), ctx) {
             Ok(rep) if *json => emit_json_stdout(&rep),
             Ok(rep) => emit_text_stdout(
                 &format!(
-                    "PDF Preview: v{}, pages={}, images={}, encrypted={}",
-                    rep.pdf_version, rep.total_pages, rep.image_count, rep.is_encrypted
+                    "PDF Preview: v{}, pages={}, loaded={}, has_more={}, backend={}, images={}, encrypted={}",
+                    rep.pdf_version,
+                    rep.total_pages,
+                    rep.pages.len(),
+                    rep.has_more,
+                    rep.rasterizer_backend,
+                    rep.image_count,
+                    rep.is_encrypted
                 ),
                 false,
             ),

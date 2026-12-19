@@ -767,6 +767,20 @@ impl JobManager {
         input_path: &Path,
         ctx: &JobContext,
     ) -> FileFusionResult<conversion_core::PdfPreviewPayload> {
+        self.pdf_preview_range(input_path, None, ctx)
+    }
+
+    /// Extracts PDF preview Unicode text and embedded images for an optional lazy
+    /// `--page-range` batch (e.g. `"1-20"`) to support 1,000+ page documents (`17.2.2`).
+    ///
+    /// # Errors
+    /// Returns [`FileFusionError`] if reading, parsing, or range-filtering the PDF fails.
+    pub fn pdf_preview_range(
+        &self,
+        input_path: &Path,
+        page_range: Option<&str>,
+        ctx: &JobContext,
+    ) -> FileFusionResult<conversion_core::PdfPreviewPayload> {
         ctx.check_cancelled()?;
         let _active = ActiveJobGuard::register(
             &self.active_jobs,
@@ -775,7 +789,7 @@ impl JobManager {
             None,
         );
         let raw = std::fs::read(input_path)?;
-        conversion_core::extract_pdf_preview(&raw, ctx)
+        conversion_core::extract_pdf_preview_range(&raw, page_range, ctx)
     }
 }
 

@@ -2927,7 +2927,8 @@ pub struct PdfPreviewPage {
     pub images_base64: Vec<String>,
 }
 
-/// Structured full-document preview payload returned by [`extract_pdf_preview`].
+/// Structured full-document preview payload returned by [`extract_pdf_preview`]
+/// and [`extract_pdf_preview_range`].
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct PdfPreviewPayload {
     /// PDF specification version (e.g. `"1.5"`, `"1.7"`).
@@ -2940,8 +2941,121 @@ pub struct PdfPreviewPayload {
     pub is_encrypted: bool,
     /// Total image `XObjects` detected in the document.
     pub image_count: usize,
+    /// Active page-range filter applied (e.g. `"1-20"`), or `None` for all pages.
+    #[serde(default)]
+    pub range_applied: Option<String>,
+    /// True when more pages exist beyond the highest page included in `pages`.
+    #[serde(default)]
+    pub has_more: bool,
+    /// Honest host rasterizer probe (`"pdfium_dynamic"`, `"pdftoppm_cli"`, or `"lopdf_unicode"`).
+    #[serde(default)]
+    pub rasterizer_backend: String,
     /// Ordered per-page extracted Unicode text and images.
     pub pages: Vec<PdfPreviewPage>,
+}
+
+/// Detects the best available PDF rasterization adapter on the host machine.
+#[must_use]
+pub fn detect_pdf_rasterizer_backend() -> &'static str {
+    let pdfium_names: &[&str] = if cfg!(target_os = "windows") {
+        &["pdfium.dll"]
+    } else if cfg!(target_os = "macos") {
+        &["libpdfium.dylib"]
+    } else {
+        &["libpdfium.so"]
+    };
+    if let Some(paths) = std::env::var_os("PATH") {
+        for dir in std::env::split_paths(&paths) {
+            for lib in pdfium_names {
+                if dir.join(lib).is_file() {
+                    return "pdfium_dynamic";
+                }
+            }
+            let pdftoppm = if cfg!(target_os = "windows") {
+                "pdftoppm.exe"
+            } else {
+                "pdftoppm"
+            };
+            if dir.join(pdftoppm).is_file() {
+                return "pdftoppm_cli";
+            }
+        }
+    }
+    "lopdf_unicode"
+}
+
+/// Parses a 1-based comma-separated PDF page range spec (e.g. `"1-20"`, `"1-3,7,10-12"`)
+/// into sorted unique 1-based page indices bounded by `total_pages`.
+///
+/// # Errors
+/// Returns [`FileFusionError`] if the specification is empty, malformed, or yields no pages.
+pub fn parse_preview_page_range(spec: &str, total_pages: usize) -> FileFusionResult<Vec<usize>> {
+    if total_pages == 0 {
+        return Ok(Vec::new());
+    }
+    let trimmed = spec.trim();
+    if trimmed.is_empty() {
+        return Err(FileFusionError::new(
+            ErrorCode::FmtCorrupt,
+            "PDF page range cannot be empty",
+        ));
+    }
+    let mut selected = std::collections::BTreeSet::new();
+    for part in trimmed.split(',') {
+        let token = part.trim();
+        if token.is_empty() {
+            continue;
+        }
+        if let Some((start_s, end_s)) = token.split_once('-') {
+            let start = start_s.trim().parse::<usize>().map_err(|_| {
+                FileFusionError::new(
+                    ErrorCode::FmtCorrupt,
+                    format!("Invalid page range start: '{token}'"),
+                )
+            })?;
+            let end = end_s.trim().parse::<usize>().map_err(|_| {
+                FileFusionError::new(
+                    ErrorCode::FmtCorrupt,
+                    format!("Invalid page range end: '{token}'"),
+                )
+            })?;
+            if start == 0 || end < start {
+                return Err(FileFusionError::new(
+                    ErrorCode::FmtCorrupt,
+                    format!("Invalid ascending 1-based page range: '{token}'"),
+                ));
+            }
+            if start <= total_pages {
+                let capped_end = end.min(total_pages);
+                for p in start..=capped_end {
+                    selected.insert(p);
+                }
+            }
+        } else {
+            let single = token.parse::<usize>().map_err(|_| {
+                FileFusionError::new(
+                    ErrorCode::FmtCorrupt,
+                    format!("Invalid page number: '{token}'"),
+                )
+            })?;
+            if single == 0 {
+                return Err(FileFusionError::new(
+                    ErrorCode::FmtCorrupt,
+                    "PDF page numbers are 1-based and must be >= 1",
+                ));
+            }
+            if single <= total_pages {
+                selected.insert(single);
+            }
+        }
+    }
+    if selected.is_empty() {
+        return Err(FileFusionError::new(
+            ErrorCode::FmtCorrupt,
+            format!("Page range '{trimmed}' lies outside document bounds (1..={total_pages})"),
+        ));
+    }
+    Ok(selected.into_iter().collect())
 }
 
 fn encode_base64_bytes(data: &[u8]) -> String {
@@ -2992,9 +3106,22 @@ fn sanitize_preview_text(raw: &str) -> String {
 ///
 /// # Errors
 /// Returns [`FileFusionError`] if the PDF cannot be parsed.
-#[allow(clippy::too_many_lines)]
 pub fn extract_pdf_preview(
     raw_pdf: &[u8],
+    ctx: &JobContext,
+) -> FileFusionResult<PdfPreviewPayload> {
+    extract_pdf_preview_range(raw_pdf, None, ctx)
+}
+
+/// Extracts Unicode text and embedded raster images for an optional lazy `--page-range`
+/// batch (e.g. `"1-20"`, `"21-40"`) to keep memory bounded on 1,000+ page documents (`17.2.2`).
+///
+/// # Errors
+/// Returns [`FileFusionError`] if the PDF cannot be parsed or `page_range` is malformed.
+#[allow(clippy::too_many_lines)]
+pub fn extract_pdf_preview_range(
+    raw_pdf: &[u8],
+    page_range: Option<&str>,
     ctx: &JobContext,
 ) -> FileFusionResult<PdfPreviewPayload> {
     ctx.check_cancelled()?;
@@ -3027,10 +3154,20 @@ pub fn extract_pdf_preview(
         )
         .count();
 
-    let mut pages_out = Vec::with_capacity(total_pages);
-    let page_nums: Vec<u32> = pages_map.keys().copied().collect();
-    for (idx, num) in page_nums.into_iter().enumerate() {
+    let all_page_nums: Vec<u32> = pages_map.keys().copied().collect();
+    let selected_1based = match page_range {
+        Some(spec) if !spec.trim().is_empty() => parse_preview_page_range(spec, total_pages)?,
+        _ => (1..=total_pages).collect(),
+    };
+    let highest_selected = selected_1based.last().copied().unwrap_or(0);
+    let has_more = highest_selected < total_pages;
+
+    let mut pages_out = Vec::with_capacity(selected_1based.len());
+    for page_one_based in selected_1based {
         ctx.check_cancelled()?;
+        let Some(&num) = all_page_nums.get(page_one_based.saturating_sub(1)) else {
+            continue;
+        };
         let page_id = pages_map[&num];
         let mut images_base64 = Vec::new();
         for img_id in extract_page_image_ids(&doc, page_id).into_iter().take(4) {
@@ -3084,7 +3221,7 @@ pub fn extract_pdf_preview(
         let raw_text = doc.extract_text(&[num]).unwrap_or_default();
         let cleaned_text = sanitize_preview_text(&raw_text);
         pages_out.push(PdfPreviewPage {
-            page_number: idx + 1,
+            page_number: page_one_based,
             text: cleaned_text,
             images_base64,
         });
@@ -3096,6 +3233,12 @@ pub fn extract_pdf_preview(
         is_linearized,
         is_encrypted,
         image_count,
+        range_applied: page_range
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .map(str::to_string),
+        has_more,
+        rasterizer_backend: detect_pdf_rasterizer_backend().to_string(),
         pages: pages_out,
     })
 }
@@ -3138,6 +3281,19 @@ mod tests {
             .join("\n");
         assert!(combined.contains("Sample Book"));
         assert!(combined.contains("Body paragraph for section 12."));
+        assert!(!preview.has_more);
+        assert_ne!(preview.rasterizer_backend, "");
+
+        let parsed_range = parse_preview_page_range("1-2, 1", 5)?;
+        assert_eq!(parsed_range, vec![1, 2]);
+        assert!(parse_preview_page_range("0-2", 5).is_err());
+        assert!(parse_preview_page_range("99-100", 5).is_err());
+
+        let paged = extract_pdf_preview_range(&pdf_bytes, Some("1-1"), &ctx)?;
+        assert_eq!(paged.pages.len(), 1);
+        assert_eq!(paged.pages[0].page_number, 1);
+        assert_eq!(paged.range_applied.as_deref(), Some("1-1"));
+        assert_eq!(paged.has_more, paged.total_pages > 1);
         Ok(())
     }
 }

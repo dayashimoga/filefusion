@@ -117,8 +117,9 @@ class RustFfiFileFusionBridge implements FileFusionBridge, FrbV2BridgeContract {
   /// Persists settings atomically via `config.toml` and refreshes active limits.
   Future<void> saveSettings(FileFusionSettings next) => _cliFallback.saveSettings(next);
 
-  /// Extracts full-document PDF preview payload via the active backend.
-  Future<Map<String, dynamic>?> extractPdfPreview(String path) => _cliFallback.extractPdfPreview(path);
+  /// Extracts full-document or lazy `--page-range` PDF preview payload via the active backend.
+  Future<Map<String, dynamic>?> extractPdfPreview(String path, {String? pageRange}) =>
+      _cliFallback.extractPdfPreview(path, pageRange: pageRange);
 
   @override
   Future<FrbDoctorReport> runDoctor() async {
