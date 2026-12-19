@@ -121,6 +121,7 @@ describe('Live UI-Route & Production Bundle Smoke Test (20.1.2)', () => {
       'Restore Scan',
       'Document Scanner',
       'Convert Document',
+      'Color, Exposure, Sharpen',
       '10-Band Parametric EQ',
       'True Redact'
     ];

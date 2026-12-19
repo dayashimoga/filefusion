@@ -8,9 +8,9 @@
 ## Current Active Subphase
 
 - **Stage:** Stage 20 (`v1.2.0`) — Live UI Wiring, Document Suite, Scanner & Batch Completion
-- **Phase:** Phase 20.3 — Intelligent Document Scanner & 2D Perspective/Tilt Rectification
-- **Subphase:** `20.3.2` — **Intelligent Document Scanner** UI (file/batch + `getUserMedia` camera capture + interactive 4-corner draggable perspective handles + Split-Curtain compare + PDF/A, DOCX, PNG & batch ZIP export) mounted in **PDF & Restore** (Web + Flutter)
-- **Status:** `[x] Completed` (Phase 20.3 Complete — Awaiting user approval to proceed to `20.4.1`)
+- **Phase:** Phase 20.4 — Live Advanced Media Editing (Image, Video, Audio)
+- **Subphase:** `20.4.1` — Upgraded **Image Studio** (perspective straighten, exposure/contrast/saturation/sharpen pixel-baked adjustments alongside crop/rotate/flip/redaction/AVIF/Split-Curtain diff)
+- **Status:** `[x] Completed` (Awaiting user approval to proceed to `20.4.2`)
 
 ---
 
@@ -84,8 +84,8 @@ Prior Stages 13–18 (`9661dc1..b183d4d`) are complete and pushed to `origin/mai
 | **`20.2.1`** | Wire & upgrade **Document Reader (`Preview`)** workspace (PDF, EPUB, DOCX/ODT, MD/Notes split-edit, Images) | `@web-wasm` + `@ui-ux-systems` | `[x] Completed` | `34k` | `~25.0k` | `ac2aa49` | `svelte-check` 0 errors/0 warnings · `vite build` PASS · `web` 22/22 (97/97 incl. `smoke:routes`) PASS |
 | **`20.2.2`** | Expose `conversion-core` bidirectional **PDF ↔ EPUB/DOCX/ODT/MD/HTML/TXT** in WASM + live **Convert Document** tab | `@rust-core` + `@web-wasm` | `[x] Completed` | `34k` | `~22.5k` | `7839e5c` | `svelte-check` 0 errors/0 warnings · `vite build` PASS · `web` 23/23 (99/99 incl. `doc_convert` & `smoke:routes`) PASS |
 | **`20.3.1`** | 2D perspective homography, curved/tilted region rectification & adaptive clarity in `ai-engine` + CLI/FFI/WASM | `@ml-vision` + `@rust-core` | `[x] Completed` | `44k` | `~31.0k` | `37befca` | `cargo fmt`/`clippy -D warnings` PASS · `ai-engine` 24/24 · `filefusion-wasm` 8/8 · `flutter-bridge` 4/4 · `wasm` TS 20/20 PASS |
-| **`20.3.2`** | **Intelligent Document Scanner** UI (file/batch + camera capture + 4-corner draggable handles + Split-Curtain) | `@ui-ux-systems` + `@web-wasm` | `[x] Completed` | `34k` | `~27.5k` | *This commit* | `svelte-check` 0 errors/0 warnings · `vite build` PASS · `web` 24/24 (102/102 incl. `scanner_ops` & `smoke:routes`) · Flutter `dart format`/`analyze`/`test` 1/1 PASS |
-| **`20.4.1`** | Wire & verify upgraded **Image Studio** (crop/rotate/perspective, exposure/sharpen, redaction, AVIF, diff) | `@web-wasm` + `@ui-ux-systems` | `[ ] Pending` | `28k` | — | — | Pending |
+| **`20.3.2`** | **Intelligent Document Scanner** UI (file/batch + camera capture + 4-corner draggable handles + Split-Curtain) | `@ui-ux-systems` + `@web-wasm` | `[x] Completed` | `34k` | `~27.5k` | `c99cb53` | `svelte-check` 0 errors/0 warnings · `vite build` PASS · `web` 24/24 (102/102 incl. `scanner_ops` & `smoke:routes`) · Flutter `dart format`/`analyze`/`test` 1/1 PASS |
+| **`20.4.1`** | Wire & verify upgraded **Image Studio** (crop/rotate/perspective, exposure/sharpen, redaction, AVIF, diff) | `@web-wasm` + `@ui-ux-systems` | `[x] Completed` | `28k` | `~17.5k` | *This commit* | `svelte-check` 0 errors/0 warnings · `vite build` PASS · `web` 24/24 (103/103 incl. `image_ops` & `smoke:routes`) PASS |
 | **`20.4.2`** | Wire & verify upgraded **Audio Studio** & **Video Studio** (waveform/EQ/LUFS + scrubber/segments/SRT/GIF) | `@web-wasm` + `@ui-ux-systems` | `[ ] Pending` | `34k` | — | — | Pending |
 | **`20.5.1`** | Multi-file simultaneous batch intake & real concurrent batch runner across every studio | `@web-wasm` + `@rust-core` | `[ ] Pending` | `30k` | — | — | Pending |
 | **`20.5.2`** | Wire dedicated **Activity (Jobs & Progress)** rail screen w/ badge, ETA, `MB/s`, Pause/Resume/Retry, Download ZIP | `@ui-ux-systems` + `@web-wasm` | `[ ] Pending` | `28k` | — | — | Pending |
@@ -96,6 +96,18 @@ Prior Stages 13–18 (`9661dc1..b183d4d`) are complete and pushed to `origin/mai
 ---
 
 ## Subphase Execution Log
+
+### Subphase 20.4.1 — Upgraded Image Studio (Perspective Straighten, Exposure, Color & Sharpen) (`apps/web`)
+
+| **Field** | **Detail** |
+| :--- | :--- |
+| **Stage / Phase / Subphase** | Stage 20 (`v1.2.0`) · Phase 20.4 · `20.4.1` |
+| **Owner Agent** | `@web-wasm` + `@ui-ux-systems` |
+| **Status** | `[x] Completed` |
+| **Budget (Est. / Cap)** | `~17.5k / 28k tokens` · `~4 min / 35 min` |
+| **Files Changed** | `apps/web/src/lib/components/studios/{image_ops.ts,image_ops.test.ts,ImageStudio.svelte}`, `apps/web/tests/routes.smoke.spec.ts`, `docs/PROGRESS.md` |
+| **Verification Output** | `pnpm --dir apps/web check`: PASS (`0 errors, 0 warnings`). `pnpm --dir apps/web build`: PASS (fresh `apps/web/build/` served by preview daemon `task-19287` on `:4173`). `pnpm --dir apps/web test`: PASS (`24/24` files, `103/103` tests incl. `image_ops.test.ts` `5/5` and `routes.smoke.spec.ts` `3/3`). *Live route audit:* confirmed `<ImageStudio>` mounted in `Media Studio` with `Color, Exposure, Sharpen & Straighten`, crop, rotate/flip, blur/pixelate redaction, AVIF/WebP/PNG/JPEG export, and `<SplitCurtainDiff />`. |
+| **Commit Reference** | Committed on `main` (see `git log -n 1 --grep=stage-20.4.1`) |
 
 ### Subphase 20.3.2 — Intelligent Document Scanner UI (Web + Flutter)
 

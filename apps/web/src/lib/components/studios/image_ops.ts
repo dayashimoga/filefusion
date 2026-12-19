@@ -202,3 +202,79 @@ export function isImageFile(fileName: string, mimeType: string): boolean {
   const ext = fileName.includes('.') ? fileName.split('.').pop()?.toLowerCase() ?? '' : '';
   return ['png', 'jpg', 'jpeg', 'webp', 'gif', 'bmp', 'avif', 'heic'].includes(ext);
 }
+
+/**
+ * Interactive color, exposure, sharpen, and perspective-straighten adjustments (`20.4.1`).
+ */
+export interface ImageAdjustments {
+  /** Exposure compensation in EV stops (`-1.0` to `+1.0`). */
+  exposureEv: number;
+  /** Contrast multiplier (`0.5` to `1.8`, default `1.0`). */
+  contrast: number;
+  /** Saturation multiplier (`0.0` to `2.0`, default `1.0`). */
+  saturation: number;
+  /** Unsharp-mask sharpen intensity (`0.0` to `1.0`, default `0.0`). */
+  sharpen: number;
+  /** Fine perspective-horizon straighten angle in degrees (`-15` to `+15`). */
+  straightenDeg: number;
+}
+
+export const DEFAULT_IMAGE_ADJUSTMENTS: ImageAdjustments = {
+  exposureEv: 0,
+  contrast: 1,
+  saturation: 1,
+  sharpen: 0,
+  straightenDeg: 0
+};
+
+export function hasImageAdjustments(adj: ImageAdjustments): boolean {
+  return (
+    Math.abs(adj.exposureEv) > 0.01 ||
+    Math.abs(adj.contrast - 1) > 0.01 ||
+    Math.abs(adj.saturation - 1) > 0.01 ||
+    adj.sharpen > 0.01 ||
+    Math.abs(adj.straightenDeg) > 0.05
+  );
+}
+
+/**
+ * Maps exposure EV, contrast, and saturation to a standard CSS/Canvas2D filter string.
+ */
+export function buildCanvasFilterString(adj: ImageAdjustments): string {
+  const brightness = Math.pow(2, adj.exposureEv);
+  return `brightness(${brightness.toFixed(3)}) contrast(${adj.contrast.toFixed(3)}) saturate(${adj.saturation.toFixed(3)})`;
+}
+
+/**
+ * Applies a 3x3 unsharp-mask convolution kernel to an RGBA buffer while preserving alpha.
+ */
+export function applySharpenKernelRgba(
+  rgba: Uint8ClampedArray,
+  width: number,
+  height: number,
+  amount: number
+): Uint8ClampedArray {
+  const out = new Uint8ClampedArray(rgba);
+  const k = Math.max(0, Math.min(1, amount));
+  if (k <= 0.01 || width < 3 || height < 3) return out;
+  const center = 1 + 4 * k;
+  const side = -k;
+
+  for (let y = 1; y < height - 1; y++) {
+    for (let x = 1; x < width - 1; x++) {
+      const idx = (y * width + x) * 4;
+      const up = ((y - 1) * width + x) * 4;
+      const dn = ((y + 1) * width + x) * 4;
+      const lf = (y * width + (x - 1)) * 4;
+      const rt = (y * width + (x + 1)) * 4;
+      for (let c = 0; c < 3; c++) {
+        const val =
+          rgba[idx + c] * center +
+          (rgba[up + c] + rgba[dn + c] + rgba[lf + c] + rgba[rt + c]) * side;
+        out[idx + c] = Math.max(0, Math.min(255, Math.round(val)));
+      }
+      out[idx + 3] = rgba[idx + 3];
+    }
+  }
+  return out;
+}

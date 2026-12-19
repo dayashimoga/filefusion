@@ -1,12 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import {
+  applySharpenKernelRgba,
+  buildCanvasFilterString,
   buildImageOutputName,
   clampCropRect,
   computeCenteredCropRect,
   computeSsimBadge,
+  DEFAULT_IMAGE_ADJUSTMENTS,
   describeMetadataPolicy,
   estimateDimensions,
   FULL_CROP,
+  hasImageAdjustments,
   IMAGE_FORMAT_META,
   isCropActive,
   isImageFile,
@@ -58,5 +62,23 @@ describe('image_ops', () => {
     expect(isImageFile('shot.webp', '')).toBe(true);
     expect(isImageFile('doc.pdf', 'application/pdf')).toBe(false);
     expect(describeMetadataPolicy(true)).toContain('EXIF');
+  });
+
+  it('computes color/exposure filters, sharpen convolution, and straighten state (20.4.1)', () => {
+    expect(hasImageAdjustments(DEFAULT_IMAGE_ADJUSTMENTS)).toBe(false);
+    const adj = { exposureEv: 1, contrast: 1.2, saturation: 0.8, sharpen: 0.5, straightenDeg: -2.5 };
+    expect(hasImageAdjustments(adj)).toBe(true);
+    expect(buildCanvasFilterString(adj)).toBe('brightness(2.000) contrast(1.200) saturate(0.800)');
+
+    // 3x3 RGBA image with a brighter center pixel; sharpening must amplify contrast while preserving alpha.
+    const rgba = new Uint8ClampedArray(3 * 3 * 4).fill(100);
+    for (let i = 3; i < rgba.length; i += 4) rgba[i] = 255;
+    const c = (1 * 3 + 1) * 4;
+    rgba[c] = 150;
+    rgba[c + 1] = 150;
+    rgba[c + 2] = 150;
+    const sharp = applySharpenKernelRgba(rgba, 3, 3, 0.5);
+    expect(sharp[c]).toBeGreaterThan(150);
+    expect(sharp[c + 3]).toBe(255);
   });
 });

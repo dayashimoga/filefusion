@@ -15,20 +15,25 @@
   import UiIcon from '$lib/components/icons/UiIcon.svelte';
   import SplitCurtainDiff from '$lib/components/diff/SplitCurtainDiff.svelte';
   import {
+    applySharpenKernelRgba,
     ASPECT_RATIO_PRESETS,
+    buildCanvasFilterString,
     buildImageOutputName,
     clampCropRect,
     computeCenteredCropRect,
     computeSsimBadge,
+    DEFAULT_IMAGE_ADJUSTMENTS,
     describeMetadataPolicy,
     estimateDimensions,
     FULL_CROP,
+    hasImageAdjustments,
     IMAGE_FORMAT_META,
     isCropActive,
     RESIZE_PRESETS,
     resolveOutputFormatFromMime,
     type AspectRatioPresetId,
     type CropRect,
+    type ImageAdjustments,
     type ImageTargetFormat,
     type ImageToolMode,
     type RedactionBox,
@@ -63,6 +68,7 @@
   let redactionMode = $state<RedactionMode>('pixelate');
   let redactionStrength = $state<number>(14);
   let redactions = $state<RedactionBox[]>([]);
+  let adjustments = $state<ImageAdjustments>({ ...DEFAULT_IMAGE_ADJUSTMENTS });
   let showDiffPreview = $state<boolean>(true);
 
   // Pointer drag state on interactive editor stage
@@ -103,6 +109,7 @@
     cropRect = { ...FULL_CROP };
     toolMode = 'none';
     redactions = [];
+    adjustments = { ...DEFAULT_IMAGE_ADJUSTMENTS };
     dragStart = null;
     draftRect = null;
   }
@@ -180,14 +187,18 @@
   const editSummary = $derived.by(() => {
     const parts: string[] = [];
     if (rotateDeg !== 0) parts.push(`rot ${rotateDeg}°`);
+    if (Math.abs(adjustments.straightenDeg) > 0.05) parts.push(`tilt ${adjustments.straightenDeg.toFixed(1)}°`);
     if (flipH) parts.push('flipH');
     if (flipV) parts.push('flipV');
     if (cropActive) parts.push(`crop ${Math.round(cropRect.width * 100)}x${Math.round(cropRect.height * 100)}%`);
     if (redactions.length > 0) parts.push(`${redactions.length} redact`);
+    if (adjustments.sharpen > 0.01) parts.push(`sharp ${Math.round(adjustments.sharpen * 100)}%`);
     return parts.length > 0 ? parts.join(' • ') : '';
   });
+  const adjustmentsActive = $derived(hasImageAdjustments(adjustments));
+  const cssFilter = $derived(adjustmentsActive ? buildCanvasFilterString(adjustments) : 'none');
   const cssTransform = $derived(
-    `rotate(${rotateDeg}deg) scale(${flipH ? -1 : 1}, ${flipV ? -1 : 1})`
+    `rotate(${rotateDeg + adjustments.straightenDeg}deg) scale(${flipH ? -1 : 1}, ${flipV ? -1 : 1})`
   );
 
   function rotateBy(delta: 90 | -90) {
@@ -268,7 +279,41 @@
     progressStage = 'Reading image bytes';
 
     try {
-      const inputBuffer = await activeFile.arrayBuffer();
+      let inputBuffer = await activeFile.arrayBuffer();
+      if (adjustmentsActive && sourcePreviewUrl) {
+        progressStage = 'Baking exposure, color, sharpen & straighten adjustments';
+        const img = new Image();
+        img.src = sourcePreviewUrl;
+        await img.decode();
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.max(1, img.naturalWidth);
+        canvas.height = Math.max(1, img.naturalHeight);
+        const ctx = canvas.getContext('2d');
+        if (ctx) {
+          ctx.filter = buildCanvasFilterString(adjustments);
+          if (Math.abs(adjustments.straightenDeg) > 0.05) {
+            const rad = (adjustments.straightenDeg * Math.PI) / 180;
+            const zoom = Math.abs(Math.cos(rad)) + Math.abs(Math.sin(rad));
+            ctx.translate(canvas.width / 2, canvas.height / 2);
+            ctx.rotate(rad);
+            ctx.scale(zoom, zoom);
+            ctx.drawImage(img, -canvas.width / 2, -canvas.height / 2);
+          } else {
+            ctx.drawImage(img, 0, 0);
+          }
+          ctx.setTransform(1, 0, 0, 1, 0, 0);
+          ctx.filter = 'none';
+          if (adjustments.sharpen > 0.01) {
+            const data = ctx.getImageData(0, 0, canvas.width, canvas.height);
+            const sharpened = applySharpenKernelRgba(data.data, canvas.width, canvas.height, adjustments.sharpen);
+            ctx.putImageData(new ImageData(new Uint8ClampedArray(sharpened), canvas.width, canvas.height), 0, 0);
+          }
+          const adjustedBlob = await new Promise<Blob | null>((res) => canvas.toBlob(res, 'image/png'));
+          if (adjustedBlob) {
+            inputBuffer = await adjustedBlob.arrayBuffer();
+          }
+        }
+      }
       const { buffer, outcome: result } = await workerClient.transformImage(
         inputBuffer,
         activeFile.name,
@@ -532,6 +577,38 @@
           </p>
         </section>
 
+        <!-- Color, Exposure, Sharpen & Straighten (20.4.1) -->
+        <section class="panel" aria-label="Color Exposure and Straighten">
+          <div class="panel-head">
+            <h3 class="panel-title">Color, Exposure, Sharpen &amp; Straighten</h3>
+            {#if adjustmentsActive}
+              <button type="button" class="link-btn" onclick={() => (adjustments = { ...DEFAULT_IMAGE_ADJUSTMENTS })}>
+                Reset
+              </button>
+            {/if}
+          </div>
+          <div class="custom-dim-row">
+            <label for="img-straighten">Straighten ({adjustments.straightenDeg.toFixed(1)}&deg;)</label>
+            <input id="img-straighten" type="range" class="slider" min="-15" max="15" step="0.5" bind:value={adjustments.straightenDeg} />
+          </div>
+          <div class="custom-dim-row">
+            <label for="img-exposure">Exposure ({adjustments.exposureEv >= 0 ? '+' : ''}{adjustments.exposureEv.toFixed(2)} EV)</label>
+            <input id="img-exposure" type="range" class="slider" min="-1" max="1" step="0.05" bind:value={adjustments.exposureEv} />
+          </div>
+          <div class="custom-dim-row">
+            <label for="img-contrast">Contrast ({Math.round(adjustments.contrast * 100)}%)</label>
+            <input id="img-contrast" type="range" class="slider" min="0.5" max="1.8" step="0.05" bind:value={adjustments.contrast} />
+          </div>
+          <div class="custom-dim-row">
+            <label for="img-saturation">Saturation ({Math.round(adjustments.saturation * 100)}%)</label>
+            <input id="img-saturation" type="range" class="slider" min="0" max="2" step="0.05" bind:value={adjustments.saturation} />
+          </div>
+          <div class="custom-dim-row">
+            <label for="img-sharpen">Sharpen ({Math.round(adjustments.sharpen * 100)}%)</label>
+            <input id="img-sharpen" type="range" class="slider" min="0" max="1" step="0.05" bind:value={adjustments.sharpen} />
+          </div>
+        </section>
+
         <!-- Resize & Resampling -->
         <section class="panel" aria-label="Resize Options">
           <div class="panel-head">
@@ -681,6 +758,7 @@
                       alt={`Source preview of ${activeFile.name}`}
                       draggable="false"
                       style:transform={cssTransform}
+                      style:filter={cssFilter}
                     />
                     {#if cropActive}
                       <div
