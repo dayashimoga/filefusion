@@ -9,8 +9,8 @@
 
 - **Stage:** Stage 14 — Critical Bug Fixes, Magic-Byte Accuracy & Desktop Action Parity
 - **Phase:** Phase 14.2 — Desktop Action Routing, Inline Telemetry & Persistent Settings
-- **Subphase:** `14.2.2` — Inline telemetry cards in `IntelligenceStudioView`, `RepairStudioView`, and `OcrStudioView`
-- **Status:** `[x] Completed` (Awaiting user approval to proceed to `14.2.3`)
+- **Subphase:** `14.2.3` — Persist `SettingsStudioView` to `config.toml`, enforce `MemoryGovernor` caps, and render inline `runDoctor()` diagnostics
+- **Status:** `[x] Completed` (Stage 14 Complete — Awaiting user approval to proceed to `15.1.1`)
 
 ---
 
@@ -28,8 +28,8 @@
 | **`14.1.2`** | Fix Audio/Video intake state leakage in `apps/web` | `@web-wasm` | `[x] Completed` | `16k` | `~11.0k` | `2ad1a98` | `svelte-check` 0 errors · `web` 67/67 · `vite build` PASS |
 | **`14.1.3`** | MIME/magic-byte binary preview guard & smart-routing banner in Web Convert Studio | `@web-wasm` | `[x] Completed` | `18k` | `~13.0k` | `4e72cde` | `svelte-check` 0 errors · `web` 70/70 · `vite build` PASS |
 | **`14.2.1`** | Fix `CliProcessFileFusionBridge.buildCliArgs` routing for Image/Video/Audio/OCR/Inspect | `@flutter-native` | `[x] Completed` | `24k` | `~15.5k` | `d29b0d3` | `dart format` 0 diffs · `analyze` 0 issues · `ui` 57/57 · `desktop` 12/12 PASS |
-| **`14.2.2`** | Inline telemetry cards in `IntelligenceStudioView`, `RepairStudioView`, `OcrStudioView` | `@ui-ux-systems` | `[x] Completed` | `28k` | `~19.5k` | *This commit* | `dart format` 0 diffs · `analyze` 0 issues · `ui` 60/60 · `desktop` 12/12 PASS |
-| **`14.2.3`** | Persist `SettingsStudioView` to `config.toml`, enforce `MemoryGovernor`, inline `runDoctor()` | `@rust-core` + `@flutter-native` | `[ ] Pending` | `24k` | — | — | Pending |
+| **`14.2.2`** | Inline telemetry cards in `IntelligenceStudioView`, `RepairStudioView`, `OcrStudioView` | `@ui-ux-systems` | `[x] Completed` | `28k` | `~19.5k` | `cd5f889` | `dart format` 0 diffs · `analyze` 0 issues · `ui` 60/60 · `desktop` 12/12 PASS |
+| **`14.2.3`** | Persist `SettingsStudioView` to `config.toml`, enforce `MemoryGovernor`, inline `runDoctor()` | `@rust-core` + `@flutter-native` | `[x] Completed` | `24k` | `~18.5k` | *This commit* | `dart format` 0 diffs · `analyze` 0 issues · `ui` 62/62 · `desktop` 12/12 · CLI TOML smoke PASS |
 | **`15.1.1`** | Expose `extract_pdf_preview`, image transcode/SSIM, archive pack & job progress in `filefusion_wasm` Workers | `@rust-core` + `@web-wasm` | `[ ] Pending` | `34k` | — | — | Pending |
 | **`15.2.1`** | Web **Image Studio** & **Archive & Repair Studio** | `@web-wasm` + `@ui-ux-systems` | `[ ] Pending` | `30k` | — | — | Pending |
 | **`15.2.2`** | Web **Video Studio** & **Audio Studio** (codecs, CRF, LUFS, optional API offload) | `@web-wasm` + `@ui-ux-systems` | `[ ] Pending` | `32k` | — | — | Pending |
@@ -53,6 +53,18 @@
 ---
 
 ## Subphase Execution Log
+
+### Subphase 14.2.3 — Persistent `config.toml` Settings & Inline Doctor Diagnostics
+
+| **Field** | **Detail** |
+| :--- | :--- |
+| **Stage / Phase / Subphase** | Stage 14 · Phase 14.2 · `14.2.3` |
+| **Owner Agent** | `@rust-core` + `@flutter-native` |
+| **Status** | `[x] Completed` |
+| **Budget (Est. / Cap)** | `~18.5k / 24k tokens` · `~4 min / 30 min` |
+| **Files Changed** | `packages/filefusion_ui/lib/src/studios/studio_views.dart`, `packages/filefusion_ui/lib/src/shell/filefusion_shell.dart`, `apps/desktop/lib/src/{cli_bridge.dart,desktop_shell_host.dart}`, `packages/filefusion_ui/test/studio_telemetry_test.dart`, `docs/PROGRESS.md` |
+| **Verification Output** | `dart format --output=none --set-exit-if-changed --line-length=120 packages/filefusion_ui apps/desktop`: PASS (`0` changed). `flutter analyze packages/filefusion_ui apps/desktop`: PASS (`0 issues`). `flutter test`: `filefusion_ui` `62/62`, `apps/desktop` `12/12` PASS. Rust CLI `--config` smoke test confirmed `Effective ResourceLimits: max_workers=6, max_memory_mb=3584 MB`. |
+| **Commit Reference** | Committed on `main` (see `git log -n 1 --grep=stage-14.2.3`) |
 
 ### Subphase 14.2.2 — Inline Telemetry Cards (Intelligence, Repair, OCR)
 

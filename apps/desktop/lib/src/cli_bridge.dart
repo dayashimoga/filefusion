@@ -16,8 +16,12 @@ class CliProcessFileFusionBridge implements FileFusionBridge {
   final Map<String, Process> _activeProcesses = {};
   final Set<String> _cancelledJobIds = {};
 
+  FileFusionSettings _settings = const FileFusionSettings();
+
   bool get isInitialized => _isInitialized;
   FrbResourceLimits get limits => _limits;
+  FileFusionSettings get settings => _settings;
+  String? get configFilePath => _resolveConfigFile()?.path;
 
   /// Discovers the native `filefusion` binary path on the host system.
   String? resolveCliPath() {
@@ -64,8 +68,65 @@ class CliProcessFileFusionBridge implements FileFusionBridge {
   @override
   Future<void> initCore({String? dbPath, FrbResourceLimits? limits}) async {
     _limits = limits ?? const FrbResourceLimits();
+    _loadSettingsFromDisk();
     _loadHistoryFromDisk();
     _isInitialized = true;
+  }
+
+  File? _resolveConfigFile() {
+    try {
+      String? baseDir;
+      if (Platform.isWindows) {
+        baseDir = Platform.environment['APPDATA'] ?? Platform.environment['LOCALAPPDATA'];
+      } else {
+        baseDir = Platform.environment['HOME'];
+      }
+      if (baseDir != null && baseDir.isNotEmpty) {
+        final folder = Directory('$baseDir/FileFusion');
+        if (!folder.existsSync()) {
+          folder.createSync(recursive: true);
+        }
+        return File('${folder.path}/config.toml');
+      }
+    } catch (_) {}
+    return null;
+  }
+
+  void _loadSettingsFromDisk() {
+    try {
+      final f = _resolveConfigFile();
+      if (f != null && f.existsSync()) {
+        final parsed = FileFusionSettings.fromToml(f.readAsStringSync());
+        _settings = parsed;
+        _limits = FrbResourceLimits(
+          maxMemoryMb: parsed.maxMemoryMb,
+          maxWorkers: parsed.threads,
+          maxExpansionRatio: _limits.maxExpansionRatio,
+          maxUncompressedBytes: _limits.maxUncompressedBytes,
+          maxArchiveDepth: _limits.maxArchiveDepth,
+          subprocessTimeoutSecs: _limits.subprocessTimeoutSecs,
+        );
+      }
+    } catch (_) {}
+  }
+
+  /// Atomically persists [nextSettings] to `config.toml` and updates runtime `MemoryGovernor` limits.
+  Future<void> saveSettings(FileFusionSettings nextSettings) async {
+    _settings = nextSettings;
+    _limits = FrbResourceLimits(
+      maxMemoryMb: nextSettings.maxMemoryMb,
+      maxWorkers: nextSettings.threads,
+      maxExpansionRatio: _limits.maxExpansionRatio,
+      maxUncompressedBytes: _limits.maxUncompressedBytes,
+      maxArchiveDepth: _limits.maxArchiveDepth,
+      subprocessTimeoutSecs: _limits.subprocessTimeoutSecs,
+    );
+    final f = _resolveConfigFile();
+    if (f != null) {
+      final tmp = File('${f.path}.tmp');
+      await tmp.writeAsString(nextSettings.toToml());
+      await tmp.rename(f.path);
+    }
   }
 
   File? _resolveHistoryFile() {
@@ -322,7 +383,13 @@ class CliProcessFileFusionBridge implements FileFusionBridge {
           );
         }
 
-        final args = buildCliArgs(request.action, inputPath, request.inputPaths);
+        final args = [
+          '--workers',
+          '${_limits.maxWorkers}',
+          '--max-memory-mb',
+          '${_limits.maxMemoryMb}',
+          ...buildCliArgs(request.action, inputPath, request.inputPaths),
+        ];
 
         String? itemOutputPath;
         FrbError? itemError;

@@ -2323,13 +2323,96 @@ class _HistoryStudioViewState extends State<HistoryStudioView> {
 // ============================================================================
 // 13. SETTINGS STUDIO VIEW
 // ============================================================================
+
+/// Persisted runtime settings mapped directly to FileFusion's `config.toml` schema.
+class FileFusionSettings {
+  const FileFusionSettings({
+    this.threads = 4,
+    this.memoryCapGb = 2.0,
+    this.hwAccel = true,
+    this.strictLocalOnly = true,
+  });
+
+  final int threads;
+  final double memoryCapGb;
+  final bool hwAccel;
+  final bool strictLocalOnly;
+
+  int get maxMemoryMb => (memoryCapGb * 1024).round().clamp(256, 16384);
+
+  /// Serializes settings into a `config.toml`-compatible document matching `crates/file-core/src/config.rs`.
+  String toToml() {
+    final safeThreads = threads.clamp(1, 32);
+    return 'schema_version = 1\n\n'
+        '[limits]\n'
+        'max_workers = $safeThreads\n'
+        'max_memory_mb = $maxMemoryMb\n\n'
+        '[privacy]\n'
+        'offline_only = $strictLocalOnly\n\n'
+        '[hardware]\n'
+        'enabled = $hwAccel\n';
+  }
+
+  /// Parses `limits`, `privacy`, and `hardware` values safely from a `config.toml` string.
+  static FileFusionSettings fromToml(String toml) {
+    int threads = 4;
+    double memoryCapGb = 2.0;
+    bool hwAccel = true;
+    bool strictLocalOnly = true;
+
+    String section = '';
+    for (final rawLine in toml.split('\n')) {
+      final line = rawLine.trim();
+      if (line.isEmpty || line.startsWith('#')) continue;
+      if (line.startsWith('[') && line.endsWith(']')) {
+        section = line.substring(1, line.length - 1).trim().toLowerCase();
+        continue;
+      }
+      final eq = line.indexOf('=');
+      if (eq <= 0) continue;
+      final key = line.substring(0, eq).trim().toLowerCase();
+      final val = line.substring(eq + 1).trim().toLowerCase();
+
+      if (section == 'limits') {
+        if (key == 'max_workers') {
+          threads = (int.tryParse(val) ?? threads).clamp(1, 32);
+        } else if (key == 'max_memory_mb') {
+          final mb = int.tryParse(val);
+          if (mb != null && mb > 0) {
+            memoryCapGb = (mb / 1024.0).clamp(0.5, 16.0);
+          }
+        }
+      } else if (section == 'privacy' && key == 'offline_only') {
+        strictLocalOnly = val != 'false';
+      } else if (section == 'hardware' && key == 'enabled') {
+        hwAccel = val != 'false';
+      }
+    }
+
+    return FileFusionSettings(
+      threads: threads,
+      memoryCapGb: memoryCapGb,
+      hwAccel: hwAccel,
+      strictLocalOnly: strictLocalOnly,
+    );
+  }
+}
+
 class SettingsStudioView extends StatefulWidget {
   const SettingsStudioView({
     super.key,
+    this.initialSettings = const FileFusionSettings(),
+    this.onSaveSettings,
+    this.doctorReport,
+    this.configPath,
     this.onRunDoctor,
     this.onToggleTheme,
   });
 
+  final FileFusionSettings initialSettings;
+  final Future<void> Function(FileFusionSettings settings)? onSaveSettings;
+  final FrbDoctorReport? doctorReport;
+  final String? configPath;
   final VoidCallback? onRunDoctor;
   final VoidCallback? onToggleTheme;
 
@@ -2338,14 +2421,78 @@ class SettingsStudioView extends StatefulWidget {
 }
 
 class _SettingsStudioViewState extends State<SettingsStudioView> {
-  double _threadPool = 8.0;
-  double _memoryCapGb = 2.0;
-  bool _hwAccel = true;
-  bool _strictLocalOnly = true;
+  late double _threadPool;
+  late double _memoryCapGb;
+  late bool _hwAccel;
+  late bool _strictLocalOnly;
+  bool _saving = false;
+  bool _hasUnsavedChanges = false;
+  String? _statusMessage;
+
+  @override
+  void initState() {
+    super.initState();
+    _syncFromWidget(widget.initialSettings);
+  }
+
+  @override
+  void didUpdateWidget(covariant SettingsStudioView oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!_hasUnsavedChanges &&
+        (oldWidget.initialSettings.threads != widget.initialSettings.threads ||
+            oldWidget.initialSettings.memoryCapGb != widget.initialSettings.memoryCapGb ||
+            oldWidget.initialSettings.hwAccel != widget.initialSettings.hwAccel ||
+            oldWidget.initialSettings.strictLocalOnly != widget.initialSettings.strictLocalOnly)) {
+      _syncFromWidget(widget.initialSettings);
+    }
+  }
+
+  void _syncFromWidget(FileFusionSettings s) {
+    _threadPool = s.threads.toDouble().clamp(1.0, 32.0);
+    _memoryCapGb = s.memoryCapGb.clamp(0.5, 16.0);
+    _hwAccel = s.hwAccel;
+    _strictLocalOnly = s.strictLocalOnly;
+  }
+
+  Future<void> _saveSettings() async {
+    final settings = FileFusionSettings(
+      threads: _threadPool.round(),
+      memoryCapGb: _memoryCapGb,
+      hwAccel: _hwAccel,
+      strictLocalOnly: _strictLocalOnly,
+    );
+    setState(() {
+      _saving = true;
+      _statusMessage = null;
+    });
+    try {
+      await widget.onSaveSettings?.call(settings);
+      if (mounted) {
+        setState(() {
+          _hasUnsavedChanges = false;
+          _statusMessage = 'Saved to config.toml (${settings.threads} workers, ${settings.maxMemoryMb} MB RAM cap).';
+        });
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() => _statusMessage = 'Failed to save settings: $e');
+      }
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    final primaryColor = theme.colorScheme.primary;
+    final cardBg = isDark ? FileFusionColors.darkSurfaceCard : FileFusionColors.lightSurfaceCard;
+    final borderCol = isDark ? FileFusionColors.darkBorder : FileFusionColors.lightBorder;
+    final successColor = isDark ? FileFusionColors.darkSuccess : FileFusionColors.lightSuccess;
+    final warningColor = isDark ? FileFusionColors.darkWarning : FileFusionColors.lightWarning;
+    final textMuted = isDark ? FileFusionColors.darkTextSecondary : FileFusionColors.lightTextSecondary;
+    final doc = widget.doctorReport;
 
     return SingleChildScrollView(
       padding: const EdgeInsets.all(FileFusionSpacing.xl),
@@ -2358,6 +2505,14 @@ class _SettingsStudioViewState extends State<SettingsStudioView> {
             icon: Icons.settings_rounded,
           ),
           const SizedBox(height: FileFusionSpacing.lg),
+          if (widget.configPath != null && widget.configPath!.isNotEmpty) ...[
+            Text(
+              'Config file: ${widget.configPath}',
+              style: theme.textTheme.bodySmall
+                  ?.copyWith(color: textMuted, fontFamily: FileFusionTypography.fontFamilyMono),
+            ),
+            const SizedBox(height: FileFusionSpacing.md),
+          ],
           Text('Rayon Parallel Worker Threads: ${_threadPool.round()}', style: theme.textTheme.titleSmall),
           Slider(
             value: _threadPool,
@@ -2365,29 +2520,66 @@ class _SettingsStudioViewState extends State<SettingsStudioView> {
             max: 32,
             divisions: 31,
             label: '${_threadPool.round()}',
-            onChanged: (v) => setState(() => _threadPool = v),
+            onChanged: (v) => setState(() {
+              _threadPool = v;
+              _hasUnsavedChanges = true;
+            }),
           ),
-          Text('Max RAM Budget Ceiling: ${_memoryCapGb.toStringAsFixed(1)} GB', style: theme.textTheme.titleSmall),
+          Text('Max RAM Budget Ceiling: ${_memoryCapGb.toStringAsFixed(1)} GB (${(_memoryCapGb * 1024).round()} MB)',
+              style: theme.textTheme.titleSmall),
           Slider(
             value: _memoryCapGb,
             min: 0.5,
             max: 16.0,
             divisions: 31,
             label: '${_memoryCapGb.toStringAsFixed(1)} GB',
-            onChanged: (v) => setState(() => _memoryCapGb = v),
+            onChanged: (v) => setState(() {
+              _memoryCapGb = v;
+              _hasUnsavedChanges = true;
+            }),
           ),
           SwitchListTile(
             title: const Text('Enable GPU Hardware Acceleration'),
             subtitle: const Text('Probes and enables NVENC, VAAPI, VideoToolbox, AMF'),
             value: _hwAccel,
-            onChanged: (v) => setState(() => _hwAccel = v),
+            onChanged: (v) => setState(() {
+              _hwAccel = v;
+              _hasUnsavedChanges = true;
+            }),
           ),
           SwitchListTile(
             title: const Text('Strict Offline Privacy Gate (Local-Only)'),
             subtitle: const Text('Zero outbound WAN telemetry or cloud model calls without explicit consent'),
             value: _strictLocalOnly,
-            onChanged: (v) => setState(() => _strictLocalOnly = v),
+            onChanged: (v) => setState(() {
+              _strictLocalOnly = v;
+              _hasUnsavedChanges = true;
+            }),
           ),
+          const SizedBox(height: FileFusionSpacing.sm),
+          Wrap(
+            spacing: FileFusionSpacing.sm,
+            runSpacing: FileFusionSpacing.xs,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              ElevatedButton.icon(
+                key: const Key('settings_save_btn'),
+                onPressed: _saving ? null : _saveSettings,
+                icon: const Icon(Icons.save_rounded, size: 17),
+                label: Text(_saving ? 'Saving...' : 'Save Settings to config.toml'),
+              ),
+              if (_hasUnsavedChanges)
+                Text('Unsaved changes',
+                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: warningColor)),
+            ],
+          ),
+          if (_statusMessage != null) ...[
+            const SizedBox(height: FileFusionSpacing.xs),
+            Text(
+              _statusMessage!,
+              style: theme.textTheme.bodySmall?.copyWith(color: successColor, fontWeight: FontWeight.w600),
+            ),
+          ],
           const SizedBox(height: FileFusionSpacing.lg),
           ListTile(
             title: const Text('Theme Appearance'),
@@ -2399,9 +2591,77 @@ class _SettingsStudioViewState extends State<SettingsStudioView> {
           ),
           const SizedBox(height: FileFusionSpacing.md),
           ElevatedButton.icon(
+            key: const Key('settings_doctor_btn'),
             onPressed: widget.onRunDoctor,
             icon: const Icon(Icons.medical_services_outlined),
             label: const Text('Run Core Diagnostics (Doctor Probe)'),
+          ),
+          const SizedBox(height: FileFusionSpacing.md),
+          Container(
+            padding: const EdgeInsets.all(FileFusionSpacing.md),
+            decoration: BoxDecoration(
+              color: cardBg,
+              borderRadius: FileFusionRadii.radiusMd,
+              border: Border.all(color: borderCol),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  children: [
+                    Icon(Icons.health_and_safety_outlined, size: 16, color: primaryColor),
+                    const SizedBox(width: 6),
+                    Text(
+                      'Live Doctor Diagnostics',
+                      style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: FileFusionSpacing.sm),
+                if (doc == null)
+                  Text(
+                    'Click "Run Core Diagnostics (Doctor Probe)" to inspect Tier 1 codecs and Tier 2 external binaries.',
+                    style: theme.textTheme.bodySmall?.copyWith(color: textMuted),
+                  )
+                else ...[
+                  Text(
+                    'Platform: ${doc.platform} · Core: ${doc.rustVersion} · ${doc.osInfo}',
+                    style: theme.textTheme.bodySmall?.copyWith(color: textMuted),
+                  ),
+                  const SizedBox(height: FileFusionSpacing.sm),
+                  Text('Tier 1 Built-In Codecs',
+                      style: theme.textTheme.labelSmall?.copyWith(fontWeight: FontWeight.w700)),
+                  const SizedBox(height: 6),
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 6,
+                    children: [
+                      for (final codec in doc.availableCodecs)
+                        _TelemetryChip(
+                            label: '${codec.name} (${codec.format})',
+                            icon: Icons.check_circle_outline,
+                            color: successColor),
+                    ],
+                  ),
+                  const SizedBox(height: FileFusionSpacing.sm),
+                  Text('Tier 2 External Adapters',
+                      style: theme.textTheme.labelSmall?.copyWith(fontWeight: FontWeight.w700)),
+                  const SizedBox(height: 6),
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 6,
+                    children: [
+                      for (final tool in doc.externalTools)
+                        _TelemetryChip(
+                          label: tool.installed ? '${tool.name}: READY' : '${tool.name}: MISSING',
+                          icon: tool.installed ? Icons.check_circle_rounded : Icons.warning_amber_rounded,
+                          color: tool.installed ? successColor : warningColor,
+                        ),
+                    ],
+                  ),
+                ],
+              ],
+            ),
           ),
         ],
       ),

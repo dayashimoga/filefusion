@@ -116,5 +116,73 @@ void main() {
       await tester.pump();
       expect(copiedText, equals('Invoice #2026-001\nTotal: \$42.00'));
     });
+
+    test('FileFusionSettings roundtrips config.toml cleanly', () {
+      const original = FileFusionSettings(
+        threads: 6,
+        memoryCapGb: 3.5,
+        hwAccel: false,
+        strictLocalOnly: true,
+      );
+      final toml = original.toToml();
+      expect(toml, contains('max_workers = 6'));
+      expect(toml, contains('max_memory_mb = 3584'));
+      expect(toml, contains('offline_only = true'));
+      expect(toml, contains('enabled = false'));
+
+      final parsed = FileFusionSettings.fromToml(toml);
+      expect(parsed.threads, equals(6));
+      expect(parsed.memoryCapGb, closeTo(3.5, 0.01));
+      expect(parsed.hwAccel, isFalse);
+      expect(parsed.strictLocalOnly, isTrue);
+    });
+
+    testWidgets('SettingsStudioView saves config and displays live doctor diagnostics inline', (tester) async {
+      FileFusionSettings? saved;
+      var doctorCalled = false;
+      const report = FrbDoctorReport(
+        platform: 'windows',
+        rustVersion: '0.1.0-alpha.1',
+        osInfo: 'Windows 11',
+        availableCodecs: [FrbCodecInfo(name: 'oxipng', format: 'png', tier: 'Tier1BuiltIn', license: 'MIT')],
+        externalTools: [
+          FrbToolInfo(name: 'calibre', installed: true),
+          FrbToolInfo(name: 'ffmpeg', installed: false),
+        ],
+        hardwareAccel: [],
+        allHealthy: true,
+      );
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: FileFusionTheme.dark(),
+          home: Scaffold(
+            body: SettingsStudioView(
+              configPath: 'C:/Users/demo/AppData/Roaming/FileFusion/config.toml',
+              doctorReport: report,
+              onSaveSettings: (s) async {
+                saved = s;
+              },
+              onRunDoctor: () => doctorCalled = true,
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+
+      expect(find.text('oxipng (png)'), findsOneWidget);
+      expect(find.text('calibre: READY'), findsOneWidget);
+      expect(find.text('ffmpeg: MISSING'), findsOneWidget);
+
+      await tester.tap(find.byKey(const Key('settings_save_btn')));
+      await tester.pumpAndSettle();
+      expect(saved, isNotNull);
+      expect(find.textContaining('Saved to config.toml'), findsOneWidget);
+
+      await tester.ensureVisible(find.byKey(const Key('settings_doctor_btn')));
+      await tester.tap(find.byKey(const Key('settings_doctor_btn')));
+      await tester.pump();
+      expect(doctorCalled, isTrue);
+    });
   });
 }

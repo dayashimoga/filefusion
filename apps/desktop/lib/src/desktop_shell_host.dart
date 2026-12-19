@@ -328,6 +328,22 @@ class _FileFusionDesktopHomeState extends State<FileFusionDesktopHome> {
               onRefreshHistory: () => widget.coreController.refreshHistory(),
               onPickPreviewFile: _handlePickPreviewFile,
               onExtractPdfPreview: _handleExtractPdfPreview,
+              doctorReport: widget.coreController.doctorReport,
+              initialSettings: widget.coreController.bridge is CliProcessFileFusionBridge
+                  ? (widget.coreController.bridge as CliProcessFileFusionBridge).settings
+                  : const FileFusionSettings(),
+              configPath: widget.coreController.bridge is CliProcessFileFusionBridge
+                  ? (widget.coreController.bridge as CliProcessFileFusionBridge).configFilePath
+                  : null,
+              onSaveSettings: (next) async {
+                final bridge = widget.coreController.bridge;
+                if (bridge is CliProcessFileFusionBridge) {
+                  await bridge.saveSettings(next);
+                }
+              },
+              onRunDoctor: () async {
+                await widget.coreController.runDoctorDiagnostics();
+              },
             ),
             // Non-Intrusive Bottom-Right Floating Toast Notification
             if (_activeJobId != null)

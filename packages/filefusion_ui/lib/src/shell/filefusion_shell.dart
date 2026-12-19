@@ -40,6 +40,11 @@ class FileFusionShell extends StatefulWidget {
     this.onCancelJob,
     this.onPickPreviewFile,
     this.onExtractPdfPreview,
+    this.doctorReport,
+    this.initialSettings = const FileFusionSettings(),
+    this.configPath,
+    this.onSaveSettings,
+    this.onRunDoctor,
   });
 
   final StudioDestination initialDestination;
@@ -62,6 +67,11 @@ class FileFusionShell extends StatefulWidget {
   final ValueChanged<String>? onCancelJob;
   final Future<String?> Function()? onPickPreviewFile;
   final Future<Map<String, dynamic>?> Function(String path)? onExtractPdfPreview;
+  final FrbDoctorReport? doctorReport;
+  final FileFusionSettings initialSettings;
+  final String? configPath;
+  final Future<void> Function(FileFusionSettings settings)? onSaveSettings;
+  final VoidCallback? onRunDoctor;
 
   @override
   State<FileFusionShell> createState() => FileFusionShellState();
@@ -336,9 +346,14 @@ class FileFusionShellState extends State<FileFusionShell> {
         );
       case StudioDestination.settings:
         return SettingsStudioView(
-          onRunDoctor: () {
-            widget.onActionTriggered?.call('run_doctor');
-          },
+          initialSettings: widget.initialSettings,
+          onSaveSettings: widget.onSaveSettings,
+          doctorReport: widget.doctorReport,
+          configPath: widget.configPath,
+          onRunDoctor: widget.onRunDoctor ??
+              () {
+                widget.onActionTriggered?.call('run_doctor');
+              },
           onToggleTheme: widget.onToggleTheme,
         );
     }
