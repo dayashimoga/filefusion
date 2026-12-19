@@ -16,6 +16,7 @@ export 'src/navigation/studio_rail.dart';
 export 'src/palette/command_item.dart';
 export 'src/palette/command_palette.dart';
 export 'src/preview/file_preview_modal.dart';
+export 'src/preview/split_curtain_diff_viewer.dart';
 export 'src/progressive/advanced_drawer.dart';
 export 'src/progressive/preset_selector.dart';
 export 'src/progressive/progressive_disclosure_card.dart';

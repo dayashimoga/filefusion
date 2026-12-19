@@ -11,6 +11,7 @@
   import { batchQueue } from '$lib/components/batch/batch_queue.svelte';
   import { formatBytes } from '$lib/wasm/inspection';
   import UiIcon from '$lib/components/icons/UiIcon.svelte';
+  import SplitCurtainDiff from '$lib/components/diff/SplitCurtainDiff.svelte';
   import {
     buildImageOutputName,
     computeSsimBadge,
@@ -351,23 +352,26 @@
             {/if}
           </div>
 
-          <div class="compare-grid" class:dual={Boolean(outputPreviewUrl)}>
-            <figure class="img-frame">
-              <figcaption>Source ({formatBytes(activeFile.size)})</figcaption>
-              {#if sourcePreviewUrl}
-                <img src={sourcePreviewUrl} alt={`Source preview of ${activeFile.name}`} />
-              {/if}
-            </figure>
-
-            {#if outputPreviewUrl && outcome}
+          {#if sourcePreviewUrl && outputPreviewUrl && outcome}
+            <SplitCurtainDiff
+              beforeSrc={sourcePreviewUrl}
+              afterSrc={outputPreviewUrl}
+              beforeLabel="Original"
+              afterLabel={formatMeta.label}
+              beforeBytes={outcome.bytesIn}
+              afterBytes={outcome.bytesOut}
+              ssim={outcome.ssim}
+            />
+          {:else}
+            <div class="compare-grid">
               <figure class="img-frame">
-                <figcaption>
-                  Output ({formatBytes(outcome.bytesOut)} &bull; {outcome.width}&times;{outcome.height})
-                </figcaption>
-                <img src={outputPreviewUrl} alt={`Transformed preview as ${formatMeta.label}`} />
+                <figcaption>Source ({formatBytes(activeFile.size)})</figcaption>
+                {#if sourcePreviewUrl}
+                  <img src={sourcePreviewUrl} alt={`Source preview of ${activeFile.name}`} />
+                {/if}
               </figure>
-            {/if}
-          </div>
+            </div>
+          {/if}
         </div>
 
         {#if outcome}
