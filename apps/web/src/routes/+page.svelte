@@ -12,6 +12,8 @@
   import WorkflowsStudio from '$lib/components/studios/WorkflowsStudio.svelte';
   import SettingsStudio from '$lib/components/studios/SettingsStudio.svelte';
   import IntelligenceStudio from '$lib/components/studios/IntelligenceStudio.svelte';
+  import ImageStudio from '$lib/components/studios/ImageStudio.svelte';
+  import ArchiveRepairStudio from '$lib/components/studios/ArchiveRepairStudio.svelte';
   import StudioIcon from '$lib/components/icons/StudioIcon.svelte';
   import UiIcon from '$lib/components/icons/UiIcon.svelte';
 
@@ -246,6 +248,53 @@
     <!-- Dedicated Document Intelligence Studio View -->
     <div class="studio-workspace-view">
       <IntelligenceStudio />
+    </div>
+  {:else if navigation.activeStudioId === 'image'}
+    <!-- Dedicated Image Studio View -->
+    <div class="studio-workspace-view">
+      <div class="studio-hero">
+        <div class="studio-hero-icon">
+          <StudioIcon id="image" size={32} color="var(--ff-primary)" />
+        </div>
+        <div class="studio-hero-text">
+          <h1 class="studio-hero-title">Image Studio</h1>
+          <p class="studio-hero-desc">WebP/JPEG/PNG transcoding, quality &amp; SSIM targeting, aspect-preserving resize, and EXIF stripping inside Web Workers.</p>
+        </div>
+        <button
+          type="button"
+          class="return-btn"
+          onclick={() => navigation.selectStudio('workspace')}
+        >
+          <span>&larr; Back to Home</span>
+        </button>
+      </div>
+
+      <ImageStudio initialFiles={studioFiltered.visible} />
+    </div>
+  {:else if navigation.activeStudioId === 'archive' || navigation.activeStudioId === 'repair'}
+    <!-- Dedicated Archive & Repair Studio View -->
+    <div class="studio-workspace-view">
+      <div class="studio-hero">
+        <div class="studio-hero-icon">
+          <StudioIcon id={navigation.activeStudioId} size={32} color="var(--ff-primary)" />
+        </div>
+        <div class="studio-hero-text">
+          <h1 class="studio-hero-title">Archive &amp; Repair Studio</h1>
+          <p class="studio-hero-desc">Local ZIP/TAR packing, WebCrypto AES-256-GCM vaults (.ffenc), CLI/offload format guidance, and structural header diagnosis.</p>
+        </div>
+        <button
+          type="button"
+          class="return-btn"
+          onclick={() => navigation.selectStudio('workspace')}
+        >
+          <span>&larr; Back to Home</span>
+        </button>
+      </div>
+
+      <ArchiveRepairStudio
+        initialTab={navigation.activeStudioId === 'repair' ? 'repair' : 'archive'}
+        initialFiles={studioFiltered.visible}
+      />
     </div>
   {:else}
     <!-- Other Studio Dedicated View Shell -->
