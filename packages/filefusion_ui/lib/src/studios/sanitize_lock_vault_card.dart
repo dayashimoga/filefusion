@@ -110,7 +110,7 @@ class _SanitizeLockVaultCardState extends State<SanitizeLockVaultCard> {
           ),
           const SizedBox(height: 6),
           Text(
-            'Runs 100% offline: strips hidden metadata, enforces archive-bomb limits, and seals output in `.ffenc`.',
+            'Runs 100% offline: strips hidden metadata, enforces archive-bomb limits, and seals output in .ffenc.',
             style: TextStyle(fontSize: 12, color: muted),
           ),
           const SizedBox(height: 10),

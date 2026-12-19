@@ -9,8 +9,8 @@
 
 - **Stage:** Stage 18 (Rev. Stages 13–19 Delta) — "Precision Command-Deck" Visual Overhaul & 7-Workspace Navigation
 - **Phase:** Phase 18.2 — Precision Command-Deck Theme & Interactive Polish
-- **Subphase:** `18.2.1` — 3-tier tonal surface depth (`#080C14` void canvas, specular top borders, recessed wells), Frost Light parity, and action-capable `Ctrl+K` Command Palette intent parser
-- **Status:** `[x] Completed` (Awaiting user approval to proceed to `18.2.2`)
+- **Subphase:** `18.2.2` — Inline telemetry in `Workflows & Vault` (Privacy Vault, BLAKE3/Entropy/Spoof, Repair, Active Queue) + 1-click Completion Action Cards (Web + Flutter)
+- **Status:** `[x] Completed` (Stage 18 v2 Complete — Awaiting user approval to proceed to `19.1.1`)
 
 ---
 
@@ -69,8 +69,8 @@ Prior Stages 13–18 (`9661dc1..b183d4d`) are complete and pushed to `origin/mai
 | **`16.2.1`** | Doc Restoration Stages 4–5: OCR probe + SVG diagram vectorizer + photo median denoise → Markdown & PDF/A-1b | `@ml-vision` + `@rust-core` | `[x] Completed` | `44k` | `~20.5k` | `398f5fa` | `cargo fmt`/`clippy` PASS · `ai-engine` reconstruct 2/2 PASS |
 | **`16.2.2`** | Document Restoration Workbench UI (live Sauvola/layout, layer-overlay toggles, Split-Curtain scan compare, Flutter card) | `@ui-ux-systems` + `@web-wasm` | `[x] Completed` | `30k` | `~24.5k` | `9a743c0` | `web` check 0 errors, 91/91 & build PASS · `dart format` 0 diffs · `analyze` 0 issues · Flutter 3/3 PASS |
 | **`18.1.1`** | Consolidate rail into **7 Core Workspaces** + pinned Settings gear + `36px` Global Intake Dock (Web + Flutter) | `@ui-ux-systems` + `@web-wasm` | `[x] Completed` | `34k` | `~28.0k` | `7283a2f` | `web` check 0 errors, 92/92 & build PASS · `dart format` 0 diffs · `analyze` 0 issues · Flutter 7/7 PASS |
-| **`18.2.1`** | Precision Command-Deck 3-tier tonal theme (`#080C14`), Frost Light parity, action-capable `Ctrl+K` | `@ui-ux-systems` | `[x] Completed` | `28k` | `~17.5k` | *This commit* | `web` check 0 errors, 93/93 & build PASS · `dart format` 0 diffs · `analyze` 0 issues · Flutter 13/13 PASS |
-| **`18.2.2`** | `Workflows & Vault` inline telemetry & 1-click completion cards polish | `@ui-ux-systems` + `@rust-core` | `[ ] Pending` | `28k` | — | — | Pending |
+| **`18.2.1`** | Precision Command-Deck 3-tier tonal theme (`#080C14`), Frost Light parity, action-capable `Ctrl+K` | `@ui-ux-systems` | `[x] Completed` | `28k` | `~17.5k` | `f577b31` | `web` check 0 errors, 93/93 & build PASS · `dart format` 0 diffs · `analyze` 0 issues · Flutter 13/13 PASS |
+| **`18.2.2`** | `Workflows & Vault` inline telemetry & 1-click completion cards polish (Web + Flutter) | `@ui-ux-systems` + `@rust-core` | `[x] Completed` | `28k` | `~16.0k` | *This commit* | `web` check 0 errors, 93/93 & build PASS · `dart format` 0 diffs · `analyze` 0 issues · Flutter 3/3 PASS |
 | **`19.1.1`** | Expand offline licensing tiers (`Restore Standalone/Add-on`, `Teams/Enterprise`) | `@rust-core` + `@ui-ux-systems` | `[ ] Pending` | `28k` | — | — | Pending |
 
 *(Historical note: the roadmap summary counts `24` subphases above; actual row count in the matrix is `27` distinct subphases across Stages 13–18.)*
@@ -78,6 +78,18 @@ Prior Stages 13–18 (`9661dc1..b183d4d`) are complete and pushed to `origin/mai
 ---
 
 ## Subphase Execution Log
+
+### Subphase 18.2.2 (Stages 13–19 Revision) — `Workflows & Vault` Inline Telemetry & Completion Cards
+
+| **Field** | **Detail** |
+| :--- | :--- |
+| **Stage / Phase / Subphase** | Stage 18 (v2) · Phase 18.2 · `18.2.2` |
+| **Owner Agent** | `@ui-ux-systems` + `@rust-core` |
+| **Status** | `[x] Completed` (Stage 18 v2 Complete) |
+| **Budget (Est. / Cap)** | `~16.0k / 28k tokens` · `~3 min / 35 min` |
+| **Files Changed** | `apps/web/src/lib/components/completion/CompletionActionCard.svelte`, `apps/web/src/lib/components/studios/WorkflowsStudio.svelte`, `packages/filefusion_ui/lib/src/studios/{completion_action_card.dart,sanitize_lock_vault_card.dart}`, `packages/filefusion_ui/lib/filefusion_ui.dart`, `packages/filefusion_ui/test/completion_action_card_test.dart`, `docs/PROGRESS.md` |
+| **Verification Output** | `pnpm --dir apps/web check`: PASS (`0 errors, 0 warnings`). `pnpm --dir apps/web test`: PASS (`21/21` files, `93/93` tests). `pnpm --dir apps/web build`: PASS. `dart format --output=none --set-exit-if-changed --line-length=120 packages/filefusion_ui`: PASS (`63 files, 0 changed`). `flutter analyze packages/filefusion_ui`: PASS (`0 issues`). `flutter test test/recipes_and_vault_test.dart test/completion_action_card_test.dart`: PASS (`3/3`). |
+| **Commit Reference** | Committed on `main` (see `git log -n 1 --grep=stage-18.2.2`) |
 
 ### Subphase 18.2.1 (Stages 13–19 Revision) — Precision Command-Deck Theme & Action-Capable `Ctrl+K`
 

@@ -24,6 +24,7 @@ export 'src/progressive/preset_selector.dart';
 export 'src/progressive/progressive_disclosure_card.dart';
 export 'src/shell/filefusion_shell.dart';
 export 'src/studios/activity_efficiency_bar.dart';
+export 'src/studios/completion_action_card.dart';
 export 'src/studios/image_edit_controls_card.dart';
 export 'src/studios/jobs_studio_view.dart';
 export 'src/studios/pdf_advanced_tools_card.dart';
