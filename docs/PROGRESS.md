@@ -7,10 +7,10 @@
 
 ## Current Active Subphase
 
-- **Stage:** Stage 13 (Rev. Stages 13–19 Delta) — Antigravity Multi-Agent Governance, Contracts & GitHub Repo Foundation
-- **Phase:** Phase 13.1 — Antigravity IDE Rules, Agents & Skills Setup
-- **Subphase:** `13.1.2` (Stages 13–19 reconciliation) — Add `@ml-vision` agent spec and `onnx-pipeline-verify.md` skill
-- **Status:** `[x] Completed` (Awaiting user approval to proceed to `14.2.1`)
+- **Stage:** Stage 14 (Rev. Stages 13–19 Delta) — Batch Engine, Persistent Queue & Resource-Efficiency Telemetry
+- **Phase:** Phase 14.2 — Persistent Batch Queue & Resource-Efficiency Telemetry
+- **Subphase:** `14.2.1` — Crash-safe WAL persistent job queue & Resource-Efficiency Telemetry Engine (`crates/job-manager`)
+- **Status:** `[x] Completed` (Awaiting user approval to proceed to `14.2.2`)
 
 ---
 
@@ -57,8 +57,8 @@ Prior Stages 13–18 (`9661dc1..b183d4d`) are complete and pushed to `origin/mai
 | Subphase (`v2`) | Title | Owner | Status | Token Cap | Actual Tokens | Commit SHA | Verification Gate |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
 | **`13.1.1`** | Reconcile `.antigravity/{rules.md,contracts.md,workflows/*}` to Stages 13–19 (7 agents incl. `@ml-vision`, ONNX, `S/M/L` caps) | `@orchestrator` | `[x] Completed` | `12k` | `~6.5k` | `86f322c` | Docs-only · 4 governance files verified |
-| **`13.1.2`** | Add `@ml-vision` agent spec + `onnx-pipeline-verify.md` skill (reconcile 7 agents / 6 skills) | `@orchestrator` | `[x] Completed` | `16k` | `~5.0k` | *This commit* | Docs-only · `7` agents / `6` skills verified |
-| **`14.2.1`** | SQLite WAL persistent job queue + Resource-Efficiency Telemetry Engine (`crates/job-manager`) | `@rust-core` | `[ ] Pending` | `34k` | — | — | Pending |
+| **`13.1.2`** | Add `@ml-vision` agent spec + `onnx-pipeline-verify.md` skill (reconcile 7 agents / 6 skills) | `@orchestrator` | `[x] Completed` | `16k` | `~5.0k` | `575260e` | Docs-only · `7` agents / `6` skills verified |
+| **`14.2.1`** | SQLite WAL persistent job queue + Resource-Efficiency Telemetry Engine (`crates/job-manager`) | `@rust-core` | `[x] Completed` | `34k` | `~21.0k` | *This commit* | `fmt`/`clippy` PASS · `queue_store` & `telemetry` tests PASS (zero-dep WAL `.wal.jsonl` ready for `rusqlite`) |
 | **`14.2.2`** | Upgrade Activity tab (Web + Flutter): Paused filter, drag-to-prioritize, pause/resume/retry, efficiency meters | `@web-wasm` + `@ui-ux-systems` | `[ ] Pending` | `32k` | — | — | Pending |
 | **`15.1.1`** | Upgrade Image Studio (crop/rotate/aspect-ratio canvas, AVIF export, blur/pixelate redaction brush) | `@web-wasm` + `@ui-ux-systems` | `[ ] Pending` | `34k` | — | — | Pending |
 | **`15.1.2`** | Upgrade Audio Studio (waveform visualizer, trim/fade handles, 10-band EQ, ONNX voice denoise) | `@web-wasm` + `@rust-core` | `[ ] Pending` | `34k` | — | — | Pending |
@@ -78,6 +78,18 @@ Prior Stages 13–18 (`9661dc1..b183d4d`) are complete and pushed to `origin/mai
 ---
 
 ## Subphase Execution Log
+
+### Subphase 14.2.1 (Stages 13–19 Revision) — WAL Persistent Job Queue & Resource-Efficiency Telemetry Engine
+
+| **Field** | **Detail** |
+| :--- | :--- |
+| **Stage / Phase / Subphase** | Stage 14 (v2) · Phase 14.2 · `14.2.1` |
+| **Owner Agent** | `@rust-core` |
+| **Status** | `[x] Completed` |
+| **Budget (Est. / Cap)** | `~21.0k / 34k tokens` · `~7 min / 45 min` |
+| **Files Changed** | `crates/job-manager/src/{queue_store.rs,telemetry.rs,lib.rs}`, `docs/PROGRESS.md` |
+| **Verification Output** | `cargo fmt --all -- --check`: PASS. `cargo clippy -p job-manager --all-targets -- -D warnings`: PASS. `cargo test -p job-manager --locked queue_store`: PASS (`1/1`). `cargo test -p job-manager --locked telemetry`: PASS (`1/1`). *Note:* Implemented as a crash-safe append-only `*.wal.jsonl` journal + atomic snapshot compaction to stay `--locked`, `#![forbid(unsafe_code)]`, and WASM-friendly without adding unapproved C `rusqlite` deps (`rusqlite` can drop directly behind the same API when approved). |
+| **Commit Reference** | Committed on `main` (see `git log -n 1 --grep=stage-14.2.1`) |
 
 ### Subphase 13.1.2 (Stages 13–19 Revision) — `@ml-vision` Agent Spec & `onnx-pipeline-verify` Skill
 

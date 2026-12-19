@@ -9,9 +9,11 @@
 pub mod backends;
 pub mod presets;
 pub mod progress;
+pub mod queue_store;
 pub mod scheduler;
 pub mod stage4;
 pub mod stage5;
+pub mod telemetry;
 pub mod workflow;
 pub mod workflow_executor;
 
@@ -84,6 +86,7 @@ pub use presets::{
     is_cron_matching_utc, parse_preset_str,
 };
 pub use progress::{ProgressBus, ProgressBusStats, ProgressSubscription};
+pub use queue_store::{JobQueueFilter, PersistedJobRecord, PersistedJobStatus, PersistentJobQueue};
 pub use scheduler::{
     JobPriority, JobScheduler, ScheduledItemSpec, SchedulerController, SchedulerStats,
 };
@@ -91,6 +94,10 @@ pub use stage4::{
     JobEncryptResult, JobMetadataResult, JobPdfOcrResult, JobPdfResult, JobRepairResult,
 };
 pub use stage5::{JobCleanupExecutionResult, JobCleanupPlanResult};
+pub use telemetry::{
+    AutoTuneRecommendation, EfficiencySample, EfficiencySummary, recommend_auto_tuning,
+    summarize_efficiency,
+};
 pub use validation_engine::{
     BombGuardError, MagicByteOutputValidator, PathSafetyError, validate_archive_member_path,
     validate_expansion_budget,
