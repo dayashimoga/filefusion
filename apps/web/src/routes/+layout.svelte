@@ -4,6 +4,7 @@
   import { navigation } from '$lib/navigation/navigation.svelte';
   import StudioRail from '$lib/components/navigation/StudioRail.svelte';
   import StudioAppBar from '$lib/components/navigation/StudioAppBar.svelte';
+  import GlobalIntakeDock from '$lib/components/navigation/GlobalIntakeDock.svelte';
   import CommandPalette from '$lib/components/palette/CommandPalette.svelte';
 
   interface Props {
@@ -17,9 +18,10 @@
   <!-- 14-Studio Sidebar / Rail -->
   <StudioRail />
 
-  <!-- Main Content Area with Top App Bar -->
+  <!-- Main Content Area with Top App Bar + 36px Global Intake Dock -->
   <div class="app-viewport" class:rail-collapsed={navigation.isRailCollapsed}>
     <StudioAppBar />
+    <GlobalIntakeDock />
 
     <main class="app-main">
       {@render children()}
@@ -52,14 +54,20 @@
 
   .app-main {
     flex: 1;
-    margin-top: 64px;
-    padding: 32px;
+    margin-top: 100px;
+    padding: 24px 28px;
     display: flex;
     flex-direction: column;
     max-width: 1400px;
     width: 100%;
     margin-left: auto;
     margin-right: auto;
+  }
+
+  @media (max-width: 1366px), (max-height: 768px) {
+    .app-main {
+      padding: 14px 18px;
+    }
   }
 
   @media (max-width: 768px) {

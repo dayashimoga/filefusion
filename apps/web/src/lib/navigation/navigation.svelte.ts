@@ -8,6 +8,7 @@ class NavigationStore {
   isCommandPaletteOpen = $state(false);
   isMobileDrawerOpen = $state(false);
   isRailCollapsed = $state(false);
+  isPreviewActive = $state(false);
 
   get activeStudio() {
     return getStudio(this.activeStudioId);
@@ -15,7 +16,17 @@ class NavigationStore {
 
   selectStudio(id: StudioId) {
     this.activeStudioId = id;
+    this.isPreviewActive = false;
     this.isMobileDrawerOpen = false;
+  }
+
+  openPreview() {
+    this.isPreviewActive = true;
+    this.isMobileDrawerOpen = false;
+  }
+
+  closePreview() {
+    this.isPreviewActive = false;
   }
 
   openCommandPalette() {

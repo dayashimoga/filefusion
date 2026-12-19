@@ -19,6 +19,83 @@ export type StudioId =
   | 'history'
   | 'settings';
 
+export type WorkspaceId =
+  | 'home'
+  | 'transform'
+  | 'pdf'
+  | 'media'
+  | 'preview'
+  | 'workflows_vault'
+  | 'activity';
+
+export interface WorkspaceGroup {
+  id: WorkspaceId;
+  label: string;
+  description: string;
+  defaultStudio: StudioId;
+  members: StudioId[];
+}
+
+/**
+ * Canonical 7 Core Workspaces (`18.1.1`) consolidating the 14+ legacy rail entries.
+ * `settings` is pinned to the bottom rail gear button.
+ */
+export const WORKSPACES: WorkspaceGroup[] = [
+  {
+    id: 'home',
+    label: 'Home',
+    description: 'Universal drop-zone, magic-byte inspection, and smart routing',
+    defaultStudio: 'workspace',
+    members: ['workspace']
+  },
+  {
+    id: 'transform',
+    label: 'Transform',
+    description: 'Convert, Compress, and OCR extraction studios',
+    defaultStudio: 'convert',
+    members: ['convert', 'compress', 'ocr']
+  },
+  {
+    id: 'pdf',
+    label: 'PDF & Restore',
+    description: 'PDF editing, true redaction, and 5-stage local scan restoration',
+    defaultStudio: 'pdf',
+    members: ['pdf']
+  },
+  {
+    id: 'media',
+    label: 'Media Studio',
+    description: 'Image, Video, and Audio editing & optimization workbenches',
+    defaultStudio: 'image',
+    members: ['image', 'video', 'audio']
+  },
+  {
+    id: 'preview',
+    label: 'Preview',
+    description: 'Offline reader for PDF, EPUB, Image, and Markup documents',
+    defaultStudio: 'workspace',
+    members: []
+  },
+  {
+    id: 'workflows_vault',
+    label: 'Workflows & Vault',
+    description: 'Automation recipes, encrypted Archive Vault, Intelligence, and Repair',
+    defaultStudio: 'workflows',
+    members: ['workflows', 'archive', 'intelligence', 'repair']
+  },
+  {
+    id: 'activity',
+    label: 'Activity',
+    description: 'Batch queue, live progress, pause/resume, and resource-efficiency meters',
+    defaultStudio: 'history',
+    members: ['history']
+  }
+];
+
+export function getWorkspaceForStudio(id: StudioId): WorkspaceGroup {
+  return WORKSPACES.find((w) => w.members.includes(id)) ?? WORKSPACES[0];
+}
+
 export type StudioCategory = 'core' | 'transform' | 'media' | 'system';
 
 export interface StudioInfo {

@@ -24,7 +24,7 @@ void main() {
   });
 
   group('StudioRail Widget Tests', () {
-    testWidgets('Renders consolidated 8 primary workspaces with brand title and badges', (tester) async {
+    testWidgets('Renders consolidated 7 Core Workspaces with brand title and badges', (tester) async {
       StudioDestination selected = StudioDestination.workspace;
 
       await tester.pumpWidget(
@@ -45,22 +45,21 @@ void main() {
       expect(find.text('FileFusion'), findsOneWidget);
       expect(find.text('Universal Platform'), findsOneWidget);
 
-      // Verify exact 8 primary workspaces
-      expect(StudioRail.workspaces.length, equals(8));
+      // Verify exact 7 Core Workspaces (18.1.1)
+      expect(StudioRail.workspaces.length, equals(7));
       expect(find.text('Home'), findsOneWidget);
       expect(find.text('Transform'), findsOneWidget);
-      expect(find.text('PDF Studio'), findsOneWidget);
-      expect(find.text('Media'), findsOneWidget);
+      expect(find.text('PDF & Restore'), findsOneWidget);
+      expect(find.text('Media Studio'), findsOneWidget);
       expect(find.text('Preview'), findsOneWidget);
-      expect(find.text('Workflows'), findsOneWidget);
-      expect(find.text('Inspect & Vault'), findsOneWidget);
+      expect(find.text('Workflows & Vault'), findsOneWidget);
       expect(find.text('Activity'), findsOneWidget);
 
       // Aggregated badge count appears on Activity workspace
       expect(find.text('3'), findsOneWidget);
 
-      // Tap on PDF Studio workspace
-      await tester.tap(find.text('PDF Studio'));
+      // Tap on PDF & Restore workspace
+      await tester.tap(find.text('PDF & Restore'));
       await tester.pumpAndSettle();
       expect(selected, equals(StudioDestination.pdf));
 

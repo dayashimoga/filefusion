@@ -7,10 +7,10 @@
 
 ## Current Active Subphase
 
-- **Stage:** Stage 16 (Rev. Stages 13–19 Delta) — Intelligent Document Restoration Pipeline (Open-Source Local AI)
-- **Phase:** Phase 16.2 — Per-Layer Processing, Reconstruction & Studio UI
-- **Subphase:** `16.2.2` — Document Restoration Workbench UI inside PDF & Restore studio (Web live Sauvola/layout engine + layer-overlay toggles + Split-Curtain compare + Flutter parity card)
-- **Status:** `[x] Completed` (Stage 16 v2 Complete — Awaiting user approval to proceed to `18.1.1`)
+- **Stage:** Stage 18 (Rev. Stages 13–19 Delta) — "Precision Command-Deck" Visual Overhaul & 7-Workspace Navigation
+- **Phase:** Phase 18.1 — 7-Workspace Consolidation & Global Intake Dock
+- **Subphase:** `18.1.1` — Consolidate left rail into **7 Core Workspaces** (`Home`, `Transform`, `PDF & Restore`, `Media Studio`, `Preview`, `Workflows & Vault`, `Activity`) + pinned Settings gear, `36px` Global Intake Dock, and `<=1366x768` compact headers (Web + Flutter)
+- **Status:** `[x] Completed` (Phase 18.1 Complete — Awaiting user approval to proceed to `18.2.1`)
 
 ---
 
@@ -67,8 +67,8 @@ Prior Stages 13–18 (`9661dc1..b183d4d`) are complete and pushed to `origin/mai
 | **`16.1.1`** | Doc Restoration Stages 1–2: deskew/dewarp + Sauvola background removal + optional Real-ESRGAN fallback & model catalog | `@ml-vision` | `[x] Completed` | `44k` | `~21.5k` | `6b72c57` | `cargo fmt`/`clippy` PASS · `ai-engine` restoration 2/2 PASS (incl. residual skew check) |
 | **`16.1.2`** | Doc Restoration Stage 3: layout segmentation (`DocLayout-YOLO` probe + morphological Text/Table/Diagram/Photo + reading order) | `@ml-vision` | `[x] Completed` | `46k` | `~18.0k` | `cae1bd9` | `cargo fmt`/`clippy` PASS · `ai-engine` layout 1/1 PASS |
 | **`16.2.1`** | Doc Restoration Stages 4–5: OCR probe + SVG diagram vectorizer + photo median denoise → Markdown & PDF/A-1b | `@ml-vision` + `@rust-core` | `[x] Completed` | `44k` | `~20.5k` | `398f5fa` | `cargo fmt`/`clippy` PASS · `ai-engine` reconstruct 2/2 PASS |
-| **`16.2.2`** | Document Restoration Workbench UI (live Sauvola/layout, layer-overlay toggles, Split-Curtain scan compare, Flutter card) | `@ui-ux-systems` + `@web-wasm` | `[x] Completed` | `30k` | `~24.5k` | *This commit* | `web` check 0 errors, 91/91 & build PASS · `dart format` 0 diffs · `analyze` 0 issues · Flutter 3/3 PASS |
-| **`18.1.1`** | Consolidate rail into **7 Core Workspaces** + pinned Settings gear + `36px` Global Intake Dock (Web + Flutter) | `@ui-ux-systems` + `@web-wasm` | `[ ] Pending` | `34k` | — | — | Pending |
+| **`16.2.2`** | Document Restoration Workbench UI (live Sauvola/layout, layer-overlay toggles, Split-Curtain scan compare, Flutter card) | `@ui-ux-systems` + `@web-wasm` | `[x] Completed` | `30k` | `~24.5k` | `9a743c0` | `web` check 0 errors, 91/91 & build PASS · `dart format` 0 diffs · `analyze` 0 issues · Flutter 3/3 PASS |
+| **`18.1.1`** | Consolidate rail into **7 Core Workspaces** + pinned Settings gear + `36px` Global Intake Dock (Web + Flutter) | `@ui-ux-systems` + `@web-wasm` | `[x] Completed` | `34k` | `~28.0k` | *This commit* | `web` check 0 errors, 92/92 & build PASS · `dart format` 0 diffs · `analyze` 0 issues · Flutter 7/7 PASS |
 | **`18.2.1`** | Precision Command-Deck 3-tier tonal theme (`#080C14`), Frost Light parity, action-capable `Ctrl+K` | `@ui-ux-systems` | `[ ] Pending` | `28k` | — | — | Pending |
 | **`18.2.2`** | `Workflows & Vault` inline telemetry & 1-click completion cards polish | `@ui-ux-systems` + `@rust-core` | `[ ] Pending` | `28k` | — | — | Pending |
 | **`19.1.1`** | Expand offline licensing tiers (`Restore Standalone/Add-on`, `Teams/Enterprise`) | `@rust-core` + `@ui-ux-systems` | `[ ] Pending` | `28k` | — | — | Pending |
@@ -78,6 +78,18 @@ Prior Stages 13–18 (`9661dc1..b183d4d`) are complete and pushed to `origin/mai
 ---
 
 ## Subphase Execution Log
+
+### Subphase 18.1.1 (Stages 13–19 Revision) — 7-Workspace Consolidation & Global Intake Dock (Web + Flutter)
+
+| **Field** | **Detail** |
+| :--- | :--- |
+| **Stage / Phase / Subphase** | Stage 18 (v2) · Phase 18.1 · `18.1.1` |
+| **Owner Agent** | `@ui-ux-systems` + `@web-wasm` |
+| **Status** | `[x] Completed` (Phase 18.1 Complete) |
+| **Budget (Est. / Cap)** | `~28.0k / 34k tokens` · `~5 min / 45 min` |
+| **Files Changed** | `apps/web/src/lib/navigation/{studios.ts,navigation.svelte.ts,navigation.test.ts}`, `apps/web/src/lib/components/navigation/{StudioRail.svelte,GlobalIntakeDock.svelte,WorkspaceSubTabs.svelte}`, `apps/web/src/routes/{+layout.svelte,+page.svelte}`, `packages/filefusion_ui/lib/src/navigation/studio_rail.dart`, `packages/filefusion_ui/test/{navigation_test.dart,filefusion_shell_test.dart}`, `docs/PROGRESS.md` |
+| **Verification Output** | `pnpm --dir apps/web check`: PASS (`0 errors, 0 warnings`). `pnpm --dir apps/web test`: PASS (`21/21` files, `92/92` tests). `pnpm --dir apps/web build`: PASS. `dart format --output=none --set-exit-if-changed --line-length=120 packages/filefusion_ui`: PASS (`61 files, 0 changed`). `flutter analyze packages/filefusion_ui`: PASS (`0 issues`). `flutter test test/navigation_test.dart test/filefusion_shell_test.dart`: PASS (`7/7`). |
+| **Commit Reference** | Committed on `main` (see `git log -n 1 --grep=stage-18.1.1`) |
 
 ### Subphase 16.2.2 (Stages 13–19 Revision) — Document Restoration Workbench UI (Web + Flutter)
 

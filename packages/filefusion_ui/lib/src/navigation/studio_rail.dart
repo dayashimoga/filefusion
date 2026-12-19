@@ -42,7 +42,7 @@ class StudioRail extends StatelessWidget {
   final bool isCollapsed;
   final VoidCallback? onToggleCollapse;
 
-  /// Canonical 8 intuitive primary workspaces.
+  /// Canonical 7 Core Workspaces (`18.1.1`) with Settings pinned in the rail footer.
   static const List<WorkspaceGroup> workspaces = [
     WorkspaceGroup(
       id: 'home',
@@ -62,17 +62,17 @@ class StudioRail extends StatelessWidget {
     ),
     WorkspaceGroup(
       id: 'pdf',
-      label: 'PDF Studio',
+      label: 'PDF & Restore',
       icon: Icons.picture_as_pdf_rounded,
-      tooltip: 'Merge, split, rotate, compress, watermark, and sign PDFs',
+      tooltip: 'Edit, compress, redact, annotate, and restore scanned PDFs',
       defaultDestination: StudioDestination.pdf,
       members: [StudioDestination.pdf],
     ),
     WorkspaceGroup(
       id: 'media',
-      label: 'Media',
+      label: 'Media Studio',
       icon: Icons.perm_media_rounded,
-      tooltip: 'Image, Video, and Audio optimization workbenches',
+      tooltip: 'Image, Video, and Audio editing & optimization workbenches',
       defaultDestination: StudioDestination.image,
       members: [StudioDestination.image, StudioDestination.video, StudioDestination.audio],
     ),
@@ -85,28 +85,25 @@ class StudioRail extends StatelessWidget {
       members: [StudioDestination.preview],
     ),
     WorkspaceGroup(
-      id: 'workflows',
-      label: 'Workflows',
+      id: 'workflows_vault',
+      label: 'Workflows & Vault',
       icon: Icons.account_tree_rounded,
-      tooltip: 'Visual DAG automation recipes and batch rules',
+      tooltip: 'Visual DAG recipes, Archive Vault, Intelligence, and File Repair',
       defaultDestination: StudioDestination.workflows,
-      members: [StudioDestination.workflows],
-    ),
-    WorkspaceGroup(
-      id: 'inspect_vault',
-      label: 'Inspect & Vault',
-      icon: Icons.shield_rounded,
-      tooltip: 'Intelligence, Archive Manager, and File Repair',
-      defaultDestination: StudioDestination.intelligence,
-      members: [StudioDestination.intelligence, StudioDestination.archive, StudioDestination.repair],
+      members: [
+        StudioDestination.workflows,
+        StudioDestination.intelligence,
+        StudioDestination.archive,
+        StudioDestination.repair,
+      ],
     ),
     WorkspaceGroup(
       id: 'activity',
       label: 'Activity',
       icon: Icons.timeline_rounded,
-      tooltip: 'Live Jobs, History receipts, and Settings',
+      tooltip: 'Live Jobs, History receipts, and Resource-Efficiency telemetry',
       defaultDestination: StudioDestination.jobs,
-      members: [StudioDestination.jobs, StudioDestination.history, StudioDestination.settings],
+      members: [StudioDestination.jobs, StudioDestination.history],
     ),
   ];
 

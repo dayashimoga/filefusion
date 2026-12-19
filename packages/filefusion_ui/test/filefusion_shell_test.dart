@@ -118,17 +118,23 @@ void main() {
       for (final entry in studioChecks.entries) {
         final dest = entry.key;
         final expectedText = entry.value;
-        final group = StudioRail.groupFor(dest);
-
-        // Navigate via owning workspace in the consolidated 8-item rail
-        await tester.tap(find.byKey(Key('workspace_nav_${group.id}')));
-        await tester.pumpAndSettle();
-
-        // Select member sub-tab if workspace holds multiple studios
-        if (group.members.length > 1) {
-          final subTabBar = find.byKey(Key('workspace_subtabs_${group.id}'));
-          await tester.tap(find.descendant(of: subTabBar, matching: find.text(dest.shortName)));
+        if (dest == StudioDestination.settings) {
+          // Settings is pinned to the bottom rail gear button (18.1.1).
+          await tester.tap(find.byTooltip('Settings'));
           await tester.pumpAndSettle();
+        } else {
+          final group = StudioRail.groupFor(dest);
+
+          // Navigate via owning workspace in the consolidated 7-item rail
+          await tester.tap(find.byKey(Key('workspace_nav_${group.id}')));
+          await tester.pumpAndSettle();
+
+          // Select member sub-tab if workspace holds multiple studios
+          if (group.members.length > 1) {
+            final subTabBar = find.byKey(Key('workspace_subtabs_${group.id}'));
+            await tester.tap(find.descendant(of: subTabBar, matching: find.text(dest.shortName)));
+            await tester.pumpAndSettle();
+          }
         }
 
         // Canvas must contain the studio-specific header text

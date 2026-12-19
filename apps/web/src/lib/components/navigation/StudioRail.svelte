@@ -1,16 +1,21 @@
 <script lang="ts">
-  import { STUDIOS, type StudioId } from '$lib/navigation/studios';
+  import { WORKSPACES, type WorkspaceGroup } from '$lib/navigation/studios';
   import { navigation } from '$lib/navigation/navigation.svelte';
   import StudioIcon from '$lib/components/icons/StudioIcon.svelte';
   import UiIcon from '$lib/components/icons/UiIcon.svelte';
 
-  const coreStudios = STUDIOS.filter((s) => s.category === 'core');
-  const transformStudios = STUDIOS.filter((s) => s.category === 'transform');
-  const mediaStudios = STUDIOS.filter((s) => s.category === 'media');
-  const systemStudios = STUDIOS.filter((s) => s.category === 'system');
+  function isWorkspaceActive(ws: WorkspaceGroup): boolean {
+    if (ws.id === 'preview') return navigation.isPreviewActive;
+    if (navigation.isPreviewActive) return false;
+    return ws.members.includes(navigation.activeStudioId);
+  }
 
-  function handleSelect(id: StudioId) {
-    navigation.selectStudio(id);
+  function selectWorkspace(ws: WorkspaceGroup) {
+    if (ws.id === 'preview') {
+      navigation.openPreview();
+    } else {
+      navigation.selectStudio(ws.defaultStudio);
+    }
   }
 </script>
 
@@ -28,7 +33,7 @@
   class="studio-rail"
   class:collapsed={navigation.isRailCollapsed}
   class:mobile-open={navigation.isMobileDrawerOpen}
-  aria-label="Studio navigation"
+  aria-label="Workspace navigation"
 >
   <!-- Header / Brand -->
   <div class="rail-header">
@@ -39,7 +44,7 @@
       {#if !navigation.isRailCollapsed}
         <div class="brand-text">
           <span class="brand-title">FileFusion</span>
-          <span class="brand-tag">v0.1.0 WASM</span>
+          <span class="brand-tag">v1.0 Command</span>
         </div>
       {/if}
     </div>
@@ -57,128 +62,60 @@
     </button>
   </div>
 
-  <!-- Studios Navigation Groups -->
+  <!-- 7 Core Workspaces -->
   <nav class="rail-nav">
-    <!-- Group: Core -->
-    <div class="studio-group">
-      {#if !navigation.isRailCollapsed}
-        <div class="group-label">Core &amp; Workspace</div>
-      {/if}
-      {#each coreStudios as studio}
-        <button
-          type="button"
-          class="nav-item"
-          class:active={navigation.activeStudioId === studio.id}
-          aria-current={navigation.activeStudioId === studio.id ? 'page' : undefined}
-          title={navigation.isRailCollapsed ? studio.title : undefined}
-          onclick={() => handleSelect(studio.id)}
-        >
-          <div class="item-icon">
+    {#if !navigation.isRailCollapsed}
+      <div class="group-label">Workspaces</div>
+    {/if}
+    {#each WORKSPACES as ws (ws.id)}
+      {@const active = isWorkspaceActive(ws)}
+      <button
+        type="button"
+        class="nav-item"
+        class:active
+        aria-current={active ? 'page' : undefined}
+        title={ws.description}
+        onclick={() => selectWorkspace(ws)}
+      >
+        <div class="item-icon">
+          {#if ws.id === 'preview'}
+            <UiIcon name="file" size={18} color={active ? 'var(--ff-primary)' : 'currentColor'} />
+          {:else}
             <StudioIcon
-              id={studio.id}
+              id={ws.defaultStudio}
               size={18}
-              color={navigation.activeStudioId === studio.id ? 'var(--ff-primary)' : 'currentColor'}
+              color={active ? 'var(--ff-primary)' : 'currentColor'}
             />
-          </div>
-          {#if !navigation.isRailCollapsed}
-            <span class="item-title">{studio.shortName}</span>
           {/if}
-        </button>
-      {/each}
-    </div>
-
-    <!-- Group: Transformation -->
-    <div class="studio-group">
-      {#if !navigation.isRailCollapsed}
-        <div class="group-label">Transform &amp; Optimize</div>
-      {/if}
-      {#each transformStudios as studio}
-        <button
-          type="button"
-          class="nav-item"
-          class:active={navigation.activeStudioId === studio.id}
-          aria-current={navigation.activeStudioId === studio.id ? 'page' : undefined}
-          title={navigation.isRailCollapsed ? studio.title : undefined}
-          onclick={() => handleSelect(studio.id)}
-        >
-          <div class="item-icon">
-            <StudioIcon
-              id={studio.id}
-              size={18}
-              color={navigation.activeStudioId === studio.id ? 'var(--ff-primary)' : 'currentColor'}
-            />
-          </div>
-          {#if !navigation.isRailCollapsed}
-            <span class="item-title">{studio.shortName}</span>
-          {/if}
-        </button>
-      {/each}
-    </div>
-
-    <!-- Group: Media -->
-    <div class="studio-group">
-      {#if !navigation.isRailCollapsed}
-        <div class="group-label">Media &amp; Streaming</div>
-      {/if}
-      {#each mediaStudios as studio}
-        <button
-          type="button"
-          class="nav-item"
-          class:active={navigation.activeStudioId === studio.id}
-          aria-current={navigation.activeStudioId === studio.id ? 'page' : undefined}
-          title={navigation.isRailCollapsed ? studio.title : undefined}
-          onclick={() => handleSelect(studio.id)}
-        >
-          <div class="item-icon">
-            <StudioIcon
-              id={studio.id}
-              size={18}
-              color={navigation.activeStudioId === studio.id ? 'var(--ff-primary)' : 'currentColor'}
-            />
-          </div>
-          {#if !navigation.isRailCollapsed}
-            <span class="item-title">{studio.shortName}</span>
-          {/if}
-        </button>
-      {/each}
-    </div>
-
-    <!-- Group: System -->
-    <div class="studio-group">
-      {#if !navigation.isRailCollapsed}
-        <div class="group-label">System</div>
-      {/if}
-      {#each systemStudios as studio}
-        <button
-          type="button"
-          class="nav-item"
-          class:active={navigation.activeStudioId === studio.id}
-          aria-current={navigation.activeStudioId === studio.id ? 'page' : undefined}
-          title={navigation.isRailCollapsed ? studio.title : undefined}
-          onclick={() => handleSelect(studio.id)}
-        >
-          <div class="item-icon">
-            <StudioIcon
-              id={studio.id}
-              size={18}
-              color={navigation.activeStudioId === studio.id ? 'var(--ff-primary)' : 'currentColor'}
-            />
-          </div>
-          {#if !navigation.isRailCollapsed}
-            <span class="item-title">{studio.shortName}</span>
-          {/if}
-        </button>
-      {/each}
-    </div>
+        </div>
+        {#if !navigation.isRailCollapsed}
+          <span class="item-title">{ws.label}</span>
+        {/if}
+      </button>
+    {/each}
   </nav>
 
-  <!-- Footer / Local WASM engine status -->
+  <!-- Footer: Offline Core Status + Pinned Settings Gear -->
   <div class="rail-footer">
-    <div class="offline-pill" title="Tier 1 Rust engine executing in WebAssembly inside browser">
-      <UiIcon name="shield" size={14} color="var(--ff-success)" />
+    <div class="offline-pill" title="Tier 1 Rust engine executing locally in browser">
+      <span class="status-dot" aria-hidden="true"></span>
       {#if !navigation.isRailCollapsed}
-        <span class="offline-text">100% Offline WASM</span>
+        <span class="offline-text">100% Offline Core</span>
       {/if}
+      <button
+        type="button"
+        class="settings-gear"
+        class:active={!navigation.isPreviewActive && navigation.activeStudioId === 'settings'}
+        aria-label="Settings"
+        title="Settings"
+        onclick={() => navigation.selectStudio('settings')}
+      >
+        <StudioIcon
+          id="settings"
+          size={16}
+          color={navigation.activeStudioId === 'settings' ? 'var(--ff-primary)' : 'var(--ff-text-muted)'}
+        />
+      </button>
     </div>
   </div>
 </aside>
@@ -229,8 +166,8 @@
   }
 
   .brand-logo {
-    width: 36px;
-    height: 36px;
+    width: 34px;
+    height: 34px;
     border-radius: var(--ff-radius-md);
     background: var(--ff-surface-card);
     border: 1px solid var(--ff-border);
@@ -248,13 +185,13 @@
 
   .brand-title {
     font-weight: 700;
-    font-size: 1rem;
+    font-size: 0.96rem;
     color: var(--ff-text-primary);
     letter-spacing: -0.02em;
   }
 
   .brand-tag {
-    font-size: 0.6875rem;
+    font-size: 0.65rem;
     color: var(--ff-primary);
     font-family: var(--ff-font-mono);
   }
@@ -266,7 +203,9 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    transition: background-color var(--ff-transition-speed);
+    background: transparent;
+    border: none;
+    cursor: pointer;
   }
 
   .collapse-btn:hover {
@@ -279,35 +218,31 @@
     padding: 12px 8px;
     display: flex;
     flex-direction: column;
-    gap: 16px;
-  }
-
-  .studio-group {
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
+    gap: 4px;
   }
 
   .group-label {
-    font-size: 0.6875rem;
-    font-weight: 600;
+    font-size: 0.66rem;
+    font-weight: 700;
     text-transform: uppercase;
-    letter-spacing: 0.06em;
+    letter-spacing: 0.08em;
     color: var(--ff-text-muted);
-    padding: 4px 10px;
-    margin-bottom: 2px;
+    padding: 4px 10px 6px;
   }
 
   .nav-item {
     display: flex;
     align-items: center;
     gap: 12px;
-    padding: 8px 12px;
+    padding: 10px 12px;
     border-radius: var(--ff-radius-md);
     color: var(--ff-text-secondary);
     font-size: 0.875rem;
     font-weight: 500;
     text-align: left;
+    background: transparent;
+    border: 1px solid transparent;
+    cursor: pointer;
     transition: all var(--ff-transition-speed) var(--ff-ease);
     width: 100%;
   }
@@ -320,6 +255,7 @@
   .nav-item.active {
     background-color: var(--ff-surface-card);
     color: var(--ff-primary);
+    border-color: color-mix(in srgb, var(--ff-primary) 40%, transparent);
     box-shadow: inset 3px 0 0 var(--ff-primary), 0 0 12px var(--ff-primary-glow);
   }
 
@@ -339,7 +275,7 @@
   }
 
   .rail-footer {
-    padding: 12px 16px;
+    padding: 10px 12px;
     border-top: 1px solid var(--ff-border);
   }
 
@@ -347,14 +283,45 @@
     display: flex;
     align-items: center;
     gap: 8px;
-    padding: 6px 10px;
+    padding: 6px 8px;
     border-radius: var(--ff-radius-full);
     background: var(--ff-surface-card);
     border: 1px solid var(--ff-border);
-    font-size: 0.75rem;
+    font-size: 0.72rem;
     color: var(--ff-text-secondary);
     white-space: nowrap;
+  }
+
+  .status-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--ff-success);
+    flex-shrink: 0;
+  }
+
+  .offline-text {
+    flex: 1;
     overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .settings-gear {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 26px;
+    height: 26px;
+    border-radius: var(--ff-radius-sm);
+    background: transparent;
+    border: none;
+    cursor: pointer;
+    flex-shrink: 0;
+  }
+
+  .settings-gear:hover,
+  .settings-gear.active {
+    background: var(--ff-surface-elevated);
   }
 
   @media (max-width: 768px) {

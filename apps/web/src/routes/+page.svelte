@@ -18,6 +18,7 @@
   import AudioStudio from '$lib/components/studios/AudioStudio.svelte';
   import PreviewStudio from '$lib/components/studios/PreviewStudio.svelte';
   import JobsActivityStudio from '$lib/components/studios/JobsActivityStudio.svelte';
+  import WorkspaceSubTabs from '$lib/components/navigation/WorkspaceSubTabs.svelte';
   import StudioIcon from '$lib/components/icons/StudioIcon.svelte';
   import UiIcon from '$lib/components/icons/UiIcon.svelte';
 
@@ -113,7 +114,14 @@
     </div>
   {/if}
 
-  {#if navigation.activeStudioId === 'workspace'}
+  <WorkspaceSubTabs />
+
+  {#if navigation.isPreviewActive}
+    <PreviewStudio
+      initialFile={previewOverlayFile ?? inspectedItems[0]?.file ?? null}
+      onClose={() => navigation.closePreview()}
+    />
+  {:else if navigation.activeStudioId === 'workspace'}
     <!-- Workspace / Home Studio View -->
     <div class="workspace-view">
       <!-- Welcome Header -->
@@ -764,6 +772,17 @@
     border: 1px dashed var(--ff-border);
     color: var(--ff-text-secondary);
     font-size: 0.875rem;
+  }
+
+  @media (max-width: 1366px), (max-height: 768px) {
+    .studio-hero {
+      padding: 12px 16px;
+      margin-bottom: 12px;
+    }
+
+    .studio-hero p {
+      display: none;
+    }
   }
 
   @media (max-width: 640px) {
