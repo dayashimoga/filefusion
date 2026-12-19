@@ -12,6 +12,7 @@ description = "Thin FFI bridge translating Flutter Dart calls to FileFusion core
 workspace = true
 
 [dependencies]
+ai-engine = { workspace = true }
 codec-registry = { workspace = true }
 file-core = { workspace = true }
 hardware-acceleration = { workspace = true }

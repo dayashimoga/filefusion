@@ -14,6 +14,7 @@ use crate::models::{
     FrbInspectionReport, FrbJobSummary, FrbProgressBusStats, FrbProgressEvent, FrbResourceLimits,
     FrbToolInfo,
 };
+use ai_engine::{GrayscaleImage, RectifyOptions, ScanRectifyReport, scan_and_rectify_document};
 use file_core::BatchDefaults;
 use hardware_acceleration::probe_hardware;
 use job_manager::{CancellationToken, JobManager, inspect_file, run_doctor_probe};
@@ -426,6 +427,37 @@ impl FlutterBridge {
             .collect();
 
         Ok(rows)
+    }
+
+    /// Scans and rectifies a grayscale document frame (`20.3.1`) via `ai-engine`:
+    /// 4-point boundary detection, 2D perspective homography warp, curved-baseline &
+    /// per-region tilt correction, and adaptive clarity enhancement.
+    ///
+    /// # Errors
+    /// Returns [`FrbError`] if dimensions do not match `luma.len()`.
+    pub fn scan_and_rectify_document(
+        &self,
+        luma: &[u8],
+        width: usize,
+        height: usize,
+        options: &RectifyOptions,
+    ) -> Result<(Vec<u8>, ScanRectifyReport), FrbError> {
+        let expected = width.saturating_mul(height);
+        if width < 4 || height < 4 || luma.len() != expected {
+            return Err(FrbError::internal(format!(
+                "Invalid grayscale frame: got {} bytes for {}x{}",
+                luma.len(),
+                width,
+                height
+            )));
+        }
+        let img = GrayscaleImage {
+            width,
+            height,
+            pixels: luma.to_vec(),
+        };
+        let (out, report) = scan_and_rectify_document(&img, options);
+        Ok((out.pixels, report))
     }
 
     fn with_manager<T, F>(&self, f: F) -> Result<T, FrbError>

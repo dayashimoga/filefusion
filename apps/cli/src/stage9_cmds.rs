@@ -6,7 +6,8 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use ai_engine::{
-    AiConsentPolicy, AiEngine, AiProvider, AiRequest, AiTaskKind, format_table_as_csv,
+    AiConsentPolicy, AiEngine, AiProvider, AiRequest, AiTaskKind, ClarityMode, GrayscaleImage,
+    RectifyOptions, format_table_as_csv, scan_and_rectify_document,
 };
 use clap::{Subcommand, ValueEnum};
 use file_core::{CliExitCode, ErrorCode, FileFusionError, FileFusionResult};
@@ -160,6 +161,30 @@ pub(crate) enum AiAction {
         #[arg(long)]
         json: bool,
     },
+    /// Scan and rectify a PGM (P5) grayscale document image (`20.3.1`).
+    ScanRectify {
+        /// Path to input binary PGM (P5) grayscale scan.
+        #[arg(value_name = "INPUT")]
+        input: PathBuf,
+        /// Optional output path for rectified PGM (P5) image.
+        #[arg(short, long, value_name = "OUT")]
+        out: Option<PathBuf>,
+        /// Adaptive clarity enhancement mode (`balanced`, `document-text`, `photo-preserve`, `diagram-contrast`).
+        #[arg(long, default_value = "document-text")]
+        clarity: String,
+        /// Disable curved-baseline and per-region tilt rectification.
+        #[arg(long)]
+        no_curves: bool,
+        /// Enable deterministic 2x low-DPI upscaling.
+        #[arg(long)]
+        upscale: bool,
+        /// Optional local directory containing opt-in `.onnx` restoration weights.
+        #[arg(long, value_name = "DIR")]
+        model_dir: Option<PathBuf>,
+        /// Emit machine-readable JSON telemetry report.
+        #[arg(long)]
+        json: bool,
+    },
 }
 
 #[derive(Debug, Serialize)]
@@ -228,6 +253,182 @@ pub(crate) fn handle_ai_command(action: AiAction) -> CliExitCode {
         AiAction::Workflow { prompt, out, json } => run_ai_workflow(&prompt, out.as_deref(), json),
 
         AiAction::Consent { audit, json } => run_ai_consent(audit, json),
+        AiAction::ScanRectify {
+            input,
+            out,
+            clarity,
+            no_curves,
+            upscale,
+            model_dir,
+            json,
+        } => run_ai_scan_rectify(
+            &input,
+            out.as_deref(),
+            &clarity,
+            !no_curves,
+            upscale,
+            model_dir,
+            json,
+        ),
+    }
+}
+
+fn parse_pgm_p5(bytes: &[u8]) -> FileFusionResult<GrayscaleImage> {
+    let mut idx = 0usize;
+    let mut tokens: Vec<String> = Vec::with_capacity(4);
+    while tokens.len() < 4 {
+        while idx < bytes.len() && bytes[idx].is_ascii_whitespace() {
+            idx += 1;
+        }
+        if idx < bytes.len() && bytes[idx] == b'#' {
+            while idx < bytes.len() && bytes[idx] != b'\n' {
+                idx += 1;
+            }
+            continue;
+        }
+        let start = idx;
+        while idx < bytes.len() && !bytes[idx].is_ascii_whitespace() {
+            idx += 1;
+        }
+        if start == idx {
+            return Err(FileFusionError::new(
+                ErrorCode::FmtCorrupt,
+                "Incomplete PGM (P5) header",
+            ));
+        }
+        let tok = std::str::from_utf8(&bytes[start..idx]).map_err(|_| {
+            FileFusionError::new(ErrorCode::FmtCorrupt, "Non-UTF-8 token in PGM header")
+        })?;
+        tokens.push(tok.to_string());
+    }
+    if tokens.first().map(String::as_str) != Some("P5") {
+        return Err(FileFusionError::new(
+            ErrorCode::FmtUnsupported,
+            "Only binary grayscale PGM (P5) inputs are supported directly by CLI scan-rectify",
+        ));
+    }
+    let width: usize = tokens[1]
+        .parse()
+        .map_err(|_| FileFusionError::new(ErrorCode::FmtCorrupt, "Invalid PGM width"))?;
+    let height: usize = tokens[2]
+        .parse()
+        .map_err(|_| FileFusionError::new(ErrorCode::FmtCorrupt, "Invalid PGM height"))?;
+    let _maxval: u32 = tokens[3]
+        .parse()
+        .map_err(|_| FileFusionError::new(ErrorCode::FmtCorrupt, "Invalid PGM maxval"))?;
+    if idx < bytes.len() && bytes[idx].is_ascii_whitespace() {
+        idx += 1;
+    }
+    let expected = width.saturating_mul(height);
+    if bytes.len().saturating_sub(idx) < expected {
+        return Err(FileFusionError::new(
+            ErrorCode::FmtCorrupt,
+            "PGM pixel payload shorter than declared dimensions",
+        ));
+    }
+    Ok(GrayscaleImage {
+        width,
+        height,
+        pixels: bytes[idx..idx + expected].to_vec(),
+    })
+}
+
+fn encode_pgm_p5(img: &GrayscaleImage) -> Vec<u8> {
+    let header = format!("P5\n{} {}\n255\n", img.width, img.height);
+    let mut buf = Vec::with_capacity(header.len() + img.pixels.len());
+    buf.extend_from_slice(header.as_bytes());
+    buf.extend_from_slice(&img.pixels);
+    buf
+}
+
+fn run_ai_scan_rectify(
+    input: &Path,
+    out: Option<&Path>,
+    clarity: &str,
+    rectify_curves_and_regions: bool,
+    upscale_low_dpi: bool,
+    model_dir: Option<PathBuf>,
+    json: bool,
+) -> CliExitCode {
+    let raw = match fs::read(input) {
+        Ok(b) => b,
+        Err(e) => {
+            let err = FileFusionError::new(
+                ErrorCode::IoNotFound,
+                format!("Failed to read '{}': {e}", input.display()),
+            );
+            return report_cli_error(&err, json);
+        }
+    };
+    let img = match parse_pgm_p5(&raw) {
+        Ok(g) => g,
+        Err(err) => return report_cli_error(&err, json),
+    };
+    let clarity_mode = match clarity.to_ascii_lowercase().as_str() {
+        "photo-preserve" | "photo_preserve" | "photo" => ClarityMode::PhotoPreserve,
+        "diagram-contrast" | "diagram_contrast" | "diagram" => ClarityMode::DiagramContrast,
+        "balanced" => ClarityMode::Balanced,
+        _ => ClarityMode::DocumentText,
+    };
+    let (rectified, report) = scan_and_rectify_document(
+        &img,
+        &RectifyOptions {
+            auto_detect_quad: true,
+            manual_quad: None,
+            rectify_curves_and_regions,
+            auto_deskew: true,
+            clarity_mode,
+            sauvola_window_radius: None,
+            upscale_low_dpi,
+            model_dir,
+        },
+    );
+    if let Some(dest) = out
+        && let Err(e) = fs::write(dest, encode_pgm_p5(&rectified))
+    {
+        let err = FileFusionError::new(
+            ErrorCode::IntInvariant,
+            format!("Failed to write '{}': {e}", dest.display()),
+        );
+        return report_cli_error(&err, json);
+    }
+
+    if json {
+        emit_json_stdout(&report)
+    } else {
+        let mut msg = String::new();
+        let _ = writeln!(msg, "FileFusion Intelligent Scan & Rectify");
+        let _ = writeln!(
+            msg,
+            "  Output Dimensions : {} x {}",
+            report.output_width, report.output_height
+        );
+        let _ = writeln!(
+            msg,
+            "  Perspective Warp  : {} (auto-detected: {}, backend: {})",
+            report.perspective_applied,
+            report.quad_auto_detected,
+            report.active_perspective_backend
+        );
+        let _ = writeln!(
+            msg,
+            "  Curved Baseline   : {:.1} px max correction",
+            report.curved_baseline_max_px
+        );
+        let _ = writeln!(
+            msg,
+            "  Regions Checked   : {} ({} tilted corrected)",
+            report.regions_rectified.len(),
+            report
+                .regions_rectified
+                .iter()
+                .filter(|r| r.corrected)
+                .count()
+        );
+        for w in &report.warnings {
+            let _ = writeln!(msg, "  Note              : {w}");
+        }
+        emit_text_stdout(&msg, false)
     }
 }
 

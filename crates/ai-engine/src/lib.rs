@@ -44,10 +44,13 @@ pub use reconstruct::{
     run_full_restoration_pipeline, vectorize_diagram_to_svg,
 };
 pub use restoration::{
-    GrayscaleImage, LocalModelStatus, RESTORATION_MODEL_CATALOG, RestorationModelId,
-    RestorationModelSpec, SauvolaOptions, Stage12Options, Stage12Report,
-    apply_sauvola_binarization, deskew_grayscale, estimate_skew_angle_deg,
-    probe_restoration_models, run_restoration_stage1_2, upscale_bilinear_2x,
+    ClarityMode, DocumentQuad, GrayscaleImage, LocalModelStatus, Point2D,
+    RESTORATION_MODEL_CATALOG, RectifyOptions, RegionRectification, RestorationModelId,
+    RestorationModelSpec, SauvolaOptions, ScanRectifyReport, Stage12Options, Stage12Report,
+    apply_adaptive_clarity, apply_sauvola_binarization, deskew_grayscale, detect_document_quad,
+    estimate_skew_angle_deg, probe_restoration_models, rectify_curved_baselines,
+    rectify_tilted_regions, run_restoration_stage1_2, scan_and_rectify_document,
+    solve_homography_3x3, upscale_bilinear_2x, warp_perspective_quad,
 };
 pub use transport::{
     HttpMethod, HttpRequest, HttpResponse, HttpTransport, MockHttpTransport, TcpHttpTransport,

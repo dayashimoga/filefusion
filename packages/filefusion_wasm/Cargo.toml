@@ -14,11 +14,13 @@ crate-type = ["cdylib", "rlib"]
 [features]
 default = []
 wasm = [
+    "ai-engine/wasm",
     "codec-registry/wasm",
     "file-core/wasm",
 ]
 
 [dependencies]
+ai-engine = { workspace = true, default-features = false }
 codec-registry = { workspace = true, default-features = false }
 file-core = { workspace = true, default-features = false }
 serde = { workspace = true }

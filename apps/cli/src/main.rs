@@ -681,7 +681,8 @@ const fn command_requests_json(command: &Commands) -> bool {
             | stage9_cmds::AiAction::Table { json, .. }
             | stage9_cmds::AiAction::OcrClean { json, .. }
             | stage9_cmds::AiAction::Workflow { json, .. }
-            | stage9_cmds::AiAction::Consent { json, .. } => *json,
+            | stage9_cmds::AiAction::Consent { json, .. }
+            | stage9_cmds::AiAction::ScanRectify { json, .. } => *json,
         },
         Commands::Server { action } => stage10_cmds::server_action_wants_json(action),
         Commands::Cloud { action } => stage10_cmds::cloud_action_wants_json(action),

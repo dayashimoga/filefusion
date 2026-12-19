@@ -264,4 +264,29 @@ describe('FileFusionWorkerClient & WorkerHost', () => {
     expect(outcome.ssim).toBeGreaterThanOrEqual(0);
     expect(stages.length).toBeGreaterThanOrEqual(2);
   });
+
+  it('detects trapezoidal page corners and runs 2D perspective rectification in worker', async () => {
+    const client = new FileFusionWorkerClient();
+    const w = 120;
+    const h = 100;
+    const luma = new Uint8Array(w * h).fill(28);
+    for (let y = 15; y < 85; y++) {
+      const t = (y - 15) / 70;
+      const lx = Math.round(28 - 14 * t);
+      const rx = Math.round(92 + 14 * t);
+      for (let x = lx; x <= rx; x++) luma[y * w + x] = 240;
+    }
+
+    const { buffer, report } = await client.scanAndRectifyDocument(
+      luma.buffer,
+      w,
+      h,
+      { clarityMode: 'balanced', rectifyCurvesAndRegions: false },
+    );
+
+    expect(report.quadAutoDetected).toBe(true);
+    expect(report.perspectiveApplied).toBe(true);
+    expect(report.activePerspectiveBackend).toBe('homography-2d');
+    expect(buffer.byteLength).toBe(report.outputWidth * report.outputHeight);
+  });
 });

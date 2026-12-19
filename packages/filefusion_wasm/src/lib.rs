@@ -205,4 +205,44 @@ mod tests {
                 .is_err()
         );
     }
+
+    #[test]
+    #[allow(
+        clippy::cast_precision_loss,
+        clippy::cast_possible_truncation,
+        clippy::cast_sign_loss
+    )]
+    fn test_wasm_bridge_scan_and_rectify_document() {
+        let bridge = WasmBridge::new();
+        let w = 120usize;
+        let h = 100usize;
+        let mut luma = vec![28u8; w * h];
+        for y in 15..85 {
+            let t = (y - 15) as f64 / 70.0;
+            let lx = (26.0 - 14.0 * t).round() as usize;
+            let rx = (94.0 + 14.0 * t).round() as usize;
+            for x in lx..=rx {
+                luma[y * w + x] = 240;
+            }
+        }
+        let (out, report) = bridge
+            .scan_and_rectify_document(
+                &luma,
+                w,
+                h,
+                &WasmScanRectifyOptions {
+                    clarity_mode: "balanced".to_string(),
+                    ..Default::default()
+                },
+            )
+            .expect("scan_and_rectify_document failed");
+        assert!(report.quad_auto_detected);
+        assert!(report.perspective_applied);
+        assert_eq!(out.len(), report.output_width * report.output_height);
+        assert!(
+            bridge
+                .scan_and_rectify_document(&luma[..10], w, h, &WasmScanRectifyOptions::default())
+                .is_err()
+        );
+    }
 }

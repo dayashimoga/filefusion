@@ -17,6 +17,8 @@ import type {
   WasmImageTransformOutcome,
   WasmInspectionReport,
   WasmPdfPreviewPayload,
+  WasmScanRectifyOptions,
+  WasmScanRectifyReport,
   WorkerCommand,
   WorkerEvent,
 } from './types.js';
@@ -113,6 +115,31 @@ export class FileFusionWorkerClient {
     return {
       buffer: outputBuffer ?? new ArrayBuffer(0),
       outcome: result,
+    };
+  }
+
+  /**
+   * Scans and rectifies a grayscale document frame (`20.3.1`) inside the Web Worker:
+   * 4-point corner detection, 2D perspective homography warp, curved-baseline
+   * unwarping, and adaptive clarity enhancement.
+   */
+  public async scanAndRectifyDocument(
+    lumaBuffer: ArrayBuffer,
+    width: number,
+    height: number,
+    options?: WasmScanRectifyOptions,
+    onProgress?: ProgressCallback,
+  ): Promise<{ buffer: ArrayBuffer; report: WasmScanRectifyReport }> {
+    const id = this.nextId();
+    const { result, outputBuffer } = (await this.dispatch(
+      { type: 'SCAN_RECTIFY_DOCUMENT', id, lumaBuffer, width, height, options },
+      onProgress,
+      true,
+    )) as { result: WasmScanRectifyReport; outputBuffer?: ArrayBuffer };
+
+    return {
+      buffer: outputBuffer ?? new ArrayBuffer(0),
+      report: result,
     };
   }
 
@@ -252,6 +279,8 @@ export class FileFusionWorkerClient {
         const transfer: Transferable[] = [];
         if ('buffer' in cmd && cmd.buffer instanceof ArrayBuffer) {
           transfer.push(cmd.buffer);
+        } else if ('lumaBuffer' in cmd && cmd.lumaBuffer instanceof ArrayBuffer) {
+          transfer.push(cmd.lumaBuffer);
         } else if ('entries' in cmd && Array.isArray(cmd.entries)) {
           for (const entry of cmd.entries) {
             if (entry.buffer instanceof ArrayBuffer) transfer.push(entry.buffer);

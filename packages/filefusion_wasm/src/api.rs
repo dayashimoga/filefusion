@@ -5,7 +5,11 @@ use std::fmt::Write as _;
 use crate::models::{
     WasmArchiveEntry, WasmArchiveFormat, WasmArchiveInspectReport, WasmArchivePackOutcome,
     WasmConversionOptions, WasmConversionOutcome, WasmDiffReport, WasmDoctorReport,
-    WasmInspectionReport, WasmPdfPreviewPage, WasmPdfPreviewPayload,
+    WasmDocumentQuad, WasmInspectionReport, WasmPdfPreviewPage, WasmPdfPreviewPayload, WasmPoint2D,
+    WasmRegionRectification, WasmScanRectifyOptions, WasmScanRectifyReport,
+};
+use ai_engine::{
+    ClarityMode, DocumentQuad, GrayscaleImage, Point2D, RectifyOptions, scan_and_rectify_document,
 };
 use codec_registry::collect_baseline_doctor_report;
 use file_core::{
@@ -489,6 +493,122 @@ impl WasmBridge {
                 bytes_out,
             },
         ))
+    }
+
+    /// Scans and rectifies a grayscale document frame (`20.3.1`):
+    /// automatic 4-point corner detection, 2D perspective homography warp,
+    /// curved-baseline & per-region tilt correction, and adaptive clarity enhancement.
+    ///
+    /// # Errors
+    /// Returns `FileFusionError` if dimensions do not match `luma.len()`.
+    pub fn scan_and_rectify_document(
+        &self,
+        luma: &[u8],
+        width: usize,
+        height: usize,
+        options: &WasmScanRectifyOptions,
+    ) -> FileFusionResult<(Vec<u8>, WasmScanRectifyReport)> {
+        let expected = width.saturating_mul(height);
+        if width < 4 || height < 4 || luma.len() != expected {
+            return Err(FileFusionError::new(
+                ErrorCode::FmtCorrupt,
+                format!(
+                    "Invalid grayscale buffer: got {} bytes for {}x{} image",
+                    luma.len(),
+                    width,
+                    height
+                ),
+            ));
+        }
+
+        let clarity_mode = match options.clarity_mode.to_ascii_lowercase().as_str() {
+            "photo_preserve" | "photo" => ClarityMode::PhotoPreserve,
+            "diagram_contrast" | "diagram" => ClarityMode::DiagramContrast,
+            "balanced" => ClarityMode::Balanced,
+            _ => ClarityMode::DocumentText,
+        };
+
+        let manual_quad = options.manual_quad.map(|q| DocumentQuad {
+            top_left: Point2D {
+                x: q.top_left.x,
+                y: q.top_left.y,
+            },
+            top_right: Point2D {
+                x: q.top_right.x,
+                y: q.top_right.y,
+            },
+            bottom_right: Point2D {
+                x: q.bottom_right.x,
+                y: q.bottom_right.y,
+            },
+            bottom_left: Point2D {
+                x: q.bottom_left.x,
+                y: q.bottom_left.y,
+            },
+        });
+
+        let img = GrayscaleImage {
+            width,
+            height,
+            pixels: luma.to_vec(),
+        };
+        let (out_img, rep) = scan_and_rectify_document(
+            &img,
+            &RectifyOptions {
+                auto_detect_quad: options.auto_detect_quad,
+                manual_quad,
+                rectify_curves_and_regions: options.rectify_curves_and_regions,
+                auto_deskew: options.auto_deskew,
+                clarity_mode,
+                sauvola_window_radius: None,
+                upscale_low_dpi: options.upscale_low_dpi,
+                model_dir: None,
+            },
+        );
+
+        let report = WasmScanRectifyReport {
+            detected_quad: WasmDocumentQuad {
+                top_left: WasmPoint2D {
+                    x: rep.detected_quad.top_left.x,
+                    y: rep.detected_quad.top_left.y,
+                },
+                top_right: WasmPoint2D {
+                    x: rep.detected_quad.top_right.x,
+                    y: rep.detected_quad.top_right.y,
+                },
+                bottom_right: WasmPoint2D {
+                    x: rep.detected_quad.bottom_right.x,
+                    y: rep.detected_quad.bottom_right.y,
+                },
+                bottom_left: WasmPoint2D {
+                    x: rep.detected_quad.bottom_left.x,
+                    y: rep.detected_quad.bottom_left.y,
+                },
+            },
+            quad_auto_detected: rep.quad_auto_detected,
+            perspective_applied: rep.perspective_applied,
+            curved_baseline_max_px: rep.curved_baseline_max_px,
+            regions_rectified: rep
+                .regions_rectified
+                .into_iter()
+                .map(|r| WasmRegionRectification {
+                    index: r.index,
+                    x: r.x,
+                    y: r.y,
+                    width: r.width,
+                    height: r.height,
+                    detected_angle_deg: r.detected_angle_deg,
+                    corrected: r.corrected,
+                })
+                .collect(),
+            active_perspective_backend: rep.active_perspective_backend,
+            active_sr_backend: rep.stage1_2.active_sr_backend,
+            output_width: rep.output_width,
+            output_height: rep.output_height,
+            warnings: rep.warnings,
+        };
+
+        Ok((out_img.pixels, report))
     }
 }
 

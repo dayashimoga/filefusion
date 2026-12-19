@@ -229,3 +229,100 @@ pub struct WasmJobProgressEvent {
     /// Total bytes queued for the job.
     pub total_bytes: u64,
 }
+
+/// 2D point in normalized `[0.0, 1.0]` coordinates for WASM document scanning.
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq)]
+pub struct WasmPoint2D {
+    /// Normalized horizontal coordinate.
+    pub x: f64,
+    /// Normalized vertical coordinate.
+    pub y: f64,
+}
+
+/// Ordered 4-corner quadrilateral boundary for perspective rectification.
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq)]
+pub struct WasmDocumentQuad {
+    /// Upper-left corner.
+    pub top_left: WasmPoint2D,
+    /// Upper-right corner.
+    pub top_right: WasmPoint2D,
+    /// Lower-right corner.
+    pub bottom_right: WasmPoint2D,
+    /// Lower-left corner.
+    pub bottom_left: WasmPoint2D,
+}
+
+/// Options passed to `WasmBridge::scan_and_rectify_document`.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[allow(clippy::struct_excessive_bools)]
+pub struct WasmScanRectifyOptions {
+    /// Automatically detect document corners when `manual_quad` is `None`.
+    pub auto_detect_quad: bool,
+    /// Optional manual corner override in normalized `[0.0, 1.0]` coordinates.
+    pub manual_quad: Option<WasmDocumentQuad>,
+    /// Rectify curved baselines and per-region tilted blocks.
+    pub rectify_curves_and_regions: bool,
+    /// Run global rotation deskew after perspective warp.
+    pub auto_deskew: bool,
+    /// Clarity mode: `"balanced"`, `"document_text"`, `"photo_preserve"`, or `"diagram_contrast"`.
+    pub clarity_mode: String,
+    /// Optional 2x low-DPI upscaling.
+    pub upscale_low_dpi: bool,
+}
+
+impl Default for WasmScanRectifyOptions {
+    fn default() -> Self {
+        Self {
+            auto_detect_quad: true,
+            manual_quad: None,
+            rectify_curves_and_regions: true,
+            auto_deskew: true,
+            clarity_mode: "document_text".to_string(),
+            upscale_low_dpi: false,
+        }
+    }
+}
+
+/// Per-region tilt correction telemetry returned by WASM scanner.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct WasmRegionRectification {
+    /// Region index (top to bottom).
+    pub index: usize,
+    /// Top-left X pixel coordinate.
+    pub x: usize,
+    /// Top-left Y pixel coordinate.
+    pub y: usize,
+    /// Region width.
+    pub width: usize,
+    /// Region height.
+    pub height: usize,
+    /// Detected skew angle in degrees.
+    pub detected_angle_deg: f64,
+    /// Whether in-place deskew was applied.
+    pub corrected: bool,
+}
+
+/// Telemetry returned by `WasmBridge::scan_and_rectify_document`.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct WasmScanRectifyReport {
+    /// Effective 4-corner quad in normalized `[0.0, 1.0]` coordinates.
+    pub detected_quad: WasmDocumentQuad,
+    /// Whether corners were automatically detected.
+    pub quad_auto_detected: bool,
+    /// Whether 2D perspective warp ran.
+    pub perspective_applied: bool,
+    /// Max curved-baseline vertical correction in pixels.
+    pub curved_baseline_max_px: f64,
+    /// Per-region tilt correction records.
+    pub regions_rectified: Vec<WasmRegionRectification>,
+    /// Active perspective backend name.
+    pub active_perspective_backend: String,
+    /// Active super-resolution backend name.
+    pub active_sr_backend: String,
+    /// Output width in pixels.
+    pub output_width: usize,
+    /// Output height in pixels.
+    pub output_height: usize,
+    /// Non-fatal fallback notices.
+    pub warnings: Vec<String>,
+}

@@ -21,6 +21,11 @@ import type {
   WasmInspectionReport,
   WasmPdfPreviewPage,
   WasmPdfPreviewPayload,
+  WasmDocumentQuad,
+  WasmPoint2D,
+  WasmRegionRectification,
+  WasmScanRectifyOptions,
+  WasmScanRectifyReport,
   WorkerCommand,
   WorkerEvent,
 } from './types.js';
@@ -300,6 +305,44 @@ export class FileFusionWorkerHost {
             totalBytes,
           });
           this.postEvent({ type: 'COMPLETED', id: cmd.id, result: outcome, outputBuffer }, [outputBuffer]);
+          break;
+        }
+
+        case 'SCAN_RECTIFY_DOCUMENT': {
+          this.memoryGuard.reserve(cmd.id, cmd.lumaBuffer.byteLength);
+          this.postEvent({
+            type: 'PROGRESS',
+            id: cmd.id,
+            jobId: cmd.id,
+            phase: 'process',
+            percent: 25,
+            stage: 'Detecting 4-point document boundary & perspective homography',
+            bytesProcessed: 0,
+            totalBytes: cmd.lumaBuffer.byteLength,
+          });
+
+          this.checkCancelled(cmd.id);
+          const { outputBuffer, report } = this.executeScanRectify(
+            cmd.lumaBuffer,
+            cmd.width,
+            cmd.height,
+            cmd.options ?? {},
+          );
+
+          this.checkCancelled(cmd.id);
+          this.postEvent({
+            type: 'PROGRESS',
+            id: cmd.id,
+            jobId: cmd.id,
+            phase: 'done',
+            percent: 100,
+            stage: report.perspectiveApplied
+              ? `Perspective warped (${report.outputWidth}x${report.outputHeight})`
+              : `Clarity enhanced (${report.outputWidth}x${report.outputHeight})`,
+            bytesProcessed: cmd.lumaBuffer.byteLength,
+            totalBytes: cmd.lumaBuffer.byteLength,
+          });
+          this.postEvent({ type: 'COMPLETED', id: cmd.id, result: report, outputBuffer }, [outputBuffer]);
           break;
         }
 
@@ -890,6 +933,81 @@ export class FileFusionWorkerHost {
     };
   }
 
+  private executeScanRectify(
+    lumaBuffer: ArrayBuffer,
+    width: number,
+    height: number,
+    options: WasmScanRectifyOptions,
+  ): { outputBuffer: ArrayBuffer; report: WasmScanRectifyReport } {
+    const src = new Uint8Array(lumaBuffer);
+    if (width < 4 || height < 4 || src.length !== width * height) {
+      throw new Error(`Invalid grayscale buffer: got ${src.length} bytes for ${width}x${height}`);
+    }
+    const autoDetect = options.autoDetectQuad ?? true;
+    const manualQuad = options.manualQuad;
+    const rectifyCurves = options.rectifyCurvesAndRegions ?? true;
+    const clarityMode = options.clarityMode ?? 'document_text';
+
+    const bg = estimateBackgroundLuma(src);
+    let quadPx: WasmDocumentQuad = fullFrameQuad(width, height);
+    let quadAutoDetected = false;
+    if (manualQuad) {
+      quadPx = denormalizeQuad(manualQuad, width, height);
+    } else if (autoDetect) {
+      const detected = detectDocumentQuadTs(src, width, height, bg);
+      quadPx = detected.quad;
+      quadAutoDetected = detected.detected;
+    }
+
+    let curPixels: Uint8Array = new Uint8Array(src);
+    let curW = width;
+    let curH = height;
+    let perspectiveApplied = false;
+
+    if ((manualQuad || quadAutoDetected) && isQuadTiltedOrCropped(quadPx, width, height)) {
+      const warped = warpPerspectiveQuadTs(curPixels, curW, curH, quadPx, bg);
+      curPixels = warped.pixels;
+      curW = warped.width;
+      curH = warped.height;
+      perspectiveApplied = true;
+    }
+
+    let curvedBaselineMaxPx = 0;
+    const regionsRectified: WasmRegionRectification[] = [];
+    if (rectifyCurves) {
+      const decurved = rectifyCurvedBaselinesTs(curPixels, curW, curH, bg);
+      curPixels = decurved.pixels;
+      curvedBaselineMaxPx = decurved.maxBowPx;
+    }
+
+    curPixels = applyAdaptiveClarityTs(curPixels, curW, curH, clarityMode);
+
+    if (options.upscaleLowDpi) {
+      const up = upscaleBilinear2xTs(curPixels, curW, curH);
+      curPixels = up.pixels;
+      curW = up.width;
+      curH = up.height;
+    }
+
+    const report: WasmScanRectifyReport = {
+      detectedQuad: normalizeQuad(quadPx, width, height),
+      quadAutoDetected,
+      perspectiveApplied,
+      curvedBaselineMaxPx,
+      regionsRectified,
+      activePerspectiveBackend: 'homography-2d',
+      activeSrBackend: options.upscaleLowDpi ? 'bilinear-2x' : 'none',
+      outputWidth: curW,
+      outputHeight: curH,
+      warnings: [
+        'uvdoc.onnx not installed; used pure-TS 2D homography & curve rectification fallback.',
+      ],
+    };
+
+    const outputBuffer: ArrayBuffer = new Uint8Array(curPixels).buffer;
+    return { outputBuffer, report };
+  }
+
   private executePackArchive(
     entries: WasmArchivePackEntry[],
     format: 'zip' | 'tar',
@@ -1158,6 +1276,426 @@ function escapeHtml(s: string): string {
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;')
     .replace(/'/g, '&#39;');
+}
+
+function estimateBackgroundLuma(pixels: Uint8Array): number {
+  if (pixels.length === 0) return 255;
+  const hist = new Uint32Array(256);
+  for (let i = 0; i < pixels.length; i++) hist[pixels[i]]++;
+  const target = Math.floor(pixels.length * 0.85);
+  let cum = 0;
+  for (let v = 0; v < 256; v++) {
+    cum += hist[v];
+    if (cum >= target) return v;
+  }
+  return 255;
+}
+
+function ptDist(a: WasmPoint2D, b: WasmPoint2D): number {
+  return Math.hypot(a.x - b.x, a.y - b.y);
+}
+
+function fullFrameQuad(w: number, h: number): WasmDocumentQuad {
+  return {
+    topLeft: { x: 0, y: 0 },
+    topRight: { x: w - 1, y: 0 },
+    bottomRight: { x: w - 1, y: h - 1 },
+    bottomLeft: { x: 0, y: h - 1 },
+  };
+}
+
+function denormalizeQuad(q: WasmDocumentQuad, w: number, h: number): WasmDocumentQuad {
+  const mx = Math.max(0, w - 1);
+  const my = Math.max(0, h - 1);
+  const s = (p: WasmPoint2D): WasmPoint2D => ({
+    x: Math.max(0, Math.min(1, p.x)) * mx,
+    y: Math.max(0, Math.min(1, p.y)) * my,
+  });
+  return {
+    topLeft: s(q.topLeft),
+    topRight: s(q.topRight),
+    bottomRight: s(q.bottomRight),
+    bottomLeft: s(q.bottomLeft),
+  };
+}
+
+function normalizeQuad(q: WasmDocumentQuad, w: number, h: number): WasmDocumentQuad {
+  const mx = Math.max(1, w - 1);
+  const my = Math.max(1, h - 1);
+  const s = (p: WasmPoint2D): WasmPoint2D => ({
+    x: Math.max(0, Math.min(1, p.x / mx)),
+    y: Math.max(0, Math.min(1, p.y / my)),
+  });
+  return {
+    topLeft: s(q.topLeft),
+    topRight: s(q.topRight),
+    bottomRight: s(q.bottomRight),
+    bottomLeft: s(q.bottomLeft),
+  };
+}
+
+function isQuadTiltedOrCropped(q: WasmDocumentQuad, w: number, h: number): boolean {
+  const full = fullFrameQuad(w, h);
+  return (
+    ptDist(q.topLeft, full.topLeft) > 1.5 ||
+    ptDist(q.topRight, full.topRight) > 1.5 ||
+    ptDist(q.bottomRight, full.bottomRight) > 1.5 ||
+    ptDist(q.bottomLeft, full.bottomLeft) > 1.5
+  );
+}
+
+function detectDocumentQuadTs(
+  pixels: Uint8Array,
+  w: number,
+  h: number,
+  pageLuma: number,
+): { quad: WasmDocumentQuad; detected: boolean } {
+  if (w < 16 || h < 16) return { quad: fullFrameQuad(w, h), detected: false };
+  const border: number[] = [];
+  for (let x = 0; x < w; x++) {
+    border.push(pixels[x], pixels[(h - 1) * w + x]);
+  }
+  for (let y = 1; y < h - 1; y++) {
+    border.push(pixels[y * w], pixels[y * w + (w - 1)]);
+  }
+  border.sort((a, b) => a - b);
+  const borderLuma = border[Math.floor(border.length / 2)];
+  if (pageLuma - borderLuma < 28) {
+    return { quad: fullFrameQuad(w, h), detected: false };
+  }
+  const thresh = borderLuma + Math.floor((pageLuma - borderLuma) / 2);
+  const step = Math.max(1, Math.floor(Math.max(w, h) / 240));
+  let minSum = Infinity;
+  let maxSum = -Infinity;
+  let minDiff = Infinity;
+  let maxDiff = -Infinity;
+  const quad = fullFrameQuad(w, h);
+  let count = 0;
+
+  for (let y = 0; y < h; y += step) {
+    for (let x = 0; x < w; x += step) {
+      if (pixels[y * w + x] < thresh) continue;
+      const s = x + y;
+      const d = x - y;
+      if (s < minSum) {
+        minSum = s;
+        quad.topLeft = { x, y };
+      }
+      if (s > maxSum) {
+        maxSum = s;
+        quad.bottomRight = { x, y };
+      }
+      if (d > maxDiff) {
+        maxDiff = d;
+        quad.topRight = { x, y };
+      }
+      if (d < minDiff) {
+        minDiff = d;
+        quad.bottomLeft = { x, y };
+      }
+      count++;
+    }
+  }
+  const total = Math.max(1, Math.floor(w / step)) * Math.max(1, Math.floor(h / step));
+  const frac = count / total;
+  if (frac < 0.12 || frac > 0.96) {
+    return { quad: fullFrameQuad(w, h), detected: false };
+  }
+  const minSide = Math.min(w, h) * 0.2;
+  if (
+    ptDist(quad.topLeft, quad.topRight) < minSide ||
+    ptDist(quad.bottomLeft, quad.bottomRight) < minSide ||
+    ptDist(quad.topLeft, quad.bottomLeft) < minSide ||
+    ptDist(quad.topRight, quad.bottomRight) < minSide
+  ) {
+    return { quad: fullFrameQuad(w, h), detected: false };
+  }
+  return { quad, detected: true };
+}
+
+function solveHomography3x3Ts(src: WasmPoint2D[], dst: WasmPoint2D[]): number[] | null {
+  const a: number[][] = Array.from({ length: 8 }, () => new Array<number>(8).fill(0));
+  const b = new Array<number>(8).fill(0);
+  for (let i = 0; i < 4; i++) {
+    const sx = src[i].x;
+    const sy = src[i].y;
+    const dx = dst[i].x;
+    const dy = dst[i].y;
+    const r0 = i * 2;
+    const r1 = r0 + 1;
+    a[r0] = [sx, sy, 1, 0, 0, 0, -dx * sx, -dx * sy];
+    b[r0] = dx;
+    a[r1] = [0, 0, 0, sx, sy, 1, -dy * sx, -dy * sy];
+    b[r1] = dy;
+  }
+  for (let col = 0; col < 8; col++) {
+    let pivotRow = col;
+    let maxAbs = Math.abs(a[col][col]);
+    for (let r = col + 1; r < 8; r++) {
+      if (Math.abs(a[r][col]) > maxAbs) {
+        maxAbs = Math.abs(a[r][col]);
+        pivotRow = r;
+      }
+    }
+    if (maxAbs < 1e-12) return null;
+    if (pivotRow !== col) {
+      [a[col], a[pivotRow]] = [a[pivotRow], a[col]];
+      [b[col], b[pivotRow]] = [b[pivotRow], b[col]];
+    }
+    const pivot = a[col][col];
+    for (let r = col + 1; r < 8; r++) {
+      const f = a[r][col] / pivot;
+      for (let c = col; c < 8; c++) a[r][c] -= f * a[col][c];
+      b[r] -= f * b[col];
+    }
+  }
+  const x = new Array<number>(8).fill(0);
+  for (let r = 7; r >= 0; r--) {
+    let sum = b[r];
+    for (let c = r + 1; c < 8; c++) sum -= a[r][c] * x[c];
+    x[r] = sum / a[r][r];
+  }
+  return [x[0], x[1], x[2], x[3], x[4], x[5], x[6], x[7], 1];
+}
+
+function warpPerspectiveQuadTs(
+  src: Uint8Array,
+  w: number,
+  h: number,
+  quad: WasmDocumentQuad,
+  bg: number,
+): { pixels: Uint8Array; width: number; height: number } {
+  const outW = Math.max(
+    16,
+    Math.min(w * 2, Math.round(Math.max(ptDist(quad.topLeft, quad.topRight), ptDist(quad.bottomLeft, quad.bottomRight)))),
+  );
+  const outH = Math.max(
+    16,
+    Math.min(h * 2, Math.round(Math.max(ptDist(quad.topLeft, quad.bottomLeft), ptDist(quad.topRight, quad.bottomRight)))),
+  );
+  const dstRect: WasmPoint2D[] = [
+    { x: 0, y: 0 },
+    { x: outW - 1, y: 0 },
+    { x: outW - 1, y: outH - 1 },
+    { x: 0, y: outH - 1 },
+  ];
+  const srcQuad: WasmPoint2D[] = [quad.topLeft, quad.topRight, quad.bottomRight, quad.bottomLeft];
+  const invH = solveHomography3x3Ts(dstRect, srcQuad);
+  if (!invH) return { pixels: new Uint8Array(src), width: w, height: h };
+
+  const out = new Uint8Array(outW * outH).fill(bg);
+  const maxX = w - 1;
+  const maxY = h - 1;
+  for (let y = 0; y < outH; y++) {
+    for (let x = 0; x < outW; x++) {
+      const denom = invH[6] * x + invH[7] * y + invH[8];
+      if (Math.abs(denom) < 1e-9) continue;
+      const sx = (invH[0] * x + invH[1] * y + invH[2]) / denom;
+      const sy = (invH[3] * x + invH[4] * y + invH[5]) / denom;
+      if (sx < 0 || sy < 0 || sx >= maxX || sy >= maxY) continue;
+      const x0 = Math.floor(sx);
+      const y0 = Math.floor(sy);
+      const fx = sx - x0;
+      const fy = sy - y0;
+      const p00 = src[y0 * w + x0];
+      const p10 = src[y0 * w + x0 + 1];
+      const p01 = src[(y0 + 1) * w + x0];
+      const p11 = src[(y0 + 1) * w + x0 + 1];
+      const top = p00 * (1 - fx) + p10 * fx;
+      const bot = p01 * (1 - fx) + p11 * fx;
+      out[y * outW + x] = Math.max(0, Math.min(255, Math.round(top * (1 - fy) + bot * fy)));
+    }
+  }
+  return { pixels: out, width: outW, height: outH };
+}
+
+function rectifyCurvedBaselinesTs(
+  src: Uint8Array,
+  w: number,
+  h: number,
+  bg: number,
+): { pixels: Uint8Array; maxBowPx: number } {
+  if (w < 32 || h < 24) return { pixels: src, maxBowPx: 0 };
+  const inkThresh = Math.max(0, bg - 35);
+  const strips = 8;
+  const stripW = Math.max(1, Math.floor(w / strips));
+  const xs: number[] = [];
+  const ys: number[] = [];
+  for (let s = 0; s < strips; s++) {
+    const x0 = s * stripW;
+    const x1 = s + 1 === strips ? w : Math.min(w, x0 + stripW);
+    let sumY = 0;
+    let cnt = 0;
+    for (let y = 0; y < h; y++) {
+      for (let x = x0; x < x1; x++) {
+        if (src[y * w + x] < inkThresh) {
+          sumY += y;
+          cnt++;
+        }
+      }
+    }
+    if (cnt >= 6) {
+      xs.push((x0 + x1) * 0.5);
+      ys.push(sumY / cnt);
+    }
+  }
+  if (ys.length < 5) return { pixels: src, maxBowPx: 0 };
+
+  const spanX = Math.max(1, xs[xs.length - 1] - xs[0]);
+  const shifts = new Float64Array(w);
+  let maxBow = 0;
+  for (let x = 0; x < w; x++) {
+    const linY = ys[0] + (ys[ys.length - 1] - ys[0]) * ((x - xs[0]) / spanX);
+    let interpY = linY;
+    if (x <= xs[0]) interpY = ys[0];
+    else if (x >= xs[xs.length - 1]) interpY = ys[ys.length - 1];
+    else {
+      for (let i = 0; i < xs.length - 1; i++) {
+        if (x >= xs[i] && x <= xs[i + 1]) {
+          const t = (x - xs[i]) / Math.max(1, xs[i + 1] - xs[i]);
+          interpY = ys[i] * (1 - t) + ys[i + 1] * t;
+          break;
+        }
+      }
+    }
+    const clamped = Math.max(-h * 0.12, Math.min(h * 0.12, interpY - linY));
+    shifts[x] = clamped;
+    if (Math.abs(clamped) > maxBow) maxBow = Math.abs(clamped);
+  }
+  if (maxBow < 1.5) return { pixels: src, maxBowPx: 0 };
+
+  const out = new Uint8Array(w * h).fill(bg);
+  for (let x = 0; x < w; x++) {
+    const sh = shifts[x];
+    for (let y = 0; y < h; y++) {
+      const sy = y + sh;
+      if (sy < 0 || sy >= h - 1) continue;
+      const y0 = Math.floor(sy);
+      const fy = sy - y0;
+      const v = src[y0 * w + x] * (1 - fy) + src[(y0 + 1) * w + x] * fy;
+      out[y * w + x] = Math.max(0, Math.min(255, Math.round(v)));
+    }
+  }
+  return { pixels: out, maxBowPx: Math.round(maxBow * 10) / 10 };
+}
+
+function normalizeIlluminationTs(src: Uint8Array, w: number, h: number, radius: number): Uint8Array {
+  const stride = w + 1;
+  const sum = new Float64Array((h + 1) * stride);
+  for (let y = 0; y < h; y++) {
+    let rowS = 0;
+    for (let x = 0; x < w; x++) {
+      rowS += src[y * w + x];
+      sum[(y + 1) * stride + (x + 1)] = sum[y * stride + (x + 1)] + rowS;
+    }
+  }
+  const out = new Uint8Array(w * h);
+  for (let y = 0; y < h; y++) {
+    const y0 = Math.max(0, y - radius);
+    const y1 = Math.min(h, y + radius + 1);
+    for (let x = 0; x < w; x++) {
+      const x0 = Math.max(0, x - radius);
+      const x1 = Math.min(w, x + radius + 1);
+      const area = Math.max(1, (y1 - y0) * (x1 - x0));
+      const s = sum[y1 * stride + x1] - sum[y0 * stride + x1] - sum[y1 * stride + x0] + sum[y0 * stride + x0];
+      const localBg = Math.max(24, s / area);
+      out[y * w + x] = Math.max(0, Math.min(255, Math.round((src[y * w + x] / localBg) * 242)));
+    }
+  }
+  return out;
+}
+
+function applyAdaptiveClarityTs(
+  src: Uint8Array,
+  w: number,
+  h: number,
+  mode: string,
+): Uint8Array {
+  if (mode === 'photo_preserve') {
+    const out = new Uint8Array(src);
+    const win = new Uint8Array(9);
+    for (let y = 1; y < h - 1; y++) {
+      for (let x = 1; x < w - 1; x++) {
+        let k = 0;
+        for (let dy = -1; dy <= 1; dy++) {
+          for (let dx = -1; dx <= 1; dx++) {
+            win[k++] = src[(y + dy) * w + (x + dx)];
+          }
+        }
+        win.sort();
+        out[y * w + x] = win[4];
+      }
+    }
+    return out;
+  }
+  const norm = normalizeIlluminationTs(src, w, h, 16);
+  if (mode === 'diagram_contrast') {
+    for (let i = 0; i < norm.length; i++) {
+      const t = norm[i] / 255;
+      norm[i] = Math.round(Math.max(0, Math.min(1, t * t * (3 - 2 * t))) * 255);
+    }
+    return norm;
+  }
+  if (mode === 'balanced') {
+    return norm;
+  }
+  // Default: document_text (Sauvola thresholding on illumination-normalized pixels)
+  const stride = w + 1;
+  const sum = new Float64Array((h + 1) * stride);
+  const sumSq = new Float64Array((h + 1) * stride);
+  for (let y = 0; y < h; y++) {
+    let rs = 0;
+    let rsq = 0;
+    for (let x = 0; x < w; x++) {
+      const v = norm[y * w + x];
+      rs += v;
+      rsq += v * v;
+      sum[(y + 1) * stride + (x + 1)] = sum[y * stride + (x + 1)] + rs;
+      sumSq[(y + 1) * stride + (x + 1)] = sumSq[y * stride + (x + 1)] + rsq;
+    }
+  }
+  const r = 12;
+  const out = new Uint8Array(w * h);
+  for (let y = 0; y < h; y++) {
+    const y0 = Math.max(0, y - r);
+    const y1 = Math.min(h, y + r + 1);
+    for (let x = 0; x < w; x++) {
+      const x0 = Math.max(0, x - r);
+      const x1 = Math.min(w, x + r + 1);
+      const area = Math.max(1, (y1 - y0) * (x1 - x0));
+      const br = y1 * stride + x1;
+      const tr = y0 * stride + x1;
+      const bl = y1 * stride + x0;
+      const tl = y0 * stride + x0;
+      const mean = (sum[br] - sum[tr] - sum[bl] + sum[tl]) / area;
+      const variance = Math.max(0, (sumSq[br] - sumSq[tr] - sumSq[bl] + sumSq[tl]) / area - mean * mean);
+      const threshold = mean * (1 + 0.22 * (Math.sqrt(variance) / 128 - 1));
+      out[y * w + x] = norm[y * w + x] <= threshold ? 0 : 255;
+    }
+  }
+  return out;
+}
+
+function upscaleBilinear2xTs(src: Uint8Array, w: number, h: number): { pixels: Uint8Array; width: number; height: number } {
+  const nw = w * 2;
+  const nh = h * 2;
+  const out = new Uint8Array(nw * nh);
+  for (let y = 0; y < nh; y++) {
+    const sy = y * 0.5;
+    const y0 = Math.min(h - 1, Math.floor(sy));
+    const y1 = Math.min(h - 1, y0 + 1);
+    const fy = sy - y0;
+    for (let x = 0; x < nw; x++) {
+      const sx = x * 0.5;
+      const x0 = Math.min(w - 1, Math.floor(sx));
+      const x1 = Math.min(w - 1, x0 + 1);
+      const fx = sx - x0;
+      const top = src[y0 * w + x0] * (1 - fx) + src[y0 * w + x1] * fx;
+      const bot = src[y1 * w + x0] * (1 - fx) + src[y1 * w + x1] * fx;
+      out[y * nw + x] = Math.max(0, Math.min(255, Math.round(top * (1 - fy) + bot * fy)));
+    }
+  }
+  return { pixels: out, width: nw, height: nh };
 }
 
 // Browser Web Worker self-registration when loaded in worker context

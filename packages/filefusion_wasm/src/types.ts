@@ -145,6 +145,52 @@ export interface WasmArchivePackOutcome {
   bytesOut: number;
 }
 
+export interface WasmPoint2D {
+  x: number;
+  y: number;
+}
+
+export interface WasmDocumentQuad {
+  topLeft: WasmPoint2D;
+  topRight: WasmPoint2D;
+  bottomRight: WasmPoint2D;
+  bottomLeft: WasmPoint2D;
+}
+
+export type WasmClarityMode = 'balanced' | 'document_text' | 'photo_preserve' | 'diagram_contrast';
+
+export interface WasmScanRectifyOptions {
+  autoDetectQuad?: boolean;
+  manualQuad?: WasmDocumentQuad;
+  rectifyCurvesAndRegions?: boolean;
+  autoDeskew?: boolean;
+  clarityMode?: WasmClarityMode;
+  upscaleLowDpi?: boolean;
+}
+
+export interface WasmRegionRectification {
+  index: number;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  detectedAngleDeg: number;
+  corrected: boolean;
+}
+
+export interface WasmScanRectifyReport {
+  detectedQuad: WasmDocumentQuad;
+  quadAutoDetected: boolean;
+  perspectiveApplied: boolean;
+  curvedBaselineMaxPx: number;
+  regionsRectified: WasmRegionRectification[];
+  activePerspectiveBackend: string;
+  activeSrBackend: string;
+  outputWidth: number;
+  outputHeight: number;
+  warnings: string[];
+}
+
 export interface MemoryBudgetStatus {
   totalBudgetBytes: number;
   reservedBytes: number;
@@ -181,6 +227,14 @@ export type WorkerCommand =
       format: 'zip' | 'tar';
     }
   | {
+      type: 'SCAN_RECTIFY_DOCUMENT';
+      id: string;
+      lumaBuffer: ArrayBuffer;
+      width: number;
+      height: number;
+      options?: WasmScanRectifyOptions;
+    }
+  | {
       type: 'DIFF';
       id: string;
       left: { name: string; buffer: ArrayBuffer };
@@ -214,7 +268,8 @@ export type WorkerEvent =
         | WasmArchiveInspectReport
         | WasmPdfPreviewPayload
         | WasmImageTransformOutcome
-        | WasmArchivePackOutcome;
+        | WasmArchivePackOutcome
+        | WasmScanRectifyReport;
       outputBuffer?: ArrayBuffer;
     }
   | { type: 'CANCELLED'; id: string; message: string }
