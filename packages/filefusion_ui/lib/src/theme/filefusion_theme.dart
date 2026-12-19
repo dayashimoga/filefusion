@@ -15,7 +15,7 @@ abstract class FileFusionTheme {
     const colorScheme = ColorScheme(
       brightness: Brightness.dark,
       primary: FileFusionColors.darkPrimary,
-      onPrimary: Colors.black,
+      onPrimary: FileFusionColors.darkOnPrimary,
       secondary: FileFusionColors.darkSecondary,
       onSecondary: Colors.white,
       error: FileFusionColors.darkDanger,
@@ -50,12 +50,22 @@ abstract class FileFusionTheme {
       elevatedButtonTheme: ElevatedButtonThemeData(
         style: ElevatedButton.styleFrom(
           backgroundColor: FileFusionColors.darkPrimary,
-          foregroundColor: Colors.black,
+          foregroundColor: FileFusionColors.darkOnPrimary,
           elevation: 0,
           padding: const EdgeInsets.symmetric(
             horizontal: FileFusionSpacing.lg,
             vertical: FileFusionSpacing.md,
           ),
+          shape: const RoundedRectangleBorder(
+            borderRadius: FileFusionRadii.radiusSm,
+          ),
+          textStyle: const TextStyle(fontWeight: FontWeight.w600),
+        ),
+      ),
+      filledButtonTheme: FilledButtonThemeData(
+        style: FilledButton.styleFrom(
+          backgroundColor: FileFusionColors.darkPrimary,
+          foregroundColor: FileFusionColors.darkOnPrimary,
           shape: const RoundedRectangleBorder(
             borderRadius: FileFusionRadii.radiusSm,
           ),
@@ -100,7 +110,8 @@ abstract class FileFusionTheme {
         selectedColor: FileFusionColors.darkPrimary,
         disabledColor: FileFusionColors.darkSurface,
         labelStyle: textTheme.bodySmall?.copyWith(color: FileFusionColors.darkTextPrimary, fontWeight: FontWeight.w500),
-        secondaryLabelStyle: textTheme.bodySmall?.copyWith(color: Colors.black, fontWeight: FontWeight.w600),
+        secondaryLabelStyle:
+            textTheme.bodySmall?.copyWith(color: FileFusionColors.darkOnPrimary, fontWeight: FontWeight.w600),
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
         shape: const RoundedRectangleBorder(
           borderRadius: FileFusionRadii.radiusSm,

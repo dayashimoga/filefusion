@@ -221,9 +221,17 @@ class FileFusionShellState extends State<FileFusionShell> {
                           // Contextual Sub-Tab Strip for Multi-Studio Workspaces
                           if (!hidePanelsForPreview && activeGroup.members.length > 1)
                             _buildWorkspaceSubTabBar(context, activeGroup, isDark),
-                          // Studio Content Body
+                          // Studio Content Body with smooth AnimatedSwitcher transitions
                           Expanded(
-                            child: _buildStudioBody(context, isDark, effectiveCollapsed),
+                            child: AnimatedSwitcher(
+                              duration: const Duration(milliseconds: 180),
+                              switchInCurve: Curves.easeOutCubic,
+                              switchOutCurve: Curves.easeInCubic,
+                              child: KeyedSubtree(
+                                key: ValueKey<StudioDestination>(_currentDestination),
+                                child: _buildStudioBody(context, isDark, effectiveCollapsed),
+                              ),
+                            ),
                           ),
                         ],
                       ),

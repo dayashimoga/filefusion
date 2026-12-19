@@ -17,6 +17,15 @@ abstract class FileFusionColors {
   /// Subtle container card overlay.
   static const Color darkSurfaceCard = Color(0xFF1B253D);
 
+  /// Highest tonal elevation surface (menus, popovers, active pills).
+  static const Color darkSurfaceElevated = Color(0xFF22304D);
+
+  /// Translucent frosted glass overlay for floating dark banners/modals.
+  static const Color darkGlassOverlay = Color(0xD9131B2E);
+
+  /// High-contrast deep slate foreground for cyan primary buttons (`#020617`).
+  static const Color darkOnPrimary = Color(0xFF020617);
+
   /// Crisp neon-adjacent border line.
   static const Color darkBorder = Color(0xFF283654);
 
@@ -53,6 +62,12 @@ abstract class FileFusionColors {
 
   /// Subtle container card surface (Slate 100).
   static const Color lightSurfaceCard = Color(0xFFF1F5F9);
+
+  /// Elevated frost surface (Slate 200).
+  static const Color lightSurfaceElevated = Color(0xFFE2E8F0);
+
+  /// Translucent frosted glass overlay for floating light banners/modals.
+  static const Color lightGlassOverlay = Color(0xE6FFFFFF);
 
   /// Clean structural border (Slate 300).
   static const Color lightBorder = Color(0xFFCBD5E1);

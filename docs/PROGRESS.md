@@ -9,8 +9,8 @@
 
 - **Stage:** Stage 17 — Next-Gen Capabilities & Modern UI/UX Overhaul
 - **Phase:** Phase 17.1 — Navigation Simplification & Visual Design System Polish
-- **Subphase:** `17.1.1` — Consolidate left rail to 8 intuitive workspaces, add `36px` Global Workspace Intake Pill Bar, and auto-collapse headers on `<= 1366x768`
-- **Status:** `[x] Completed` (Awaiting user approval to proceed to `17.1.2`)
+- **Subphase:** `17.1.2` — Layered tonal Dark/Light themes, glassmorphism, `#020617` on-cyan contrast, `AnimatedSwitcher` transitions, and 1-click completion cards
+- **Status:** `[x] Completed` (Awaiting user approval to proceed to `17.2.1`)
 
 ---
 
@@ -38,8 +38,8 @@
 | **`16.1.2`** | Migrate `apps/desktop` to in-process `RustFfiFileFusionBridge` + benchmark (`< 10 ms`) | `@flutter-native` | `[x] Completed` | `32k` | `~18.5k` | `4e80f87` | `dart format` 0 diffs · `analyze` 0 issues · `desktop` 14/14 PASS (`< 10 ms` benchmark) |
 | **`16.2.1`** | Real Android/iOS Rust FFI (`libflutter_bridge.so`, `.xcframework`) + SAF / `UIDocumentPicker` | `@flutter-native` | `[x] Completed` | `45k` | `~26.0k` | `802ac29` | `dart format` 0 diffs · `analyze` 0 issues · `mobile` 8/8 PASS (NDK/Xcode script added) |
 | **`16.2.2`** | Responsive adaptive shell (`<600px` Mobile, `600–1199px` Tablet, `>=1200px` Desktop/Ultrawide) | `@ui-ux-systems` + `@flutter-native` | `[x] Completed` | `30k` | `~21.0k` | `1c59505` | `dart format` 0 diffs · `analyze` 0 issues · `ui` 67/67 · `desktop` 14/14 PASS |
-| **`17.1.1`** | Consolidate rail to **8 workspaces**, add `36px` Global Intake Pill Bar & auto-collapse headers | `@ui-ux-systems` | `[x] Completed` | `32k` | `~24.0k` | *This commit* | `dart format` 0 diffs · `analyze` 0 issues · `ui` 68/68 · `desktop` 14/14 PASS |
-| **`17.1.2`** | Layered tonal Dark/Light surfaces, glassmorphism, `#020617` on-cyan contrast, transitions, 1-click cards | `@ui-ux-systems` | `[ ] Pending` | `24k` | — | — | Pending |
+| **`17.1.1`** | Consolidate rail to **8 workspaces**, add `36px` Global Intake Pill Bar & auto-collapse headers | `@ui-ux-systems` | `[x] Completed` | `32k` | `~24.0k` | `54ae681` | `dart format` 0 diffs · `analyze` 0 issues · `ui` 68/68 · `desktop` 14/14 PASS |
+| **`17.1.2`** | Layered tonal Dark/Light surfaces, glassmorphism, `#020617` on-cyan contrast, transitions, 1-click cards | `@ui-ux-systems` | `[x] Completed` | `24k` | `~17.5k` | *This commit* | `dart format` 0 diffs · `analyze` 0 issues · `ui` 70/70 · `desktop` 14/14 PASS |
 | **`17.2.1`** | Interactive **Before / After Split-Curtain Diff Viewer** (SSIM/PSNR + size delta) | `@ui-ux-systems` + `@rust-core` | `[ ] Pending` | `30k` | — | — | Pending |
 | **`17.2.2`** | Pixel-accurate PDF page rasterizer + `Ctrl+F` overlay + lazy 20-page streaming | `@rust-core` + `@ui-ux-systems` | `[ ] Pending` | `48k` | — | — | Pending |
 | **`17.2.3`** | **Visual Workflow Recipe Library** & **Sanitize & Lock Privacy Vault** (`.ffenc`) | `@rust-core` + `@ui-ux-systems` | `[ ] Pending` | `34k` | — | — | Pending |
@@ -53,6 +53,18 @@
 ---
 
 ## Subphase Execution Log
+
+### Subphase 17.1.2 — Tonal Theme Polish, Glassmorphism, Transitions & 1-Click Completion Cards
+
+| **Field** | **Detail** |
+| :--- | :--- |
+| **Stage / Phase / Subphase** | Stage 17 · Phase 17.1 · `17.1.2` |
+| **Owner Agent** | `@ui-ux-systems` |
+| **Status** | `[x] Completed` |
+| **Budget (Est. / Cap)** | `~17.5k / 24k tokens` · `~5 min / 30 min` |
+| **Files Changed** | `packages/filefusion_ui/lib/src/theme/{color_palette.dart,filefusion_theme.dart}`, `packages/filefusion_ui/lib/src/shell/filefusion_shell.dart`, `apps/desktop/lib/src/desktop_progress_banner.dart`, `packages/filefusion_ui/test/theme_contrast_test.dart`, `docs/PROGRESS.md` |
+| **Verification Output** | `dart format --output=none --set-exit-if-changed --line-length=120 packages/filefusion_ui apps/desktop`: PASS (`53 files, 0 changed`). `flutter analyze packages/filefusion_ui apps/desktop`: PASS (`0 issues`). `flutter test`: `filefusion_ui` `70/70`, `apps/desktop` `14/14` PASS. |
+| **Commit Reference** | Committed on `main` (see `git log -n 1 --grep=stage-17.1.2`) |
 
 ### Subphase 17.1.1 — 8-Workspace Rail Consolidation, 36px Intake Pill Bar & Compact Laptop Headers
 
