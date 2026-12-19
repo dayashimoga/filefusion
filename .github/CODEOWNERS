@@ -1,0 +1,29 @@
+# FileFusion — Code Owners (aligned with .antigravity/agents/)
+
+# Default / Orchestrator Governance
+*                                   @dayashimoga
+/.antigravity/                      @dayashimoga
+/docs/PROGRESS.md                   @dayashimoga
+
+# @rust-core (L0–L6 Core, CLI, API)
+/crates/                            @dayashimoga
+/apps/cli/                          @dayashimoga
+/apps/api/                          @dayashimoga
+
+# @flutter-native (Desktop, Mobile, FFI Bridge)
+/apps/desktop/                      @dayashimoga
+/apps/mobile/                       @dayashimoga
+/crates/flutter-bridge/             @dayashimoga
+
+# @web-wasm (SvelteKit 5 + WASM)
+/apps/web/                          @dayashimoga
+/packages/filefusion_wasm/          @dayashimoga
+
+# @ui-ux-systems (Design System & Shared UI)
+/packages/filefusion_ui/            @dayashimoga
+/apps/web/src/lib/theme/            @dayashimoga
+
+# @devops-qa (CI/CD & Packaging)
+/.github/                           @dayashimoga
+/scripts/                           @dayashimoga
+/.githooks/                         @dayashimoga
