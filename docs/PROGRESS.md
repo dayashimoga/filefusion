@@ -9,8 +9,8 @@
 
 - **Stage:** Stage 20 (`v1.2.0`) — Live UI Wiring, Document Suite, Scanner & Batch Completion
 - **Phase:** Phase 20.1 — Live Router Audit, 7-Workspace Wiring & Version Sync
-- **Subphase:** `20.1.1` — Audit & sync live Web router (`+layout.svelte`, `+page.svelte`, `StudioRail`, `GlobalIntakeDock`, `theme.css`), fix stale `v0.1.0`/`v1.0` strings → `v1.2.0`, add `favicon.svg`, pass `initialFiles` to `PdfStudio`, remove dead preview overlay, and restart preview server
-- **Status:** `[x] Completed` (Awaiting user approval to proceed to `20.1.2`)
+- **Subphase:** `20.1.2` — Automated Live UI-Route Smoke Test (`apps/web/tests/routes.smoke.spec.ts`) verifying all 7 workspaces + Settings, live component mounts, `v1.2.0` bundle integrity, and zero stale `v0.1.0`/`v1.0` rail tags
+- **Status:** `[x] Completed` (Phase 20.1 Complete — Awaiting user approval to proceed to `20.2.1`)
 
 ---
 
@@ -79,8 +79,8 @@ Prior Stages 13–18 (`9661dc1..b183d4d`) are complete and pushed to `origin/mai
 
 | Subphase | Title | Owner | Status | Token Cap | Actual Tokens | Commit SHA | Verification Gate |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| **`20.1.1`** | Live router audit, 7-workspace wiring, `GlobalIntakeDock`, `v1.2.0` badge, `favicon.svg`, restart preview server | `@web-wasm` + `@ui-ux-systems` | `[x] Completed` | `24k` | `~18.5k` | *This commit* | `svelte-check` 0 errors/0 warnings · `web` 21/21 (93/93) & build PASS · `STALE_COUNT=0` · fresh preview live on `:4173` |
-| **`20.1.2`** | Automated Live UI-Route Smoke Test (`apps/web/tests/routes.smoke.spec.ts`) | `@devops-qa` + `@web-wasm` | `[ ] Pending` | `16k` | — | — | Pending |
+| **`20.1.1`** | Live router audit, 7-workspace wiring, `GlobalIntakeDock`, `v1.2.0` badge, `favicon.svg`, restart preview server | `@web-wasm` + `@ui-ux-systems` | `[x] Completed` | `24k` | `~18.5k` | `7706b65` | `svelte-check` 0 errors/0 warnings · `web` 21/21 (93/93) & build PASS · `STALE_COUNT=0` · fresh preview live on `:4173` |
+| **`20.1.2`** | Automated Live UI-Route Smoke Test (`apps/web/tests/routes.smoke.spec.ts`) | `@devops-qa` + `@web-wasm` | `[x] Completed` | `16k` | `~11.5k` | *This commit* | `svelte-check` 0 errors/0 warnings · `smoke:routes` 3/3 · `web` 22/22 (96/96) PASS |
 | **`20.2.1`** | Wire & upgrade **Document Reader (`Preview`)** workspace (PDF, EPUB, DOCX/ODT, MD/Notes split-edit, Images) | `@web-wasm` + `@ui-ux-systems` | `[ ] Pending` | `34k` | — | — | Pending |
 | **`20.2.2`** | Expose `conversion-core` bidirectional **PDF ↔ EPUB/DOCX/ODT/MD/HTML/TXT** in WASM + live **Convert Document** tab | `@rust-core` + `@web-wasm` | `[ ] Pending` | `34k` | — | — | Pending |
 | **`20.3.1`** | 2D perspective homography, curved/tilted region rectification & adaptive clarity in `ai-engine` + WASM | `@ml-vision` + `@rust-core` | `[ ] Pending` | `44k` | — | — | Pending |
@@ -96,6 +96,18 @@ Prior Stages 13–18 (`9661dc1..b183d4d`) are complete and pushed to `origin/mai
 ---
 
 ## Subphase Execution Log
+
+### Subphase 20.1.2 — Automated Live UI-Route Smoke Test (`apps/web/tests/routes.smoke.spec.ts`)
+
+| **Field** | **Detail** |
+| :--- | :--- |
+| **Stage / Phase / Subphase** | Stage 20 (`v1.2.0`) · Phase 20.1 · `20.1.2` |
+| **Owner Agent** | `@devops-qa` + `@web-wasm` |
+| **Status** | `[x] Completed` (Phase 20.1 Complete) |
+| **Budget (Est. / Cap)** | `~11.5k / 16k tokens` · `~3 min / 20 min` |
+| **Files Changed** | `apps/web/tests/{routes.smoke.spec.ts,node-env.d.ts}`, `apps/web/vitest.config.ts`, `apps/web/package.json`, `docs/PROGRESS.md` |
+| **Verification Output** | `pnpm --dir apps/web check`: PASS (`0 errors, 0 warnings`). `pnpm --dir apps/web smoke:routes`: PASS (`3/3` in `14 ms` — verifies `+layout.svelte`/`+page.svelte` component mounts, all 7 workspaces + Settings, `PdfStudio` `initialFiles`, `build/index.html` + `favicon.svg`, zero stale `v0.1.0`/`v1.0` strings, and live feature markers). `pnpm --dir apps/web test`: PASS (`22/22` files, `96/96` tests). *Note:* Playwright is not installed in this offline workspace; implemented via Vitest static route + emitted-bundle smoke verification with zero added dependencies. |
+| **Commit Reference** | Committed on `main` (see `git log -n 1 --grep=stage-20.1.2`) |
 
 ### Subphase 20.1.1 — Live Router Audit, 7-Workspace Wiring & `v1.2.0` Sync
 
