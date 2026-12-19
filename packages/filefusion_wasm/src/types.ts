@@ -88,21 +88,48 @@ export interface WasmPdfPreviewPayload {
   pages: WasmPdfPreviewPage[];
 }
 
+export interface WasmImageCropRect {
+  /** Normalized 0..1 coordinates relative to rotated/flipped canvas. */
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+export interface WasmImageRedactionRegion {
+  /** Normalized 0..1 coordinates relative to post-crop output canvas. */
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  mode: 'blur' | 'pixelate';
+  /** Blur radius px or pixelate block size px (default: 12). */
+  strength?: number;
+}
+
 export interface WasmImageTransformOptions {
-  targetFormat: 'webp' | 'jpeg' | 'png';
+  targetFormat: 'webp' | 'jpeg' | 'png' | 'avif';
   quality: number;
   maxDimension?: number;
   stripMetadata?: boolean;
+  rotateDeg?: 0 | 90 | 180 | 270;
+  flipH?: boolean;
+  flipV?: boolean;
+  crop?: WasmImageCropRect;
+  redactions?: WasmImageRedactionRegion[];
 }
 
 export interface WasmImageTransformOutcome {
   bytesIn: number;
   bytesOut: number;
   format: string;
+  actualMime?: string;
   width: number;
   height: number;
   ssim: number;
+  psnrDb?: number;
   isNoop: boolean;
+  encoderFallbackNote?: string;
   durationMs: number;
 }
 

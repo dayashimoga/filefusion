@@ -756,7 +756,9 @@ export class FileFusionWorkerHost {
         ? 'image/jpeg'
         : options.targetFormat === 'png'
           ? 'image/png'
-          : 'image/webp';
+          : options.targetFormat === 'avif'
+            ? 'image/avif'
+            : 'image/webp';
 
     if (typeof createImageBitmap !== 'function' || typeof OffscreenCanvas !== 'function') {
       return {
@@ -768,7 +770,9 @@ export class FileFusionWorkerHost {
           width: 0,
           height: 0,
           ssim: 1.0,
+          psnrDb: Infinity,
           isNoop: true,
+          encoderFallbackNote: 'OffscreenCanvas is unavailable in this environment; original bytes preserved.',
           durationMs: Date.now() - startTime,
         },
       };
@@ -776,32 +780,84 @@ export class FileFusionWorkerHost {
 
     const srcBlob = new Blob([buffer]);
     const srcBitmap = await createImageBitmap(srcBlob);
-    let targetW = srcBitmap.width;
-    let targetH = srcBitmap.height;
+    const rotateDeg = options.rotateDeg ?? 0;
+    const flipH = Boolean(options.flipH);
+    const flipV = Boolean(options.flipV);
+    const swapped = rotateDeg === 90 || rotateDeg === 270;
+    const orientW = swapped ? srcBitmap.height : srcBitmap.width;
+    const orientH = swapped ? srcBitmap.width : srcBitmap.height;
+
+    const orientCanvas = new OffscreenCanvas(orientW, orientH);
+    const orientCtx = orientCanvas.getContext('2d');
+    if (!orientCtx) {
+      srcBitmap.close();
+      throw new Error('2D OffscreenCanvas context unavailable.');
+    }
+    orientCtx.save();
+    orientCtx.translate(orientW / 2, orientH / 2);
+    if (rotateDeg !== 0) {
+      orientCtx.rotate((rotateDeg * Math.PI) / 180);
+    }
+    orientCtx.scale(flipH ? -1 : 1, flipV ? -1 : 1);
+    orientCtx.drawImage(srcBitmap, -srcBitmap.width / 2, -srcBitmap.height / 2);
+    orientCtx.restore();
+    srcBitmap.close();
+
+    // Normalized crop in oriented canvas space
+    const crop = options.crop;
+    const hasCrop = Boolean(
+      crop && (crop.x > 0.001 || crop.y > 0.001 || crop.width < 0.999 || crop.height < 0.999),
+    );
+    const cx = crop ? Math.max(0, Math.min(0.99, crop.x)) : 0;
+    const cy = crop ? Math.max(0, Math.min(0.99, crop.y)) : 0;
+    const cw = crop ? Math.max(0.01, Math.min(1 - cx, crop.width)) : 1;
+    const ch = crop ? Math.max(0.01, Math.min(1 - cy, crop.height)) : 1;
+
+    const cropX = Math.floor(cx * orientW);
+    const cropY = Math.floor(cy * orientH);
+    const cropW = Math.max(1, Math.min(orientW - cropX, Math.round(cw * orientW)));
+    const cropH = Math.max(1, Math.min(orientH - cropY, Math.round(ch * orientH)));
+
+    let targetW = cropW;
+    let targetH = cropH;
+    let wasResized = false;
     if (options.maxDimension && options.maxDimension > 0) {
       const maxSide = Math.max(targetW, targetH);
       if (maxSide > options.maxDimension) {
         const ratio = options.maxDimension / maxSide;
         targetW = Math.max(1, Math.round(targetW * ratio));
         targetH = Math.max(1, Math.round(targetH * ratio));
+        wasResized = true;
       }
     }
 
     const canvas = new OffscreenCanvas(targetW, targetH);
     const ctx = canvas.getContext('2d');
     if (!ctx) {
-      srcBitmap.close();
       throw new Error('2D OffscreenCanvas context unavailable.');
     }
-    ctx.drawImage(srcBitmap, 0, 0, targetW, targetH);
+    ctx.drawImage(orientCanvas, cropX, cropY, cropW, cropH, 0, 0, targetW, targetH);
+
+    // Apply pixelate / blur redactions on post-crop/scaled canvas
+    const redactions = options.redactions ?? [];
+    if (redactions.length > 0) {
+      applyCanvasRedactions(canvas, ctx, targetW, targetH, redactions);
+    }
+
     const refData = ctx.getImageData(0, 0, targetW, targetH).data;
-    srcBitmap.close();
+    const hasEdits = rotateDeg !== 0 || flipH || flipV || hasCrop || redactions.length > 0 || wasResized;
 
     const quality = Math.max(0.1, Math.min(1.0, options.quality / 100));
     const outBlob = await canvas.convertToBlob({ type: mime, quality });
     const outBuf = await outBlob.arrayBuffer();
+    const actualMime = outBlob.type || mime;
+    const encoderFallbackNote =
+      options.targetFormat === 'avif' && actualMime !== 'image/avif'
+        ? `This browser does not expose native AVIF encoding in OffscreenCanvas; encoded as ${actualMime} instead. Use the native desktop CLI for SVT-AV1/ravif AVIF.`
+        : undefined;
 
     let ssim = 1.0;
+    let psnrDb: number | undefined = Infinity;
     try {
       const cmpBitmap = await createImageBitmap(outBlob);
       ctx.clearRect(0, 0, targetW, targetH);
@@ -809,21 +865,26 @@ export class FileFusionWorkerHost {
       const cmpData = ctx.getImageData(0, 0, targetW, targetH).data;
       cmpBitmap.close();
       ssim = computeSsimRgba(refData, cmpData);
+      psnrDb = computePsnrRgba(refData, cmpData);
     } catch {
       ssim = 1.0;
+      psnrDb = undefined;
     }
 
-    const isNoop = outBuf.byteLength >= buffer.byteLength && targetW === 0;
+    const isNoop = !hasEdits && outBuf.byteLength >= buffer.byteLength;
     return {
       outputBuffer: isNoop ? buffer : outBuf,
       outcome: {
         bytesIn: buffer.byteLength,
         bytesOut: isNoop ? buffer.byteLength : outBuf.byteLength,
         format: options.targetFormat,
+        actualMime: isNoop ? undefined : actualMime,
         width: targetW,
         height: targetH,
         ssim: Math.round(ssim * 10000) / 10000,
+        psnrDb: psnrDb !== undefined && Number.isFinite(psnrDb) ? Math.round(psnrDb * 100) / 100 : psnrDb,
         isNoop,
+        encoderFallbackNote,
         durationMs: Date.now() - startTime,
       },
     };
@@ -874,6 +935,64 @@ function isReadableTextRun(text: string): boolean {
     }
   }
   return total > 0 && good / total >= 0.85;
+}
+
+function applyCanvasRedactions(
+  canvas: OffscreenCanvas,
+  ctx: OffscreenCanvasRenderingContext2D,
+  width: number,
+  height: number,
+  redactions: Array<{ x: number; y: number; width: number; height: number; mode: 'blur' | 'pixelate'; strength?: number }>,
+): void {
+  for (const region of redactions) {
+    const rx = Math.max(0, Math.floor(region.x * width));
+    const ry = Math.max(0, Math.floor(region.y * height));
+    const rw = Math.max(1, Math.min(width - rx, Math.round(region.width * width)));
+    const rh = Math.max(1, Math.min(height - ry, Math.round(region.height * height)));
+    const strength = Math.max(4, Math.min(64, Math.round(region.strength ?? 14)));
+
+    if (region.mode === 'pixelate') {
+      const smallW = Math.max(1, Math.round(rw / strength));
+      const smallH = Math.max(1, Math.round(rh / strength));
+      const scratch = new OffscreenCanvas(smallW, smallH);
+      const sctx = scratch.getContext('2d');
+      if (!sctx) continue;
+      sctx.drawImage(canvas, rx, ry, rw, rh, 0, 0, smallW, smallH);
+      ctx.save();
+      ctx.imageSmoothingEnabled = false;
+      ctx.drawImage(scratch, 0, 0, smallW, smallH, rx, ry, rw, rh);
+      ctx.restore();
+    } else {
+      // Portable multi-pass downscale/upscale Gaussian-like blur without relying on ctx.filter support.
+      const factor = Math.max(2, Math.round(strength / 2));
+      const smallW = Math.max(1, Math.round(rw / factor));
+      const smallH = Math.max(1, Math.round(rh / factor));
+      const scratch = new OffscreenCanvas(smallW, smallH);
+      const sctx = scratch.getContext('2d');
+      if (!sctx) continue;
+      sctx.imageSmoothingEnabled = true;
+      sctx.drawImage(canvas, rx, ry, rw, rh, 0, 0, smallW, smallH);
+      ctx.save();
+      ctx.imageSmoothingEnabled = true;
+      ctx.drawImage(scratch, 0, 0, smallW, smallH, rx, ry, rw, rh);
+      ctx.restore();
+    }
+  }
+}
+
+function computePsnrRgba(ref: Uint8ClampedArray, cmp: Uint8ClampedArray): number {
+  const n = Math.floor(Math.min(ref.length, cmp.length) / 4);
+  if (n === 0) return Infinity;
+  let mse = 0;
+  for (let i = 0; i < n * 4; i += 4) {
+    const dr = ref[i] - cmp[i];
+    const dg = ref[i + 1] - cmp[i + 1];
+    const db = ref[i + 2] - cmp[i + 2];
+    mse += (dr * dr + dg * dg + db * db) / 3;
+  }
+  mse /= n;
+  if (mse <= 1e-12) return Infinity;
+  return 10 * Math.log10((255 * 255) / mse);
 }
 
 function computeSsimRgba(ref: Uint8ClampedArray, cmp: Uint8ClampedArray): number {

@@ -7,10 +7,10 @@
 
 ## Current Active Subphase
 
-- **Stage:** Stage 14 (Rev. Stages 13–19 Delta) — Batch Engine, Persistent Queue & Resource-Efficiency Telemetry
-- **Phase:** Phase 14.2 — Persistent Batch Queue & Resource-Efficiency Telemetry
-- **Subphase:** `14.2.2` — Upgrade Activity (Jobs & Queue) tab across Web & Flutter with Active/Paused/Completed/Failed filters, drag-to-prioritize, pause/resume/cancel/retry, and efficiency meters
-- **Status:** `[x] Completed` (Stage 14 v2 Complete — Awaiting user approval to proceed to `15.1.1`)
+- **Stage:** Stage 15 (Rev. Stages 13–19 Delta) — Deep Media & PDF Editing + Web/Desktop Studio Parity
+- **Phase:** Phase 15.1 — Advanced Image & Audio Editing
+- **Subphase:** `15.1.1` — Upgrade Image Studio (Web + Flutter) with interactive crop/rotate/aspect-ratio canvas, AVIF export, blur/pixelate redaction brush, and Split-Curtain Diff PSNR/SSIM telemetry
+- **Status:** `[x] Completed` (Awaiting user approval to proceed to `15.1.2`)
 
 ---
 
@@ -59,8 +59,8 @@ Prior Stages 13–18 (`9661dc1..b183d4d`) are complete and pushed to `origin/mai
 | **`13.1.1`** | Reconcile `.antigravity/{rules.md,contracts.md,workflows/*}` to Stages 13–19 (7 agents incl. `@ml-vision`, ONNX, `S/M/L` caps) | `@orchestrator` | `[x] Completed` | `12k` | `~6.5k` | `86f322c` | Docs-only · 4 governance files verified |
 | **`13.1.2`** | Add `@ml-vision` agent spec + `onnx-pipeline-verify.md` skill (reconcile 7 agents / 6 skills) | `@orchestrator` | `[x] Completed` | `16k` | `~5.0k` | `575260e` | Docs-only · `7` agents / `6` skills verified |
 | **`14.2.1`** | SQLite WAL persistent job queue + Resource-Efficiency Telemetry Engine (`crates/job-manager`) | `@rust-core` | `[x] Completed` | `34k` | `~21.0k` | `73da64b` | `fmt`/`clippy` PASS · `queue_store` & `telemetry` tests PASS (zero-dep WAL `.wal.jsonl` ready for `rusqlite`) |
-| **`14.2.2`** | Upgrade Activity tab (Web + Flutter): Paused filter, drag-to-prioritize, pause/resume/retry, efficiency meters | `@web-wasm` + `@ui-ux-systems` | `[x] Completed` | `32k` | `~22.0k` | *This commit* | `web` check 0 errors, 83/83 & build PASS · `dart format` 0 diffs · `analyze` 0 issues · Flutter 12/12 PASS |
-| **`15.1.1`** | Upgrade Image Studio (crop/rotate/aspect-ratio canvas, AVIF export, blur/pixelate redaction brush) | `@web-wasm` + `@ui-ux-systems` | `[ ] Pending` | `34k` | — | — | Pending |
+| **`14.2.2`** | Upgrade Activity tab (Web + Flutter): Paused filter, drag-to-prioritize, pause/resume/retry, efficiency meters | `@web-wasm` + `@ui-ux-systems` | `[x] Completed` | `32k` | `~22.0k` | `aaddd04` | `web` check 0 errors, 83/83 & build PASS · `dart format` 0 diffs · `analyze` 0 issues · Flutter 12/12 PASS |
+| **`15.1.1`** | Upgrade Image Studio (crop/rotate/aspect-ratio canvas, AVIF export, blur/pixelate redaction brush, PSNR/SSIM diff) | `@web-wasm` + `@ui-ux-systems` | `[x] Completed` | `34k` | `~26.5k` | *This commit* | `wasm` `tsc` & 19/19 PASS · `web` check 0 errors, 84/84 & build PASS · `dart format` 0 diffs · `analyze` 0 issues · Flutter 4/4 PASS |
 | **`15.1.2`** | Upgrade Audio Studio (waveform visualizer, trim/fade handles, 10-band EQ, ONNX voice denoise) | `@web-wasm` + `@rust-core` | `[ ] Pending` | `34k` | — | — | Pending |
 | **`15.2.1`** | Upgrade Video Studio (timeline scrubber, multi-segment cut/merge, crop/scale, SRT burn-in, GIF/WebP export) | `@web-wasm` + `@rust-core` | `[ ] Pending` | `34k` | — | — | Pending |
 | **`15.2.2`** | Upgrade PDF Studio (Web + Flutter): drag-drop thumbnails, target-MB/DPI parity, true redaction, vector annotations | `@rust-core` + `@ui-ux-systems` | `[ ] Pending` | `40k` | — | — | Pending |
@@ -78,6 +78,18 @@ Prior Stages 13–18 (`9661dc1..b183d4d`) are complete and pushed to `origin/mai
 ---
 
 ## Subphase Execution Log
+
+### Subphase 15.1.1 (Stages 13–19 Revision) — Advanced Image Studio (Web + Flutter)
+
+| **Field** | **Detail** |
+| :--- | :--- |
+| **Stage / Phase / Subphase** | Stage 15 (v2) · Phase 15.1 · `15.1.1` |
+| **Owner Agent** | `@web-wasm` + `@ui-ux-systems` |
+| **Status** | `[x] Completed` |
+| **Budget (Est. / Cap)** | `~26.5k / 34k tokens` · `~5 min / 45 min` |
+| **Files Changed** | `packages/filefusion_wasm/src/{types.ts,worker.ts}`, `apps/web/src/lib/components/studios/{image_ops.ts,image_ops.test.ts,ImageStudio.svelte}`, `packages/filefusion_ui/lib/src/studios/{image_edit_controls_card.dart,studio_views.dart}`, `packages/filefusion_ui/lib/filefusion_ui.dart`, `packages/filefusion_ui/test/image_edit_controls_card_test.dart`, `docs/PROGRESS.md` |
+| **Verification Output** | `pnpm --dir packages/filefusion_wasm check`: PASS (`tsc --noEmit`). `pnpm --dir packages/filefusion_wasm test`: PASS (`2/2` files, `19/19` tests). `pnpm --dir apps/web check`: PASS (`0 errors, 0 warnings`). `pnpm --dir apps/web test`: PASS (`19/19` files, `84/84` tests). `pnpm --dir apps/web build`: PASS. `dart format --output=none --set-exit-if-changed --line-length=120 packages/filefusion_ui`: PASS (`57 files, 0 changed`). `flutter analyze packages/filefusion_ui`: PASS (`0 issues`). `flutter test` (`image_edit_controls_card_test`, `split_curtain_diff_viewer_test`): PASS (`4/4`). *Note:* Browser AVIF encoding checks actual `Blob.type` from `OffscreenCanvas.convertToBlob` and surfaces an honest fallback notice when the runtime lacks native AVIF encoding. |
+| **Commit Reference** | Committed on `main` (see `git log -n 1 --grep=stage-15.1.1`) |
 
 ### Subphase 14.2.2 (Stages 13–19 Revision) — Activity Queue Controls & Resource-Efficiency Meters (Web + Flutter)
 

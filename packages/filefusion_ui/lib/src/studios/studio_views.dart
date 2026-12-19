@@ -7,6 +7,7 @@ import '../theme/theme_tokens.dart';
 import '../theme/typography.dart';
 import '../workflow/visual_workflow_builder.dart';
 import '../workflow/workflow_node_model.dart';
+import 'image_edit_controls_card.dart';
 
 /// Reusable studio header component.
 class StudioHeader extends StatelessWidget {
@@ -794,6 +795,7 @@ class _ImageStudioViewState extends State<ImageStudioView> {
   String _imageFormat = 'WebP';
   double _scale = 1.0;
   bool _autoOrient = true;
+  ImageEditState _editState = const ImageEditState();
 
   @override
   Widget build(BuildContext context) {
@@ -844,6 +846,11 @@ class _ImageStudioViewState extends State<ImageStudioView> {
             value: _autoOrient,
             onChanged: (v) => setState(() => _autoOrient = v),
           ),
+          const SizedBox(height: FileFusionSpacing.md),
+          ImageEditControlsCard(
+            state: _editState,
+            onChanged: (next) => setState(() => _editState = next),
+          ),
           const SizedBox(height: FileFusionSpacing.xl),
           ElevatedButton.icon(
             onPressed: () {
@@ -852,7 +859,9 @@ class _ImageStudioViewState extends State<ImageStudioView> {
                   : _imageFormat.startsWith('JPEG')
                       ? 'jpeg'
                       : _imageFormat.toLowerCase();
-              final params = 'scale=${_scale.toStringAsFixed(2)}&auto_orient=$_autoOrient';
+              final baseParams = 'scale=${_scale.toStringAsFixed(2)}&auto_orient=$_autoOrient';
+              final editParams = _editState.toQueryString();
+              final params = editParams.isEmpty ? baseParams : '$baseParams&$editParams';
               widget.onActionTriggered?.call('image_transcode_to_$fmtId?$params');
             },
             icon: const Icon(Icons.photo_filter_rounded),

@@ -1,4 +1,32 @@
-export type ImageTargetFormat = 'webp' | 'jpeg' | 'png';
+export type ImageTargetFormat = 'webp' | 'jpeg' | 'png' | 'avif';
+export type AspectRatioPresetId = 'free' | '1:1' | '4:3' | '16:9' | '3:2' | '9:16';
+export type RedactionMode = 'blur' | 'pixelate';
+export type ImageToolMode = 'none' | 'crop' | 'redact';
+
+export interface CropRect {
+  /** Normalized 0..1 coordinates relative to the oriented (rotated/flipped) image. */
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+export interface RedactionBox extends CropRect {
+  id: string;
+  mode: RedactionMode;
+  strength: number;
+}
+
+export const FULL_CROP: CropRect = { x: 0, y: 0, width: 1, height: 1 };
+
+export const ASPECT_RATIO_PRESETS: Array<{ id: AspectRatioPresetId; label: string; ratio: number | null }> = [
+  { id: 'free', label: 'Free', ratio: null },
+  { id: '1:1', label: '1:1', ratio: 1 },
+  { id: '4:3', label: '4:3', ratio: 4 / 3 },
+  { id: '16:9', label: '16:9', ratio: 16 / 9 },
+  { id: '3:2', label: '3:2', ratio: 3 / 2 },
+  { id: '9:16', label: '9:16', ratio: 9 / 16 }
+];
 
 export interface DimensionPair {
   width: number;
@@ -36,6 +64,13 @@ export const IMAGE_FORMAT_META: Record<
     ext: 'png',
     supportsQuality: false,
     note: 'Lossless raster encoding with full alpha channel preservation.'
+  },
+  avif: {
+    label: 'AVIF',
+    mime: 'image/avif',
+    ext: 'avif',
+    supportsQuality: true,
+    note: 'Next-gen AV1 still compression; falls back cleanly to WebP when browser OffscreenCanvas lacks native AVIF.'
   }
 };
 
@@ -102,6 +137,61 @@ export function describeMetadataPolicy(stripMetadata: boolean): string {
   return stripMetadata
     ? 'EXIF, GPS, IPTC, and XMP segments are dropped automatically when re-encoding via OffscreenCanvas.'
     : 'Browser canvas re-encoding cannot re-inject raw EXIF segments; keep Original format to retain metadata byte-for-byte.';
+}
+
+/**
+ * Clamps a normalized crop or redaction rectangle safely inside `[0, 1] x [0, 1]`.
+ */
+export function clampCropRect(rect: CropRect): CropRect {
+  const x = Math.max(0, Math.min(0.98, rect.x));
+  const y = Math.max(0, Math.min(0.98, rect.y));
+  const width = Math.max(0.02, Math.min(1 - x, rect.width));
+  const height = Math.max(0.02, Math.min(1 - y, rect.height));
+  return {
+    x: Number(x.toFixed(4)),
+    y: Number(y.toFixed(4)),
+    width: Number(width.toFixed(4)),
+    height: Number(height.toFixed(4))
+  };
+}
+
+/**
+ * Computes a centered normalized crop rectangle matching `targetRatio` (width/height)
+ * for an oriented image of pixel dimensions `(width, height)`.
+ */
+export function computeCenteredCropRect(width: number, height: number, targetRatio: number | null): CropRect {
+  if (!targetRatio || width <= 0 || height <= 0) {
+    return { ...FULL_CROP };
+  }
+  const srcRatio = width / height;
+  if (Math.abs(srcRatio - targetRatio) < 0.005) {
+    return { ...FULL_CROP };
+  }
+  if (srcRatio > targetRatio) {
+    const cropW = targetRatio / srcRatio;
+    return clampCropRect({ x: (1 - cropW) / 2, y: 0, width: cropW, height: 1 });
+  }
+  const cropH = srcRatio / targetRatio;
+  return clampCropRect({ x: 0, y: (1 - cropH) / 2, width: 1, height: cropH });
+}
+
+/**
+ * Checks whether a normalized crop rect meaningfully trims the full image.
+ */
+export function isCropActive(rect: CropRect): boolean {
+  return rect.x > 0.001 || rect.y > 0.001 || rect.width < 0.999 || rect.height < 0.999;
+}
+
+/**
+ * Maps a MIME type returned by OffscreenCanvas to a matching output file extension.
+ */
+export function resolveOutputFormatFromMime(requested: ImageTargetFormat, actualMime?: string): ImageTargetFormat {
+  if (!actualMime) return requested;
+  if (actualMime === 'image/avif') return 'avif';
+  if (actualMime === 'image/webp') return 'webp';
+  if (actualMime === 'image/jpeg') return 'jpeg';
+  if (actualMime === 'image/png') return 'png';
+  return requested;
 }
 
 /**

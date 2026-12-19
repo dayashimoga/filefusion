@@ -1,10 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import {
   buildImageOutputName,
+  clampCropRect,
+  computeCenteredCropRect,
   computeSsimBadge,
   describeMetadataPolicy,
   estimateDimensions,
-  isImageFile
+  FULL_CROP,
+  IMAGE_FORMAT_META,
+  isCropActive,
+  isImageFile,
+  resolveOutputFormatFromMime
 } from './image_ops';
 
 describe('image_ops', () => {
@@ -21,6 +27,29 @@ describe('image_ops', () => {
     expect(computeSsimBadge(0.88)).toEqual({ label: 'Balanced', tone: 'warning', formatted: '0.8800' });
     expect(computeSsimBadge(0.72)).toEqual({ label: 'Aggressive', tone: 'danger', formatted: '0.7200' });
     expect(computeSsimBadge(1.4).formatted).toBe('1.0000');
+  });
+
+  it('supports AVIF metadata, centered aspect crops, and actual MIME fallback resolution', () => {
+    expect(IMAGE_FORMAT_META.avif.mime).toBe('image/avif');
+    expect(buildImageOutputName('scan.png', 'avif')).toBe('scan_optimized.avif');
+    expect(resolveOutputFormatFromMime('avif', 'image/webp')).toBe('webp');
+    expect(resolveOutputFormatFromMime('avif', 'image/avif')).toBe('avif');
+
+    const squareFromWide = computeCenteredCropRect(2000, 1000, 1);
+    expect(squareFromWide).toEqual({ x: 0.25, y: 0, width: 0.5, height: 1 });
+    expect(isCropActive(squareFromWide)).toBe(true);
+    expect(isCropActive(FULL_CROP)).toBe(false);
+
+    const tallFromSquare = computeCenteredCropRect(1000, 1000, 9 / 16);
+    expect(tallFromSquare.height).toBe(1);
+    expect(tallFromSquare.width).toBeCloseTo(0.5625, 3);
+
+    expect(clampCropRect({ x: -0.2, y: 0.9, width: 2, height: 2 })).toEqual({
+      x: 0,
+      y: 0.9,
+      width: 1,
+      height: 0.1
+    });
   });
 
   it('builds sanitized output filenames and identifies image files', () => {
