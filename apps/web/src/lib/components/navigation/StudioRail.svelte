@@ -44,7 +44,7 @@
       {#if !navigation.isRailCollapsed}
         <div class="brand-text">
           <span class="brand-title">FileFusion</span>
-          <span class="brand-tag">v1.0 Command</span>
+          <span class="brand-tag">v1.2.0</span>
         </div>
       {/if}
     </div>

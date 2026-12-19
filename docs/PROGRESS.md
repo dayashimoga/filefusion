@@ -7,10 +7,10 @@
 
 ## Current Active Subphase
 
-- **Stage:** Stage 19 (Rev. Stages 13–19 Delta) — Commercialization Packaging & Multi-OS Release Artifacts
-- **Phase:** Phase 19.1 — Commercial Tier & Standalone Module Architecture
-- **Subphase:** `19.1.1` — Expand offline licensing tiers (`Restore Standalone/Add-on`, `Teams`, `Enterprise`, `DocumentRestore` module gate) across Rust & Flutter
-- **Status:** `[x] Completed` (All Stages 13–19 `v2` delta subphases complete — awaiting user confirmation to push/tag)
+- **Stage:** Stage 20 (`v1.2.0`) — Live UI Wiring, Document Suite, Scanner & Batch Completion
+- **Phase:** Phase 20.1 — Live Router Audit, 7-Workspace Wiring & Version Sync
+- **Subphase:** `20.1.1` — Audit & sync live Web router (`+layout.svelte`, `+page.svelte`, `StudioRail`, `GlobalIntakeDock`, `theme.css`), fix stale `v0.1.0`/`v1.0` strings → `v1.2.0`, add `favicon.svg`, pass `initialFiles` to `PdfStudio`, remove dead preview overlay, and restart preview server
+- **Status:** `[x] Completed` (Awaiting user approval to proceed to `20.1.2`)
 
 ---
 
@@ -71,13 +71,43 @@ Prior Stages 13–18 (`9661dc1..b183d4d`) are complete and pushed to `origin/mai
 | **`18.1.1`** | Consolidate rail into **7 Core Workspaces** + pinned Settings gear + `36px` Global Intake Dock (Web + Flutter) | `@ui-ux-systems` + `@web-wasm` | `[x] Completed` | `34k` | `~28.0k` | `7283a2f` | `web` check 0 errors, 92/92 & build PASS · `dart format` 0 diffs · `analyze` 0 issues · Flutter 7/7 PASS |
 | **`18.2.1`** | Precision Command-Deck 3-tier tonal theme (`#080C14`), Frost Light parity, action-capable `Ctrl+K` | `@ui-ux-systems` | `[x] Completed` | `28k` | `~17.5k` | `f577b31` | `web` check 0 errors, 93/93 & build PASS · `dart format` 0 diffs · `analyze` 0 issues · Flutter 13/13 PASS |
 | **`18.2.2`** | `Workflows & Vault` inline telemetry & 1-click completion cards polish (Web + Flutter) | `@ui-ux-systems` + `@rust-core` | `[x] Completed` | `28k` | `~16.0k` | `88cdcac` | `web` check 0 errors, 93/93 & build PASS · `dart format` 0 diffs · `analyze` 0 issues · Flutter 3/3 PASS |
-| **`19.1.1`** | Expand offline licensing tiers (`Restore Standalone/Add-on`, `Teams/Enterprise`, `DocumentRestore` module) | `@rust-core` + `@ui-ux-systems` | `[x] Completed` | `28k` | `~14.0k` | *This commit* | `cargo fmt`/`clippy` PASS · `file-core` license 2/2 PASS · `dart format` 0 diffs · `analyze` 0 issues · Flutter 2/2 PASS |
+| **`19.1.1`** | Expand offline licensing tiers (`Restore Standalone/Add-on`, `Teams/Enterprise`, `DocumentRestore` module) | `@rust-core` + `@ui-ux-systems` | `[x] Completed` | `28k` | `~14.0k` | `c877d20` | `cargo fmt`/`clippy` PASS · `file-core` license 2/2 PASS · `dart format` 0 diffs · `analyze` 0 issues · Flutter 2/2 PASS |
+
+---
+
+## Stage 20 Tracking Matrix (`v1.1.0` → `v1.2.0`: Live UI Wiring, Document Suite, Scanner & Batch Completion)
+
+| Subphase | Title | Owner | Status | Token Cap | Actual Tokens | Commit SHA | Verification Gate |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| **`20.1.1`** | Live router audit, 7-workspace wiring, `GlobalIntakeDock`, `v1.2.0` badge, `favicon.svg`, restart preview server | `@web-wasm` + `@ui-ux-systems` | `[x] Completed` | `24k` | `~18.5k` | *This commit* | `svelte-check` 0 errors/0 warnings · `web` 21/21 (93/93) & build PASS · `STALE_COUNT=0` · fresh preview live on `:4173` |
+| **`20.1.2`** | Automated Live UI-Route Smoke Test (`apps/web/tests/routes.smoke.spec.ts`) | `@devops-qa` + `@web-wasm` | `[ ] Pending` | `16k` | — | — | Pending |
+| **`20.2.1`** | Wire & upgrade **Document Reader (`Preview`)** workspace (PDF, EPUB, DOCX/ODT, MD/Notes split-edit, Images) | `@web-wasm` + `@ui-ux-systems` | `[ ] Pending` | `34k` | — | — | Pending |
+| **`20.2.2`** | Expose `conversion-core` bidirectional **PDF ↔ EPUB/DOCX/ODT/MD/HTML/TXT** in WASM + live **Convert Document** tab | `@rust-core` + `@web-wasm` | `[ ] Pending` | `34k` | — | — | Pending |
+| **`20.3.1`** | 2D perspective homography, curved/tilted region rectification & adaptive clarity in `ai-engine` + WASM | `@ml-vision` + `@rust-core` | `[ ] Pending` | `44k` | — | — | Pending |
+| **`20.3.2`** | **Intelligent Document Scanner** UI (file/batch + camera capture + 4-corner draggable handles + Split-Curtain) | `@ui-ux-systems` + `@web-wasm` | `[ ] Pending` | `34k` | — | — | Pending |
+| **`20.4.1`** | Wire & verify upgraded **Image Studio** (crop/rotate/perspective, exposure/sharpen, redaction, AVIF, diff) | `@web-wasm` + `@ui-ux-systems` | `[ ] Pending` | `28k` | — | — | Pending |
+| **`20.4.2`** | Wire & verify upgraded **Audio Studio** & **Video Studio** (waveform/EQ/LUFS + scrubber/segments/SRT/GIF) | `@web-wasm` + `@ui-ux-systems` | `[ ] Pending` | `34k` | — | — | Pending |
+| **`20.5.1`** | Multi-file simultaneous batch intake & real concurrent batch runner across every studio | `@web-wasm` + `@rust-core` | `[ ] Pending` | `30k` | — | — | Pending |
+| **`20.5.2`** | Wire dedicated **Activity (Jobs & Progress)** rail screen w/ badge, ETA, `MB/s`, Pause/Resume/Retry, Download ZIP | `@ui-ux-systems` + `@web-wasm` | `[ ] Pending` | `28k` | — | — | Pending |
+| **`20.5.3`** | Full cross-stack verification, `PROJECT_WALKTHROUGH_2.md`, tag **`v1.2.0`**, push & verify 8-bundle release CI | `@devops-qa` + `@orchestrator` | `[ ] Pending` | `22k` | — | — | Pending |
 
 *(Historical note: the roadmap summary counts `24` subphases above; actual row count in the matrix is `27` distinct subphases across Stages 13–18.)*
 
 ---
 
 ## Subphase Execution Log
+
+### Subphase 20.1.1 — Live Router Audit, 7-Workspace Wiring & `v1.2.0` Sync
+
+| **Field** | **Detail** |
+| :--- | :--- |
+| **Stage / Phase / Subphase** | Stage 20 (`v1.2.0`) · Phase 20.1 · `20.1.1` |
+| **Owner Agent** | `@web-wasm` + `@ui-ux-systems` |
+| **Status** | `[x] Completed` |
+| **Budget (Est. / Cap)** | `~18.5k / 24k tokens` · `~5 min / 30 min` |
+| **Files Changed** | `apps/web/package.json`, `apps/web/src/app.html`, `apps/web/static/favicon.svg`, `apps/web/src/lib/components/navigation/StudioRail.svelte`, `apps/web/src/routes/+page.svelte`, `docs/PROGRESS.md` |
+| **Verification Output** | `pnpm --dir apps/web check`: PASS (`0 errors, 0 warnings`). `pnpm --dir apps/web test`: PASS (`21/21` files, `93/93` tests). `pnpm --dir apps/web build`: PASS. Bundle audit: `STALE_COUNT=0` (`v0.1.0 WASM` / `v1.0 Command` gone), `LIVE_MARKER_FILES=4` (`v1.2.0`, `PDF & Restore`, `Restore Scan`, `Global workspace intake dock`). Killed stale `task-18338` preview daemon and launched fresh `task-18989` on `http://127.0.0.1:4173/`. Fixed `PdfStudio` missing `initialFiles` prop, removed duplicate `previewOverlayOpen` modal & unused CSS, added `favicon.svg` to eliminate `/favicon.ico` 404 console errors. |
+| **Commit Reference** | Committed on `main` (see `git log -n 1 --grep=stage-20.1.1`) |
 
 ### Subphase 19.1.1 (Stages 13–19 Revision) — Commercial Licensing Tiers (`RestoreAddon`, `Teams`, `DocumentRestore`)
 

@@ -23,17 +23,11 @@
   import UiIcon from '$lib/components/icons/UiIcon.svelte';
 
   let inspectedItems = $state<InspectedItem[]>([]);
-  let previewOverlayOpen = $state<boolean>(false);
-  let previewOverlayFile = $state<File | null>(null);
+  let previewFile = $state<File | null>(null);
 
   function openPreviewStudio(file?: File) {
-    previewOverlayFile = file ?? null;
-    previewOverlayOpen = true;
-  }
-
-  function closePreviewStudio() {
-    previewOverlayOpen = false;
-    previewOverlayFile = null;
+    previewFile = file ?? null;
+    navigation.openPreview();
   }
 
   // Diff Viewer Modal State
@@ -106,20 +100,15 @@
     />
   {/if}
 
-  {#if previewOverlayOpen}
-    <div class="preview-overlay" role="dialog" aria-modal="true" aria-label="Universal Preview Studio">
-      <div class="preview-overlay-inner">
-        <PreviewStudio initialFile={previewOverlayFile} onClose={closePreviewStudio} />
-      </div>
-    </div>
-  {/if}
-
   <WorkspaceSubTabs />
 
   {#if navigation.isPreviewActive}
     <PreviewStudio
-      initialFile={previewOverlayFile ?? inspectedItems[0]?.file ?? null}
-      onClose={() => navigation.closePreview()}
+      initialFile={previewFile ?? inspectedItems[0]?.file ?? null}
+      onClose={() => {
+        previewFile = null;
+        navigation.closePreview();
+      }}
     />
   {:else if navigation.activeStudioId === 'workspace'}
     <!-- Workspace / Home Studio View -->
@@ -262,8 +251,8 @@
           <StudioIcon id="pdf" size={32} color="var(--ff-primary)" />
         </div>
         <div class="studio-hero-text">
-          <h1 class="studio-hero-title">PDF Studio</h1>
-          <p class="studio-hero-desc">Merge multiple documents, split page ranges, rotate pages, compress font streams, and apply AES encryption.</p>
+          <h1 class="studio-hero-title">PDF &amp; Restore Studio</h1>
+          <p class="studio-hero-desc">Target-MB/DPI downsampling, drag-drop page reordering, true redaction, vector annotations, and 5-stage local scan restoration.</p>
         </div>
         <button
           type="button"
@@ -274,7 +263,7 @@
         </button>
       </div>
 
-      <PdfStudio />
+      <PdfStudio initialFiles={studioFiltered.visible} />
     </div>
   {:else if navigation.activeStudioId === 'workflows'}
     <!-- Dedicated Visual Workflow Canvas Studio View -->
@@ -300,7 +289,7 @@
         </div>
         <div class="studio-hero-text">
           <h1 class="studio-hero-title">Image Studio</h1>
-          <p class="studio-hero-desc">WebP/JPEG/PNG transcoding, quality &amp; SSIM targeting, aspect-preserving resize, and EXIF stripping inside Web Workers.</p>
+          <p class="studio-hero-desc">WebP/JPEG/PNG/AVIF transcoding, crop/rotate/redaction canvas, resize, EXIF strip, and Split-Curtain SSIM/PSNR diff.</p>
         </div>
         <button
           type="button"
@@ -347,7 +336,7 @@
         </div>
         <div class="studio-hero-text">
           <h1 class="studio-hero-title">Video Studio</h1>
-          <p class="studio-hero-desc">ISO Base Media &amp; WebM probe, playback preview, H.264/HEVC/VP9/AV1 CRF presets, remux/trim, and REST API offload.</p>
+          <p class="studio-hero-desc">Frame-accurate timeline scrubber, multi-segment cut/merge, crop/scale, SRT burn-in, GIF/WebP export, and CLI/API offload.</p>
         </div>
         <button
           type="button"
@@ -369,7 +358,7 @@
         </div>
         <div class="studio-hero-text">
           <h1 class="studio-hero-title">Audio Studio</h1>
-          <p class="studio-hero-desc">Offline Web Audio WAV loudness normalization (-14/-16/-23 LUFS), trim, playback preview, and FLAC/Opus/AAC/MP3 offload.</p>
+          <p class="studio-hero-desc">Interactive waveform trim &amp; fades, 10-band parametric EQ, adaptive voice denoise, EBU R128 LUFS normalization, and CLI offload.</p>
         </div>
         <button
           type="button"
@@ -744,25 +733,6 @@
     background: var(--ff-surface-card);
     border: 1px solid var(--ff-border);
     color: var(--ff-text-primary);
-  }
-
-  .preview-overlay {
-    position: fixed;
-    inset: 0;
-    z-index: 50;
-    background: rgba(2, 6, 23, 0.78);
-    backdrop-filter: blur(6px);
-    display: flex;
-    align-items: stretch;
-    justify-content: center;
-    padding: 20px;
-    overflow-y: auto;
-  }
-
-  .preview-overlay-inner {
-    width: min(1280px, 100%);
-    display: flex;
-    flex-direction: column;
   }
 
   .empty-filtered-note {
