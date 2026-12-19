@@ -105,97 +105,46 @@ The repository enforces a **strict 7-tier acyclic crate DAG (`L0`–`L6`)** with
 
 ---
 
-## 4. Pending Work & Honest Architectural Gaps
+## 4. What Shipped in Stages 13–19 (`v1.0.0-ga` → `v1.1.0`) vs. Future Optional Upgrades
 
-Audit of the live codebase reveals the following unfinished integrations and functional discrepancies:
+### Resolved Since Baseline (`bf3aec5` → `c877d20`)
+- ✅ **Desktop Action Routing & Persistent Settings (`14.2.1`–`14.2.3`):** `CliProcessFileFusionBridge.buildCliArgs` routes structured payloads for Image, Video, Audio, OCR, and Deep Inspect; `SettingsStudioView` persists to `config.toml` with live `runDoctor()` diagnostics.
+- ✅ **Inline Telemetry & `Workflows & Vault` Strip (`14.2.2`, `18.2.2`):** Added BLAKE3/entropy/spoof cards, repair grade cards, OCR copyable text panes, Vault telemetry strip, and 1-click **Open in Preview / Open Output Folder** completion cards.
+- ✅ **Web WASM Full Studio Parity (`15.1.1`–`15.2.3` `v1` + `15.1.1`–`15.2.2` `v2`):** Dedicated **Image** (crop/rotate/aspect/redaction/AVIF/Split-Curtain PSNR+SSIM), **Audio** (waveform trim/fades/10-band EQ/voice denoise/LUFS), **Video** (timeline scrubber/segments/crop/scale/SRT/GIF+WebP), **PDF & Restore** (worker `extractPdfPreview`, lazy 20-page batches, drag-drop reordering, true redaction, vector annotations, live Sauvola/layout Restore Workbench), **Archive & Repair** (`FFW1` AES-256-GCM), **Preview**, and **Activity** (OPFS downloads + pause/resume/retry + efficiency meters).
+- ✅ **In-Process FFI & Adaptive Mobile (`16.1.1`–`16.2.2` `v1`):** `crates/flutter-bridge` v2 async streams, Desktop `RustFfiFileFusionBridge` (`< 10 ms` call overhead), Android SAF + iOS `UIDocumentPickerViewController` channels, and `<600px` / `600–1199px` / `>=1200px` responsive breakpoints.
+- ✅ **Local 5-Stage Document Restoration (`16.1.1`–`16.2.2` `v2`):** Pure-Rust deskew (`<0.6°` residual), `O(W·H)` Sauvola shadow removal, 2× bilinear fallback, morphological Text/Table/Diagram/Photo segmentation, SVG run-length vectorization, non-binarizing 3×3 median photo denoise, Markdown assembly, and PDF/A-1b XMP generator.
+- ✅ **7 Core Workspaces, `36px` Global Intake Dock & Precision Command-Deck Theme (`18.1.1`–`18.2.1` `v2`):** Consolidated left rail on both Web and Flutter, pinned bottom Settings gear, `#080C14` 3-tier tonal Dark theme + Frost Light parity, specular top borders, and natural-language `Ctrl+K` intent parser (`"Compress PDF to 2MB"`).
+- ✅ **Offline Commercial Tiers & Multi-OS CI/CD (`18.1.1`, `19.1.1`, `18.2.1`–`18.2.3`):** `Core Free`, `RestoreAddon`, `Pro`, `Teams`, `Enterprise`, `Engine API`, standalone `DocumentRestore` module, and `.github/workflows/{ci.yml,release-artifacts.yml}` triggered by tag **`v1.1.0`**.
 
-1. **Direct Native FFI Linking (`flutter_rust_bridge` Runtime Binding):**
-   - `crates/flutter-bridge` compiles cleanly in Rust, but `apps/desktop` still spawns CLI subprocesses via `CliProcessFileFusionBridge` (`~50–150 ms` spawn overhead per item + external `.exe` dependency).
-   - **Critical Mobile Gap:** `apps/mobile/lib/main.dart` currently initializes `InMemoryFileFusionBridge()`, and `apps/mobile/lib/src/mobile_shell_host.dart` stages hardcoded sample `content://` URIs instead of real Android/iOS native SAF document pickers and compiled Rust FFI shared libraries (`libflutter_bridge.so` / `.xcframework`).
-2. **Incomplete Studio Action Routing in `CliProcessFileFusionBridge.buildCliArgs`:**
-   - In `packages/filefusion_ui/lib/src/studios/studio_views.dart`:
-     - `ImageStudioView` emits `'image_transcode_to_*'` (and carries `_scale` & `_autoOrient` state),
-     - `VideoStudioView` emits `'video_transcode'` (`_codec`, `_crf`, `_useHwAccel`),
-     - `AudioStudioView` emits `'audio_process'` (`_codec`, `_normalizeLoudness`),
-     - `OcrStudioView` emits `'ocr_extract'`,
-     - `IntelligenceStudioView` emits `'deep_inspect'`.
-   - In `apps/desktop/lib/src/cli_bridge.dart`, `buildCliArgs` currently handles `pdf_*`, `compress*`, `convert_to_*`, `create_archive_*`, `inspect_hex_entropy`, and `repair_*` — causing those 5 studios' action strings to **fall through to default `['compress', inputPath, '--profile', 'balanced', '--json']`** instead of running dedicated image transcode/resize (`--to`, scale), video/audio codec args, `pdf ocr`, or `inspect --json`!
-3. **Inline Result Telemetry Missing in Specialized Tool Studios:**
-   - `IntelligenceStudioView`, `RepairStudioView`, `OcrStudioView`, and `SettingsStudioView` currently show trigger buttons and generic status banners rather than rendering rich inspect hex/entropy/digest breakdowns, repair recoverability tables, OCR extracted text copy boxes, or live `Doctor` diagnostic matrices inline in the studio body.
-   - `SettingsStudioView` sliders/switches (`_threadPool`, `_memoryCapGb`, `_hwAccel`, `_strictLocalOnly`) only update ephemeral widget state and are not yet persisted to FileFusion's `config.toml` (`filefusion config`) or forwarded to `CliProcessFileFusionBridge`.
-4. **Overlapping `Jobs` and `History` Studios & Dual Persistence Stores:**
-   - `StudioRail` exposes both `Jobs` (`JobsStudioView`) and `History` (`HistoryStudioView`). Both read the same `FrbJobSummary` list (`job_history.json` on Desktop), whereas Rust `file-core` also specifies a SQLite WAL persistence table (`docs/CONTRACTS.md`) not yet surfaced to the UI.
-5. **Pixel-Accurate PDF Page Rendering (Bitmap Rasterization):**
-   - `PreviewStudioView` reliably renders clean Unicode text and embedded raster images across all pages (`lopdf`), which avoids native crashes across platforms. However, it reconstructs text cleanly onto Flutter cards rather than rasterizing exact vector curves, multi-column positioning, custom embedded fonts, and complex tables pixel-for-pixel.
-6. **Web App (`apps/web`) Feature Parity Behind Flutter (`12.2.2`–`12.2.6`):**
-   - `apps/web` implements real WASM flows for Home, Compress, Convert (Markup/Data), PDF, Workflows, Intelligence/OCR-clean, and Settings; however, `preview`, `jobs`, `image`, `video`, `audio`, `archive`, `repair`, and `history` routes do not yet carry dedicated full-featured studios matching Flutter's `PreviewStudioView` or `JobsStudioView`.
-7. **Tier 2 External Tool & Chromium Dependency for High-Fidelity Desktop Output:**
-   - Full HTML/CSS layout preservation during `EPUB -> PDF` conversion depends on headless `Chrome` / `Edge` / `Chromium` being present on the host (`--print-to-pdf`); pure-Rust `build_pdf_document` handles text/headings/basic images cleanly when no browser is installed, without full CSS Flexbox/Grid pagination.
-8. **Cross-OS Verification on Non-Windows Runners:**
-   - Latest Subphase `12.2.x` desktop/CLI tests were verified on Windows 11 x64 (`apps/mobile` tested under Flutter widget harness). Actual Android APK/physical device execution, macOS `arm64`, Linux Wayland/X11, and iOS runner tests need native host/CI runs.
+### Remaining Optional Native-Crate / Hardware Upgrades (Future `v1.2+`)
+1. **Drop-In Optional External Crates (currently zero-dep / `--locked` safe):**
+   - `rusqlite` behind `crates/job-manager/src/queue_store.rs` (currently crash-safe append-only `*.wal.jsonl` + atomic snapshot compaction).
+   - `ed25519-dalek` behind `LicenseSignatureVerifier` in `crates/file-core/src/license.rs` (currently constant-time keyed `BLAKE3` MAC).
+   - `ort` (ONNX Runtime) + optional local downloads for `uvdoc.onnx`, `realesrgan_x2.onnx`, `doclayout_yolo.onnx`, `rnnoise.onnx`, and `deepfilternet.onnx` (currently honest local-disk probes with deterministic pure-Rust fallbacks).
+   - `vtracer` full bezier spline tracing alongside `crates/ai-engine/src/reconstruct.rs` scanline SVG vectorizer.
+   - `hayro` or dynamic `pdfium` adapter for pixel-exact PDF bitmap rasterization alongside `extract_pdf_preview` searchable Unicode overlay.
+2. **Physical Device / Non-Windows Host Validation:**
+   - Release artifacts for macOS `arm64`, Linux `x64`, Android APK/AAB, and iOS unsigned IPA are built via `.github/workflows/release-artifacts.yml` on tag `v1.1.0` (`ANDROID_NDK_HOME`, Xcode, and VS C++ desktop workload are absent on this local Windows host).
+3. **Browser-Side Heavy Media Offload:**
+   - H.264/HEVC/VP9/AV1 transcoding, multi-segment FFmpeg concat, SRT burn-in, animated GIF/WebP encoding, and native AVIF fallback emit exact copyable CLI commands / optional REST API offload payloads when running in static browser mode.
 
 ---
 
-## 5. Scope of Functional Enhancements & Technical Optimizations
-
-### Priority 0 — High-Impact Quick Wins
-1. **Fix Action Mapping & Telemetry in `CliProcessFileFusionBridge` + `studio_views.dart`:**
-   - Pass structured action payloads (`image_transcode?to=webp&scale=0.5&orient=true`, `video_transcode?codec=av1&crf=28`, `audio_process?codec=opus&lufs=-14`, `pdf_ocr`, `inspect_hex_entropy`) so every studio button executes its exact Rust engine flags and parameters.
-   - Surface inline output cards inside `IntelligenceStudioView` (full SHA-256/BLAKE3, entropy meter gauge, magic-byte vs claimed ext check), `RepairStudioView` (recoverability grade + broken offsets), and `SettingsStudioView` (live `runDoctor()` badge table + persisted `config.toml` thread/RAM limits).
-2. **Merge `Jobs` & `History` Navigation Surface (or Differentiate Clearly):**
-   - Unify `Jobs` and `History` into a single **Jobs & History** hub (showing Active Queue at top + Searchable History below) to remove redundant left-rail items, freeing sidebar space.
-3. **Sync Preview Auto-Refresh & Output-Path Linking:**
-   - When a user modifies conversion options or deletes/moves a file on disk, revalidate file existence cleanly and offer a 1-click **"Open Output Folder / Open in Preview"** action from every studio completion card.
-
-### Priority 1 — Core Architecture & Performance Optimizations
-4. **Integrate Real In-Process `flutter_rust_bridge` v2 Bindings:**
-   - Wire `crates/flutter-bridge` directly into `apps/desktop` (zero CLI subprocess overhead) and `apps/mobile` (replacing `InMemoryFileFusionBridge` with real native Rust shared libraries + real Android SAF/iOS `file_picker` URIs).
-5. **True In-App PDF Visual Page Rasterization:**
-   - Add an optional/bundled permissively licensed rasterizer (`hayro` pure-Rust renderer or dynamically loaded `pdfium` / `mupdf` adapter behind `MOD-RULE-02`) to render pixel-exact PDF page bitmaps at zoomed DPI inside `PreviewStudioView` while keeping our searchable `extract_pdf_preview` Unicode text overlay for instant text selection and search!
-6. **Pure-Rust Rich EPUB/HTML Layout & CSS Engine:**
-   - Enhance `crates/conversion-core/src/office_epub.rs` so EPUB -> PDF and EPUB -> DOCX preserve CSS colors, font sizes, lists, blockquotes, margins, and multi-image flows natively in Rust even without headless Chrome/Edge or LibreOffice installed.
-7. **Streaming & Lazy Pagination for Massive Documents (`> 1,000` Pages):**
-   - Upgrade `filefusion pdf preview --json` to support `--page-range` / paginated streaming (e.g. fetching pages `1..=20` immediately in `< 100 ms` while buffering subsequent batches on scroll) and avoid loading full base64 image payloads into memory for 1,000-page PDFs at once.
-8. **WASM Feature Parity (`apps/web`):**
-   - Expose `extract_pdf_preview` + multi-format `Preview` and `Jobs` components inside `packages/filefusion_wasm` and `apps/web` so Web users get the same reader, target-MB/DPI PDF resizer, and Home guidance matrix.
-
----
-
-## 6. Scope of Visual & UX Enhancements and Optimizations
-
-### Layout, Information Architecture & Ergonomics
-1. **Compact Studio Headers & Consistent Toolbar Grammar:**
-   - Apply the same auto-minimal treatment used in `PreviewStudioView` across other studios (`Convert`, `Compress`, `PDF`, `Image`) — shrink or collapse the oversized `StudioHeader` card (`48x48` icon + `padding: 16`) on compact viewports so action controls and sliders fit cleanly without vertical scrolling on laptops (`1366x768` / `1280x720`).
-2. **Global Active Intake Dock (Persistent File Pill Bar):**
-   - Replace repetitive `StudioSourceFilesBar` containers with a sleek `36px` shared horizontal **Workspace Intake Pill Bar** right under `StudioAppBar` showing loaded files, total count, `+ Add Files`, and quick `Clear` across every studio consistently.
-3. **Interactive Before / After Visual Comparison Slider (`Split Diff View`):**
-   - For Image resizing/compression and PDF DPI downscaling, provide an interactive **draggable split-curtain viewer** (original left vs compressed right) alongside exact savings badges (`8.52 MB -> 1.31 MB (-84.6%)`, SSIM `0.984`) so users visually verify quality before accepting output.
-4. **Richer `PreviewStudioView` Reader Polish:**
-   - Replace generic placeholder icons in the PDF left thumbnail sidebar (`Icons.description_rounded`) with live miniature page thumbnails (or crisp structured page outline cards with heading previews & word counts).
-   - Add **`Ctrl+F` floating find bar** inside PDF, EPUB, and Word readers with **Next / Previous match jump & yellow highlights** (currently search filtering only filters plain-text lines).
-   - Add **keyboard page navigation** (`PageUp`/`PageDown`, `Left`/`Right`, `F11` / `Esc` to enter/exit `Hide Panels` Focus Mode).
-5. **Visual Design System Polish (`Light` & `Dark` Parity):**
-   - Add subtle **glassmorphism / tonal surface hierarchy** between navigation rail (`surfaceContainerLow`), main canvas (`background`), and elevated studio cards (`surface`) in both Dark and Light themes instead of uniform flat `1px` borders everywhere.
-   - Replace pure black `#000000` `onPrimary` over neon `#00F0FF` button contrast where needed with refined slate-950 (`#020617`) and softer hover/focus rings + animated state transitions (`AnimatedSwitcher` between studios and smooth hover elevations on Quick Route cards).
-   - Improve **responsive Adaptive Layout** (`NavigationRail` on tablet, clean bottom bar + drawer on narrow phone `< 600px`, multi-column inspector + preview split-pane on ultrawide monitors `>= 1600px`).
-
----
-
-## 7. Quick Reference: Key Entrypoints
+## 5. Quick Reference: Key Entrypoints (`v1.1.0`)
 
 | Component | Authoritative Path |
 | :--- | :--- |
 | Rust Core Workspace | [Cargo.toml](../Cargo.toml) |
-| Document & PDF Preview Engine | [crates/conversion-core/src/office_epub.rs](../crates/conversion-core/src/office_epub.rs) |
-| PDF Compression & DPI Engine | [crates/compression-pdf/src/optimizer.rs](../crates/compression-pdf/src/optimizer.rs) |
-| Job Manager Orchestrator | [crates/job-manager/src/lib.rs](../crates/job-manager/src/lib.rs) |
-| Native CLI Entrypoint | [apps/cli/src/main.rs](../apps/cli/src/main.rs) |
-| REST API Server | [apps/api/src/lib.rs](../apps/api/src/lib.rs) |
-| Desktop CLI Process Bridge | [apps/desktop/lib/src/cli_bridge.dart](../apps/desktop/lib/src/cli_bridge.dart) |
-| Desktop Shell Host & Toast | [apps/desktop/lib/src/desktop_shell_host.dart](../apps/desktop/lib/src/desktop_shell_host.dart) |
-| Responsive Shell & Home Hub | [packages/filefusion_ui/lib/src/shell/filefusion_shell.dart](../packages/filefusion_ui/lib/src/shell/filefusion_shell.dart) |
-| Integrated Multi-Format Preview | [packages/filefusion_ui/lib/src/studios/preview_studio_view.dart](../packages/filefusion_ui/lib/src/studios/preview_studio_view.dart) |
-| Jobs Queue & Studio Views | [packages/filefusion_ui/lib/src/studios/jobs_studio_view.dart](../packages/filefusion_ui/lib/src/studios/jobs_studio_view.dart) |
-| Design Tokens & Themes | [packages/filefusion_ui/lib/src/theme/color_palette.dart](../packages/filefusion_ui/lib/src/theme/color_palette.dart) |
-| Web Studio SPA | [apps/web/src/routes/+page.svelte](../apps/web/src/routes/+page.svelte) |
+| Offline Licensing & Tiers | [crates/file-core/src/license.rs](../crates/file-core/src/license.rs) |
+| Document Restoration Pipeline (Stages 1–5) | [crates/ai-engine/src/restoration.rs](../crates/ai-engine/src/restoration.rs), [layout.rs](../crates/ai-engine/src/layout.rs), [reconstruct.rs](../crates/ai-engine/src/reconstruct.rs) |
+| Audio DSP Enhancer (10-Band EQ / Denoise) | [crates/compression-audio/src/enhancer.rs](../crates/compression-audio/src/enhancer.rs) |
+| Video Edit Plan & Filtergraph | [crates/compression-video/src/edit_plan.rs](../crates/compression-video/src/edit_plan.rs) |
+| PDF Content Redaction & Annotations | [crates/compression-pdf/src/redact.rs](../crates/compression-pdf/src/redact.rs) |
+| Persistent WAL Queue & Efficiency Telemetry | [crates/job-manager/src/queue_store.rs](../crates/job-manager/src/queue_store.rs), [telemetry.rs](../crates/job-manager/src/telemetry.rs) |
+| WASM Worker Bridge & Image Transform | [packages/filefusion_wasm/src/worker.ts](../packages/filefusion_wasm/src/worker.ts) |
+| Web 7-Workspace Navigation & Dock | [apps/web/src/lib/navigation/studios.ts](../apps/web/src/lib/navigation/studios.ts), [GlobalIntakeDock.svelte](../apps/web/src/lib/components/navigation/GlobalIntakeDock.svelte) |
+| Web Media, PDF & Restore Studios | [ImageStudio.svelte](../apps/web/src/lib/components/studios/ImageStudio.svelte), [AudioStudio.svelte](../apps/web/src/lib/components/studios/AudioStudio.svelte), [VideoStudio.svelte](../apps/web/src/lib/components/studios/VideoStudio.svelte), [PdfStudio.svelte](../apps/web/src/lib/components/studios/PdfStudio.svelte), [RestoreWorkbench.svelte](../apps/web/src/lib/components/studios/RestoreWorkbench.svelte) |
+| Precision Command-Deck Theme & `Ctrl+K` | [theme.css](../apps/web/src/lib/theme/theme.css), [palette_actions.ts](../apps/web/src/lib/components/palette/palette_actions.ts), [color_palette.dart](../packages/filefusion_ui/lib/src/theme/color_palette.dart) |
+| Flutter Shared UI Kit & Parity Cards | [packages/filefusion_ui/lib/filefusion_ui.dart](../packages/filefusion_ui/lib/filefusion_ui.dart) |
 | Master Progress Ledger | [PROGRESS.md](PROGRESS.md) |
+| GitHub Actions Release Matrix | [.github/workflows/release-artifacts.yml](../.github/workflows/release-artifacts.yml) |
