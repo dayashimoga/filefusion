@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import '../bridge/frb_models.dart';
 import '../intake/inspection_card.dart';
 import '../theme/color_palette.dart';
@@ -1140,16 +1141,28 @@ class OcrStudioView extends StatelessWidget {
   const OcrStudioView({
     super.key,
     required this.inspectedFiles,
+    this.extractedText,
     this.onActionTriggered,
     this.onBrowseFiles,
+    this.onOpenPreview,
   });
 
   final List<FrbInspectionReport> inspectedFiles;
+  final String? extractedText;
   final ValueChanged<String>? onActionTriggered;
   final VoidCallback? onBrowseFiles;
+  final VoidCallback? onOpenPreview;
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    final primaryColor = theme.colorScheme.primary;
+    final cardBg = isDark ? FileFusionColors.darkSurfaceCard : FileFusionColors.lightSurfaceCard;
+    final borderCol = isDark ? FileFusionColors.darkBorder : FileFusionColors.lightBorder;
+    final textMuted = isDark ? FileFusionColors.darkTextSecondary : FileFusionColors.lightTextSecondary;
+    final hasText = extractedText != null && extractedText!.trim().isNotEmpty;
+
     return SingleChildScrollView(
       padding: const EdgeInsets.all(FileFusionSpacing.xl),
       child: Column(
@@ -1166,12 +1179,107 @@ class OcrStudioView extends StatelessWidget {
             onBrowseFiles: onBrowseFiles,
           ),
           const SizedBox(height: FileFusionSpacing.lg),
-          const Text('Language & Pre-Processing: English (eng), Auto-Deskew, Otsu Binarization'),
+          Wrap(
+            spacing: FileFusionSpacing.sm,
+            runSpacing: FileFusionSpacing.xs,
+            children: [
+              _TelemetryChip(label: 'Language: eng', icon: Icons.translate_rounded, color: primaryColor),
+              _TelemetryChip(label: 'Auto-Deskew', icon: Icons.crop_rotate_rounded, color: primaryColor),
+              _TelemetryChip(label: 'Otsu Binarization', icon: Icons.contrast_rounded, color: primaryColor),
+            ],
+          ),
           const SizedBox(height: FileFusionSpacing.md),
           ElevatedButton.icon(
             onPressed: () => onActionTriggered?.call('ocr_extract'),
             icon: const Icon(Icons.text_fields_rounded),
             label: const Text('Run OCR Text Extraction'),
+          ),
+          const SizedBox(height: FileFusionSpacing.lg),
+          Container(
+            padding: const EdgeInsets.all(FileFusionSpacing.md),
+            decoration: BoxDecoration(
+              color: cardBg,
+              borderRadius: FileFusionRadii.radiusMd,
+              border: Border.all(color: borderCol),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Wrap(
+                  alignment: WrapAlignment.spaceBetween,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: FileFusionSpacing.sm,
+                  runSpacing: FileFusionSpacing.xs,
+                  children: [
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(Icons.article_outlined, size: 16, color: primaryColor),
+                        const SizedBox(width: 6),
+                        Text(
+                          'Extracted Text Output',
+                          style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700),
+                        ),
+                      ],
+                    ),
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        OutlinedButton.icon(
+                          key: const Key('ocr_copy_text_btn'),
+                          onPressed: hasText
+                              ? () async {
+                                  await Clipboard.setData(ClipboardData(text: extractedText!));
+                                  if (context.mounted) {
+                                    ScaffoldMessenger.of(context).showSnackBar(
+                                      const SnackBar(content: Text('Extracted OCR text copied to clipboard.')),
+                                    );
+                                  }
+                                }
+                              : null,
+                          icon: const Icon(Icons.copy_rounded, size: 15),
+                          label: const Text('Copy Text'),
+                        ),
+                        if (onOpenPreview != null) ...[
+                          const SizedBox(width: FileFusionSpacing.xs),
+                          TextButton.icon(
+                            onPressed: onOpenPreview,
+                            icon: const Icon(Icons.preview_rounded, size: 15),
+                            label: const Text('Open Preview'),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ],
+                ),
+                const SizedBox(height: FileFusionSpacing.sm),
+                Container(
+                  constraints: const BoxConstraints(minHeight: 120, maxHeight: 320),
+                  padding: const EdgeInsets.all(FileFusionSpacing.md),
+                  decoration: BoxDecoration(
+                    color: isDark ? FileFusionColors.darkBackground : FileFusionColors.lightSurface,
+                    borderRadius: FileFusionRadii.radiusSm,
+                    border: Border.all(color: borderCol.withValues(alpha: 0.7)),
+                  ),
+                  child: SingleChildScrollView(
+                    child: hasText
+                        ? SelectableText(
+                            extractedText!,
+                            style: TextStyle(
+                              fontFamily: FileFusionTypography.fontFamilyMono,
+                              fontSize: 12.5,
+                              height: 1.5,
+                              color: isDark ? FileFusionColors.darkTextPrimary : FileFusionColors.lightTextPrimary,
+                            ),
+                          )
+                        : Text(
+                            'No OCR text extracted yet. Add a scanned PDF or image and click "Run OCR Text Extraction".',
+                            style: theme.textTheme.bodySmall?.copyWith(color: textMuted),
+                          ),
+                  ),
+                ),
+              ],
+            ),
           ),
         ],
       ),
@@ -1196,6 +1304,11 @@ class IntelligenceStudioView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    final primaryColor = theme.colorScheme.primary;
+    final textMuted = isDark ? FileFusionColors.darkTextSecondary : FileFusionColors.lightTextSecondary;
+
     return SingleChildScrollView(
       padding: const EdgeInsets.all(FileFusionSpacing.xl),
       child: Column(
@@ -1212,18 +1325,213 @@ class IntelligenceStudioView extends StatelessWidget {
             inspectedFiles: inspectedFiles,
             onBrowseFiles: onBrowseFiles,
           ),
-          const SizedBox(height: FileFusionSpacing.lg),
-          const Text('Engine: Pure Rust offline inspection with 0 cloud calls'),
           const SizedBox(height: FileFusionSpacing.md),
           ElevatedButton.icon(
             onPressed: () => onActionTriggered?.call('deep_inspect'),
             icon: const Icon(Icons.search_rounded),
             label: const Text('Run Deep Hex & Spoofing Audit'),
           ),
+          const SizedBox(height: FileFusionSpacing.lg),
+          if (inspectedFiles.isEmpty)
+            Container(
+              padding: const EdgeInsets.all(FileFusionSpacing.lg),
+              decoration: BoxDecoration(
+                color: isDark ? FileFusionColors.darkSurfaceCard : FileFusionColors.lightSurfaceCard,
+                borderRadius: FileFusionRadii.radiusMd,
+                border: Border.all(color: isDark ? FileFusionColors.darkBorder : FileFusionColors.lightBorder),
+              ),
+              child: Text(
+                'Load one or more files to inspect live BLAKE3 / SHA-256 digests, Shannon entropy, and extension spoofing status.',
+                style: theme.textTheme.bodySmall?.copyWith(color: textMuted),
+              ),
+            )
+          else
+            for (final report in inspectedFiles) ...[
+              _IntelligenceTelemetryCard(report: report),
+              const SizedBox(height: FileFusionSpacing.md),
+            ],
+          const SizedBox(height: FileFusionSpacing.xs),
+          Text(
+            'Engine: Pure Rust offline inspection with 0 cloud calls',
+            style: theme.textTheme.bodySmall?.copyWith(color: textMuted),
+          ),
+          const SizedBox(height: FileFusionSpacing.xs),
+          if (inspectedFiles.isNotEmpty)
+            Text(
+              'Showing real inspection telemetry for ${inspectedFiles.length} file(s)',
+              style: theme.textTheme.labelSmall?.copyWith(color: primaryColor),
+            ),
         ],
       ),
     );
   }
+}
+
+class _IntelligenceTelemetryCard extends StatelessWidget {
+  const _IntelligenceTelemetryCard({required this.report});
+
+  final FrbInspectionReport report;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    final cardBg = isDark ? FileFusionColors.darkSurfaceCard : FileFusionColors.lightSurfaceCard;
+    final borderCol = isDark ? FileFusionColors.darkBorder : FileFusionColors.lightBorder;
+    final successColor = isDark ? FileFusionColors.darkSuccess : FileFusionColors.lightSuccess;
+    final warningColor = isDark ? FileFusionColors.darkWarning : FileFusionColors.lightWarning;
+    final dangerColor = isDark ? FileFusionColors.darkDanger : FileFusionColors.lightDanger;
+    final textMuted = isDark ? FileFusionColors.darkTextSecondary : FileFusionColors.lightTextSecondary;
+
+    final fileName = report.path.split(RegExp(r'[/\\]')).last;
+    final entropyNormalized = (report.entropy / 8.0).clamp(0.0, 1.0);
+    final entropyColor = report.entropy >= 7.2
+        ? dangerColor
+        : report.entropy >= 5.0
+            ? warningColor
+            : successColor;
+    final entropyLabel = report.entropy >= 7.2
+        ? 'High density (encrypted / compressed)'
+        : report.entropy >= 5.0
+            ? 'Moderate density (structured / media)'
+            : 'Low density (text / compressible)';
+
+    return Container(
+      padding: const EdgeInsets.all(FileFusionSpacing.md),
+      decoration: BoxDecoration(
+        color: cardBg,
+        borderRadius: FileFusionRadii.radiusMd,
+        border: Border.all(color: report.isSpoofed ? dangerColor : borderCol),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: FileFusionSpacing.sm,
+            runSpacing: FileFusionSpacing.xs,
+            children: [
+              Text(fileName, style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700)),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+                decoration: BoxDecoration(
+                  color: (report.isSpoofed ? dangerColor : successColor).withValues(alpha: 0.14),
+                  borderRadius: FileFusionRadii.radiusPill,
+                  border: Border.all(color: (report.isSpoofed ? dangerColor : successColor).withValues(alpha: 0.5)),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      report.isSpoofed ? Icons.warning_amber_rounded : Icons.verified_user_rounded,
+                      size: 14,
+                      color: report.isSpoofed ? dangerColor : successColor,
+                    ),
+                    const SizedBox(width: 4),
+                    Text(
+                      report.isSpoofed
+                          ? 'Spoof Warning (.${report.actualExtension} ≠ .${report.detectedExtension})'
+                          : 'Verified (${(report.detectedExtension ?? report.format).toUpperCase()})',
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w700,
+                        color: report.isSpoofed ? dangerColor : successColor,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: FileFusionSpacing.sm),
+          Text(
+            'Shannon Entropy: ${report.entropy.toStringAsFixed(3)} / 8.000 bits/byte — $entropyLabel',
+            style: theme.textTheme.bodySmall?.copyWith(color: textMuted),
+          ),
+          const SizedBox(height: 6),
+          ClipRRect(
+            borderRadius: FileFusionRadii.radiusPill,
+            child: LinearProgressIndicator(
+              value: entropyNormalized,
+              minHeight: 8,
+              backgroundColor: borderCol.withValues(alpha: 0.45),
+              valueColor: AlwaysStoppedAnimation<Color>(entropyColor),
+            ),
+          ),
+          const SizedBox(height: FileFusionSpacing.md),
+          _DigestRow(label: 'BLAKE3', value: report.blake3),
+          const SizedBox(height: FileFusionSpacing.xs),
+          _DigestRow(label: 'SHA-256', value: report.sha256),
+        ],
+      ),
+    );
+  }
+}
+
+class _DigestRow extends StatelessWidget {
+  const _DigestRow({required this.label, required this.value});
+
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final textMuted = isDark ? FileFusionColors.darkTextSecondary : FileFusionColors.lightTextSecondary;
+
+    return Row(
+      children: [
+        SizedBox(
+          width: 64,
+          child: Text(label, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: textMuted)),
+        ),
+        Expanded(
+          child: SelectableText(
+            value.isEmpty ? 'pending' : value,
+            maxLines: 1,
+            style: TextStyle(
+              fontFamily: FileFusionTypography.fontFamilyMono,
+              fontSize: 11.5,
+              color: isDark ? FileFusionColors.darkTextPrimary : FileFusionColors.lightTextPrimary,
+            ),
+          ),
+        ),
+        IconButton(
+          icon: const Icon(Icons.copy_rounded, size: 15),
+          tooltip: 'Copy $label',
+          visualDensity: VisualDensity.compact,
+          onPressed: value.isEmpty
+              ? null
+              : () async {
+                  await Clipboard.setData(ClipboardData(text: value));
+                  if (context.mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(content: Text('$label digest copied.')),
+                    );
+                  }
+                },
+        ),
+      ],
+    );
+  }
+}
+
+/// Structured repair diagnosis telemetry displayed inside [RepairStudioView].
+class RepairDiagnosisCardData {
+  const RepairDiagnosisCardData({
+    required this.fileName,
+    required this.format,
+    required this.recoverabilityGrade,
+    required this.summary,
+    this.brokenOffsets = const [],
+  });
+
+  final String fileName;
+  final String format;
+  final String recoverabilityGrade;
+  final String summary;
+  final List<String> brokenOffsets;
 }
 
 // ============================================================================
@@ -1233,16 +1541,24 @@ class RepairStudioView extends StatelessWidget {
   const RepairStudioView({
     super.key,
     required this.inspectedFiles,
+    this.diagnostics = const [],
     this.onActionTriggered,
     this.onBrowseFiles,
   });
 
   final List<FrbInspectionReport> inspectedFiles;
+  final List<RepairDiagnosisCardData> diagnostics;
   final ValueChanged<String>? onActionTriggered;
   final VoidCallback? onBrowseFiles;
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    final cardBg = isDark ? FileFusionColors.darkSurfaceCard : FileFusionColors.lightSurfaceCard;
+    final borderCol = isDark ? FileFusionColors.darkBorder : FileFusionColors.lightBorder;
+    final textMuted = isDark ? FileFusionColors.darkTextSecondary : FileFusionColors.lightTextSecondary;
+
     return SingleChildScrollView(
       padding: const EdgeInsets.all(FileFusionSpacing.xl),
       child: Column(
@@ -1259,14 +1575,173 @@ class RepairStudioView extends StatelessWidget {
             inspectedFiles: inspectedFiles,
             onBrowseFiles: onBrowseFiles,
           ),
-          const SizedBox(height: FileFusionSpacing.lg),
-          const Text('Mode: Atomic staging — repairs are written to non-destructive target copies'),
           const SizedBox(height: FileFusionSpacing.md),
           ElevatedButton.icon(
             onPressed: () => onActionTriggered?.call('repair_files'),
             icon: const Icon(Icons.handyman_rounded),
             label: const Text('Analyze & Repair Damaged Files'),
           ),
+          const SizedBox(height: FileFusionSpacing.lg),
+          if (diagnostics.isNotEmpty)
+            for (final diag in diagnostics) ...[
+              _RepairTelemetryCard(data: diag),
+              const SizedBox(height: FileFusionSpacing.md),
+            ]
+          else if (inspectedFiles.isNotEmpty)
+            for (final f in inspectedFiles) ...[
+              _RepairTelemetryCard(
+                data: RepairDiagnosisCardData(
+                  fileName: f.path.split(RegExp(r'[/\\]')).last,
+                  format: f.format.toUpperCase(),
+                  recoverabilityGrade: 'Pending Deep Scan',
+                  summary: 'Click "Analyze & Repair Damaged Files" to scan structural headers and offsets.',
+                ),
+              ),
+              const SizedBox(height: FileFusionSpacing.md),
+            ]
+          else
+            Container(
+              padding: const EdgeInsets.all(FileFusionSpacing.lg),
+              decoration: BoxDecoration(
+                color: cardBg,
+                borderRadius: FileFusionRadii.radiusMd,
+                border: Border.all(color: borderCol),
+              ),
+              child: Text(
+                'Load a ZIP, PDF, or media container to inspect recoverability grade and broken byte offsets.',
+                style: theme.textTheme.bodySmall?.copyWith(color: textMuted),
+              ),
+            ),
+          const SizedBox(height: FileFusionSpacing.xs),
+          Text(
+            'Mode: Atomic staging — repairs are written to non-destructive target copies',
+            style: theme.textTheme.bodySmall?.copyWith(color: textMuted),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _RepairTelemetryCard extends StatelessWidget {
+  const _RepairTelemetryCard({required this.data});
+
+  final RepairDiagnosisCardData data;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    final cardBg = isDark ? FileFusionColors.darkSurfaceCard : FileFusionColors.lightSurfaceCard;
+    final borderCol = isDark ? FileFusionColors.darkBorder : FileFusionColors.lightBorder;
+    final successColor = isDark ? FileFusionColors.darkSuccess : FileFusionColors.lightSuccess;
+    final warningColor = isDark ? FileFusionColors.darkWarning : FileFusionColors.lightWarning;
+    final dangerColor = isDark ? FileFusionColors.darkDanger : FileFusionColors.lightDanger;
+    final textMuted = isDark ? FileFusionColors.darkTextSecondary : FileFusionColors.lightTextSecondary;
+
+    final gradeLower = data.recoverabilityGrade.toLowerCase();
+    final gradeColor = gradeLower.contains('healthy')
+        ? successColor
+        : gradeLower.contains('unrecoverable')
+            ? dangerColor
+            : warningColor;
+
+    return Container(
+      padding: const EdgeInsets.all(FileFusionSpacing.md),
+      decoration: BoxDecoration(
+        color: cardBg,
+        borderRadius: FileFusionRadii.radiusMd,
+        border: Border.all(color: borderCol),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: FileFusionSpacing.sm,
+            runSpacing: FileFusionSpacing.xs,
+            children: [
+              Text(
+                '${data.fileName} (${data.format})',
+                style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+                decoration: BoxDecoration(
+                  color: gradeColor.withValues(alpha: 0.14),
+                  borderRadius: FileFusionRadii.radiusPill,
+                  border: Border.all(color: gradeColor.withValues(alpha: 0.5)),
+                ),
+                child: Text(
+                  'Grade: ${data.recoverabilityGrade}',
+                  style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: gradeColor),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: FileFusionSpacing.xs),
+          Text(data.summary, style: theme.textTheme.bodySmall?.copyWith(color: textMuted)),
+          if (data.brokenOffsets.isNotEmpty) ...[
+            const SizedBox(height: FileFusionSpacing.sm),
+            Text(
+              'Broken Offsets (${data.brokenOffsets.length})',
+              style: theme.textTheme.labelSmall?.copyWith(fontWeight: FontWeight.w700),
+            ),
+            const SizedBox(height: 6),
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: [
+                for (final offset in data.brokenOffsets)
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                    decoration: BoxDecoration(
+                      color: dangerColor.withValues(alpha: 0.12),
+                      borderRadius: FileFusionRadii.radiusXs,
+                      border: Border.all(color: dangerColor.withValues(alpha: 0.4)),
+                    ),
+                    child: Text(
+                      offset,
+                      style: TextStyle(
+                        fontFamily: FileFusionTypography.fontFamilyMono,
+                        fontSize: 11,
+                        fontWeight: FontWeight.w600,
+                        color: dangerColor,
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _TelemetryChip extends StatelessWidget {
+  const _TelemetryChip({required this.label, required this.icon, required this.color});
+
+  final String label;
+  final IconData icon;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.10),
+        borderRadius: FileFusionRadii.radiusPill,
+        border: Border.all(color: color.withValues(alpha: 0.35)),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 13, color: color),
+          const SizedBox(width: 5),
+          Text(label, style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: color)),
         ],
       ),
     );
