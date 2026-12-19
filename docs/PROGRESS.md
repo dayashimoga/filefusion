@@ -8,9 +8,9 @@
 ## Current Active Subphase
 
 - **Stage:** Stage 20 (`v1.2.0`) — Live UI Wiring, Document Suite, Scanner & Batch Completion
-- **Phase:** Phase 20.1 — Live Router Audit, 7-Workspace Wiring & Version Sync
-- **Subphase:** `20.1.2` — Automated Live UI-Route Smoke Test (`apps/web/tests/routes.smoke.spec.ts`) verifying all 7 workspaces + Settings, live component mounts, `v1.2.0` bundle integrity, and zero stale `v0.1.0`/`v1.0` rail tags
-- **Status:** `[x] Completed` (Phase 20.1 Complete — Awaiting user approval to proceed to `20.2.1`)
+- **Phase:** Phase 20.2 — Universal Document Reader & Bidirectional Document Conversion
+- **Subphase:** `20.2.1` — Wire & upgrade Document Reader (`Preview`) workspace in `apps/web` (PDF thumbnails/zoom/`Ctrl+F`, EPUB TOC/themes/font scale, Word `DOCX`/`ODT` headings & tables, Markdown/Notes `.md`/`.txt`/`.rtf` split-view quick edit, Images)
+- **Status:** `[x] Completed` (Awaiting user approval to proceed to `20.2.2`)
 
 ---
 
@@ -80,8 +80,8 @@ Prior Stages 13–18 (`9661dc1..b183d4d`) are complete and pushed to `origin/mai
 | Subphase | Title | Owner | Status | Token Cap | Actual Tokens | Commit SHA | Verification Gate |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
 | **`20.1.1`** | Live router audit, 7-workspace wiring, `GlobalIntakeDock`, `v1.2.0` badge, `favicon.svg`, restart preview server | `@web-wasm` + `@ui-ux-systems` | `[x] Completed` | `24k` | `~18.5k` | `7706b65` | `svelte-check` 0 errors/0 warnings · `web` 21/21 (93/93) & build PASS · `STALE_COUNT=0` · fresh preview live on `:4173` |
-| **`20.1.2`** | Automated Live UI-Route Smoke Test (`apps/web/tests/routes.smoke.spec.ts`) | `@devops-qa` + `@web-wasm` | `[x] Completed` | `16k` | `~11.5k` | *This commit* | `svelte-check` 0 errors/0 warnings · `smoke:routes` 3/3 · `web` 22/22 (96/96) PASS |
-| **`20.2.1`** | Wire & upgrade **Document Reader (`Preview`)** workspace (PDF, EPUB, DOCX/ODT, MD/Notes split-edit, Images) | `@web-wasm` + `@ui-ux-systems` | `[ ] Pending` | `34k` | — | — | Pending |
+| **`20.1.2`** | Automated Live UI-Route Smoke Test (`apps/web/tests/routes.smoke.spec.ts`) | `@devops-qa` + `@web-wasm` | `[x] Completed` | `16k` | `~11.5k` | `0f80a54` | `svelte-check` 0 errors/0 warnings · `smoke:routes` 3/3 · `web` 22/22 (96/96) PASS |
+| **`20.2.1`** | Wire & upgrade **Document Reader (`Preview`)** workspace (PDF, EPUB, DOCX/ODT, MD/Notes split-edit, Images) | `@web-wasm` + `@ui-ux-systems` | `[x] Completed` | `34k` | `~25.0k` | *This commit* | `svelte-check` 0 errors/0 warnings · `vite build` PASS · `web` 22/22 (97/97 incl. `smoke:routes`) PASS |
 | **`20.2.2`** | Expose `conversion-core` bidirectional **PDF ↔ EPUB/DOCX/ODT/MD/HTML/TXT** in WASM + live **Convert Document** tab | `@rust-core` + `@web-wasm` | `[ ] Pending` | `34k` | — | — | Pending |
 | **`20.3.1`** | 2D perspective homography, curved/tilted region rectification & adaptive clarity in `ai-engine` + WASM | `@ml-vision` + `@rust-core` | `[ ] Pending` | `44k` | — | — | Pending |
 | **`20.3.2`** | **Intelligent Document Scanner** UI (file/batch + camera capture + 4-corner draggable handles + Split-Curtain) | `@ui-ux-systems` + `@web-wasm` | `[ ] Pending` | `34k` | — | — | Pending |
@@ -96,6 +96,18 @@ Prior Stages 13–18 (`9661dc1..b183d4d`) are complete and pushed to `origin/mai
 ---
 
 ## Subphase Execution Log
+
+### Subphase 20.2.1 — Universal Document Reader (`Preview`) Upgrade (`apps/web`)
+
+| **Field** | **Detail** |
+| :--- | :--- |
+| **Stage / Phase / Subphase** | Stage 20 (`v1.2.0`) · Phase 20.2 · `20.2.1` |
+| **Owner Agent** | `@web-wasm` + `@ui-ux-systems` |
+| **Status** | `[x] Completed` |
+| **Budget (Est. / Cap)** | `~25.0k / 34k tokens` · `~4 min / 45 min` |
+| **Files Changed** | `apps/web/src/lib/components/studios/{preview_ops.ts,preview_ops.test.ts,PreviewStudio.svelte}`, `docs/PROGRESS.md` |
+| **Verification Output** | `pnpm --dir apps/web check`: PASS (`0 errors, 0 warnings`). `pnpm --dir apps/web build`: PASS. `pnpm --dir apps/web test`: PASS (`22/22` files, `97/97` tests incl. `routes.smoke.spec.ts` `3/3`). |
+| **Commit Reference** | Committed on `main` (see `git log -n 1 --grep=stage-20.2.1`) |
 
 ### Subphase 20.1.2 — Automated Live UI-Route Smoke Test (`apps/web/tests/routes.smoke.spec.ts`)
 

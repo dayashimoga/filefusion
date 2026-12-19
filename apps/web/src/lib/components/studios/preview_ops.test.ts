@@ -3,9 +3,12 @@ import {
   classifyPreviewKind,
   computeTextStats,
   extractEpubChapters,
+  extractWordDocument,
   filterJobs,
+  renderMarkdownSafeHtml,
   sanitizePreviewHtml,
-  stripHtmlToText
+  stripHtmlToText,
+  stripRtfToText
 } from './preview_ops';
 
 function buildStoredZip(name: string, content: string): ArrayBuffer {
@@ -52,6 +55,31 @@ describe('preview_ops', () => {
     expect(chapters[0].title).toBe('Chapter One');
     expect(chapters[0].text).toContain('Continuous reader text.');
     expect(computeTextStats(chapters[0].text).words).toBeGreaterThanOrEqual(4);
+  });
+
+  it('parses DOCX headings/tables, renders safe Markdown, and strips RTF notes', async () => {
+    expect(classifyPreviewKind('contract.docx').kind).toBe('word');
+    expect(classifyPreviewKind('draft.odt').kind).toBe('word');
+    expect(classifyPreviewKind('memo.rtf').kind).toBe('markup');
+
+    const docxXml =
+      '<w:document><w:body>' +
+      '<w:p><w:pStyle w:val="Heading1"/><w:r><w:t>Quarterly Report</w:t></w:r></w:p>' +
+      '<w:p><w:r><w:t>Executive summary text.</w:t></w:r></w:p>' +
+      '<w:tbl><w:tr><w:tc><w:p><w:r><w:t>Q1</w:t></w:r></w:p></w:tc><w:tc><w:p><w:r><w:t>42%</w:t></w:r></w:p></w:tc></w:tr></w:tbl>' +
+      '</w:body></w:document>';
+    const docx = buildStoredZip('word/document.xml', docxXml);
+    const blocks = await extractWordDocument(docx, 'docx');
+    expect(blocks).toHaveLength(3);
+    expect(blocks[0]).toEqual({ type: 'heading', text: 'Quarterly Report' });
+    expect(blocks[1]).toEqual({ type: 'paragraph', text: 'Executive summary text.' });
+    expect(blocks[2]).toEqual({ type: 'table', rows: [['Q1', '42%']] });
+
+    const safeMd = renderMarkdownSafeHtml('# Hello\n<script>x</script>\n**bold**');
+    expect(safeMd).toContain('<h1>Hello</h1>');
+    expect(safeMd).not.toContain('<script>');
+    expect(safeMd).toContain('<strong>bold</strong>');
+    expect(stripRtfToText('{\\rtf1 Hello\\par World}')).toBe('Hello\n World');
   });
 
   it('filters jobs by query and status bucket', () => {

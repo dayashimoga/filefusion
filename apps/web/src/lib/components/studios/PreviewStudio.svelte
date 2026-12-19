@@ -1,10 +1,11 @@
 <!--
   @file PreviewStudio.svelte
-  Universal Offline Preview & Reader Studio (`15.2.3`):
-  - Full-document PDF preview via WASM Worker (`extractPdfPreview`) + native browser iframe toggle
-  - Continuous scrollable EPUB reader (`extractEpubChapters`) with Dark/Sepia/Light & font controls
-  - Zoomable image viewer, HTML5 audio/video playback, full-text markup viewer with sandboxed HTML mode
-  - Explicit Browse/Select File prompt (never errors on missing file) + Focus Mode toggle
+  Universal Offline Document Reader & Preview Studio (`20.2.1`):
+  - PDF: native iframe + extracted text view w/ page thumbnail sidebar, zoom (60-180%), & Ctrl+F search
+  - EPUB: chapter TOC sidebar, continuous reader, Dark/Sepia/Light themes & font scaling
+  - Word (`DOCX` / `ODT`): formatted headings, paragraphs & tables extracted in-browser
+  - Markdown / Notes (`.md`, `.txt`, `.rtf`): split-view rendered + quick-edit notes mode w/ download
+  - Images (zoom), Audio & Video playback, Focus Mode, explicit Browse/Select File prompt
 -->
 <script lang="ts">
   import { onDestroy } from 'svelte';
@@ -16,9 +17,13 @@
     classifyPreviewKind,
     computeTextStats,
     extractEpubChapters,
+    extractWordDocument,
+    renderMarkdownSafeHtml,
     sanitizePreviewHtml,
+    stripRtfToText,
     type EpubChapter,
-    type PreviewKind
+    type PreviewKind,
+    type WordBlock
   } from './preview_ops';
 
   interface Props {
@@ -34,6 +39,7 @@
   let objectUrl = $state<string | null>(null);
   let previewKind = $state<PreviewKind>('unknown');
   let kindLabel = $state<string>('');
+  let extension = $state<string>('');
   let isLoading = $state<boolean>(false);
   let errorMessage = $state<string | null>(null);
 
@@ -42,17 +48,24 @@
   let readerTheme = $state<'dark' | 'sepia' | 'light'>('dark');
   let fontSizePx = $state<number>(15);
   let searchQuery = $state<string>('');
+  let searchInputEl = $state<HTMLInputElement | null>(null);
 
   // PDF state
   let pdfPayload = $state<WasmPdfPreviewPayload | null>(null);
   let pdfViewMode = $state<'native' | 'text'>('native');
+  let pdfZoomPct = $state<number>(100);
+  let activePdfPage = $state<number>(1);
 
   // EPUB state
   let epubChapters = $state<EpubChapter[]>([]);
+  let activeChapterId = $state<string>('');
 
-  // Text / Markup state
+  // Word DOCX/ODT state
+  let wordBlocks = $state<WordBlock[]>([]);
+
+  // Text / Markdown / Notes state
   let textContent = $state<string>('');
-  let markupViewMode = $state<'source' | 'rendered'>('source');
+  let markupViewMode = $state<'split' | 'source' | 'rendered'>('split');
 
   // Image state
   let imageZoom = $state<number>(100);
@@ -75,14 +88,19 @@
     errorMessage = null;
     pdfPayload = null;
     epubChapters = [];
+    wordBlocks = [];
     textContent = '';
     searchQuery = '';
     imageZoom = 100;
+    pdfZoomPct = 100;
+    activePdfPage = 1;
+    activeChapterId = '';
     isLoading = true;
 
     const classification = classifyPreviewKind(file.name, file.type);
     previewKind = classification.kind;
     kindLabel = classification.label;
+    extension = classification.extension;
 
     try {
       if (classification.kind === 'pdf') {
@@ -91,8 +109,14 @@
       } else if (classification.kind === 'epub') {
         const buffer = await file.arrayBuffer();
         epubChapters = await extractEpubChapters(buffer);
+        activeChapterId = epubChapters[0]?.id ?? '';
+      } else if (classification.kind === 'word') {
+        const buffer = await file.arrayBuffer();
+        wordBlocks = await extractWordDocument(buffer, classification.extension);
       } else if (classification.kind === 'markup') {
-        textContent = await file.text();
+        const raw = await file.text();
+        textContent = classification.extension === 'rtf' ? stripRtfToText(raw) : raw;
+        markupViewMode = isMarkdownFile(file.name) ? 'split' : 'source';
       }
     } catch (err) {
       errorMessage = err instanceof Error ? err.message : String(err);
@@ -101,10 +125,45 @@
     }
   }
 
+  function isMarkdownFile(name: string): boolean {
+    return /\.(md|markdown|txt|rtf)$/i.test(name);
+  }
+
   function handleSelected(items: InspectedItem[]) {
     if (items.length > 0) {
       void loadPreviewFile(items[0].file);
     }
+  }
+
+  function handleWindowKeydown(e: KeyboardEvent) {
+    if (previewKind === 'pdf' && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'f') {
+      e.preventDefault();
+      pdfViewMode = 'text';
+      queueMicrotask(() => searchInputEl?.focus());
+    }
+  }
+
+  function jumpToPdfPage(pageNum: number) {
+    activePdfPage = pageNum;
+    const el = document.getElementById(`ff-pdf-page-${pageNum}`);
+    el?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
+  function jumpToChapter(id: string) {
+    activeChapterId = id;
+    const el = document.getElementById(`ff-epub-${id}`);
+    el?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
+  function downloadEditedNote() {
+    if (!activeFile) return;
+    const blob = new Blob([textContent], { type: 'text/plain;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = activeFile.name.endsWith('.rtf') ? activeFile.name.replace(/\.rtf$/i, '_notes.txt') : activeFile.name;
+    a.click();
+    URL.revokeObjectURL(url);
   }
 
   const textStats = $derived(computeTextStats(textContent));
@@ -114,13 +173,14 @@
     if (!q) return pdfPayload.pages;
     return pdfPayload.pages.filter((p) => p.text.toLowerCase().includes(q));
   });
-  const isRenderableMarkup = $derived(
-    activeFile ? /\.(html|htm)$/i.test(activeFile.name) : false
-  );
+  const isHtmlMarkup = $derived(activeFile ? /\.(html|htm)$/i.test(activeFile.name) : false);
+  const isNotesMarkup = $derived(activeFile ? isMarkdownFile(activeFile.name) : false);
   const safeRenderedHtml = $derived(
-    isRenderableMarkup ? sanitizePreviewHtml(textContent) : ''
+    isHtmlMarkup ? sanitizePreviewHtml(textContent) : isNotesMarkup ? renderMarkdownSafeHtml(textContent) : ''
   );
 </script>
+
+<svelte:window onkeydown={handleWindowKeydown} />
 
 <div class="preview-studio" class:focus={focusMode}>
   <header class="preview-toolbar">
@@ -132,44 +192,26 @@
         </button>
       {/if}
       <div class="tb-title-group">
-        <strong class="tb-title">{activeFile ? activeFile.name : 'Universal Preview & Reader'}</strong>
+        <strong class="tb-title">{activeFile ? activeFile.name : 'Document Reader & Preview'}</strong>
         <span class="tb-sub">
           {#if activeFile}
             {kindLabel} &bull; {formatBytes(activeFile.size)}
           {:else}
-            Select any PDF, EPUB, Image, Audio, Video, or Markup file to inspect offline
+            Open PDF, EPUB, Word (DOCX/ODT), Markdown/Notes (MD/TXT/RTF), Images, Audio, or Video offline
           {/if}
         </span>
       </div>
     </div>
 
     <div class="tb-right">
-      {#if previewKind === 'epub' || (previewKind === 'pdf' && pdfViewMode === 'text') || previewKind === 'markup'}
+      {#if previewKind === 'epub' || previewKind === 'word' || (previewKind === 'pdf' && pdfViewMode === 'text') || previewKind === 'markup'}
         <button type="button" class="tb-btn" onclick={() => (fontSizePx = Math.max(12, fontSizePx - 1))}>A-</button>
         <span class="tb-metric">{fontSizePx}px</span>
         <button type="button" class="tb-btn" onclick={() => (fontSizePx = Math.min(24, fontSizePx + 1))}>A+</button>
         <div class="theme-dots" role="group" aria-label="Reader theme">
-          <button
-            type="button"
-            class="dot dark"
-            class:active={readerTheme === 'dark'}
-            title="Dark Reader"
-            onclick={() => (readerTheme = 'dark')}
-          ></button>
-          <button
-            type="button"
-            class="dot sepia"
-            class:active={readerTheme === 'sepia'}
-            title="Sepia Reader"
-            onclick={() => (readerTheme = 'sepia')}
-          ></button>
-          <button
-            type="button"
-            class="dot light"
-            class:active={readerTheme === 'light'}
-            title="Light Reader"
-            onclick={() => (readerTheme = 'light')}
-          ></button>
+          <button type="button" class="dot dark" class:active={readerTheme === 'dark'} title="Dark Reader" onclick={() => (readerTheme = 'dark')}></button>
+          <button type="button" class="dot sepia" class:active={readerTheme === 'sepia'} title="Sepia Reader" onclick={() => (readerTheme = 'sepia')}></button>
+          <button type="button" class="dot light" class:active={readerTheme === 'light'} title="Light Reader" onclick={() => (readerTheme = 'light')}></button>
         </div>
       {/if}
 
@@ -186,6 +228,7 @@
             activeFile = null;
             pdfPayload = null;
             epubChapters = [];
+            wordBlocks = [];
             textContent = '';
           }}
         >
@@ -199,7 +242,7 @@
     <div class="empty-picker">
       <FileDropZone onFilesInspected={handleSelected} />
       <p class="picker-hint">
-        Supports PDF (native + extracted text search), EPUB (continuous scrollable chapters), Images (zoom), Audio/Video playback, and full Markup/Text files.
+        Supports PDF (page thumbnails + zoom + Ctrl+F), EPUB (chapter TOC + themes), Word DOCX/ODT (headings &amp; tables), Markdown/Notes (split-view quick edit), Images, and Media.
       </p>
     </div>
   {:else if isLoading}
@@ -212,70 +255,128 @@
   {:else if previewKind === 'pdf'}
     <div class="sub-bar">
       <div class="mode-switch">
-        <button
-          type="button"
-          class="chip"
-          class:active={pdfViewMode === 'native'}
-          onclick={() => (pdfViewMode = 'native')}
-        >
+        <button type="button" class="chip" class:active={pdfViewMode === 'native'} onclick={() => (pdfViewMode = 'native')}>
           Native PDF View
         </button>
-        <button
-          type="button"
-          class="chip"
-          class:active={pdfViewMode === 'text'}
-          onclick={() => (pdfViewMode = 'text')}
-        >
-          Extracted Text ({pdfPayload?.pages.length ?? 0} / {pdfPayload?.totalPages ?? 0} pages)
+        <button type="button" class="chip" class:active={pdfViewMode === 'text'} onclick={() => (pdfViewMode = 'text')}>
+          Extracted Text &amp; Thumbs ({pdfPayload?.pages.length ?? 0}/{pdfPayload?.totalPages ?? 0})
         </button>
       </div>
-      {#if pdfPayload}
+      {#if pdfViewMode === 'text'}
+        <div class="mode-switch">
+          <button type="button" class="chip" onclick={() => (pdfZoomPct = Math.max(60, pdfZoomPct - 15))}>-</button>
+          <span class="meta-inline">{pdfZoomPct}%</span>
+          <button type="button" class="chip" onclick={() => (pdfZoomPct = Math.min(180, pdfZoomPct + 15))}>+</button>
+          <input
+            bind:this={searchInputEl}
+            type="search"
+            class="search-input"
+            placeholder="Ctrl+F search pages..."
+            bind:value={searchQuery}
+          />
+          {#if searchQuery.trim()}
+            <span class="meta-inline">{filteredPdfPages.length} match(es)</span>
+          {/if}
+        </div>
+      {:else if pdfPayload}
         <span class="meta-inline">
           PDF {pdfPayload.pdfVersion} &bull; {pdfPayload.totalPages} pages &bull; {pdfPayload.imageCount} images
-          {pdfPayload.isLinearized ? ' • Linearized' : ''}
-          {pdfPayload.isEncrypted ? ' • Encrypted' : ''}
         </span>
-      {/if}
-      {#if pdfViewMode === 'text'}
-        <input
-          type="search"
-          class="search-input"
-          placeholder="Filter extracted pages..."
-          bind:value={searchQuery}
-        />
       {/if}
     </div>
 
     {#if pdfViewMode === 'native' && objectUrl}
       <iframe src={objectUrl} title={`PDF preview of ${activeFile.name}`} class="native-frame"></iframe>
     {:else}
-      <div class={`reader-scroll ${readerTheme}`} style:font-size={`${fontSizePx}px`}>
-        {#if filteredPdfPages.length === 0}
-          <p class="muted-empty">No readable text pages extracted (scanned image PDF or empty filter).</p>
-        {:else}
-          {#each filteredPdfPages as page (page.pageNumber)}
-            <article class="doc-page">
-              <div class="page-marker">Page {page.pageNumber}</div>
-              <pre class="page-text">{page.text}</pre>
-            </article>
+      <div class="reader-with-rail">
+        <aside class="outline-rail" aria-label="PDF page thumbnails">
+          {#each filteredPdfPages as pg (pg.pageNumber)}
+            <button
+              type="button"
+              class="thumb-item"
+              class:active={activePdfPage === pg.pageNumber}
+              onclick={() => jumpToPdfPage(pg.pageNumber)}
+            >
+              <strong>Page {pg.pageNumber}</strong>
+              <small>{pg.text.slice(0, 44)}</small>
+            </button>
           {/each}
-        {/if}
+        </aside>
+        <div class={`reader-scroll ${readerTheme}`} style:font-size={`${(fontSizePx * pdfZoomPct) / 100}px`}>
+          {#if filteredPdfPages.length === 0}
+            <p class="muted-empty">No readable text pages matched.</p>
+          {:else}
+            {#each filteredPdfPages as page (page.pageNumber)}
+              <article id={`ff-pdf-page-${page.pageNumber}`} class="doc-page">
+                <div class="page-marker">Page {page.pageNumber}</div>
+                <pre class="page-text">{page.text}</pre>
+              </article>
+            {/each}
+          {/if}
+        </div>
       </div>
     {/if}
   {:else if previewKind === 'epub'}
     <div class="sub-bar">
-      <span class="meta-inline">Continuous Reader &bull; {epubChapters.length} chapter(s) decoded</span>
+      <span class="meta-inline">EPUB Reader &bull; {epubChapters.length} chapter(s) decoded</span>
+    </div>
+    <div class="reader-with-rail">
+      <aside class="outline-rail" aria-label="EPUB chapter table of contents">
+        {#each epubChapters as ch (ch.id)}
+          <button
+            type="button"
+            class="thumb-item"
+            class:active={activeChapterId === ch.id}
+            onclick={() => jumpToChapter(ch.id)}
+          >
+            <strong>{ch.title}</strong>
+          </button>
+        {/each}
+      </aside>
+      <div class={`reader-scroll ${readerTheme}`} style:font-size={`${fontSizePx}px`}>
+        {#if epubChapters.length === 0}
+          <p class="muted-empty">No readable XHTML chapters detected inside this EPUB package.</p>
+        {:else}
+          {#each epubChapters as chapter (chapter.id)}
+            <article id={`ff-epub-${chapter.id}`} class="doc-page epub-chapter">
+              <h2 class="chapter-title">{chapter.title}</h2>
+              <div class="chapter-body">{chapter.text}</div>
+            </article>
+          {/each}
+        {/if}
+      </div>
+    </div>
+  {:else if previewKind === 'word'}
+    <div class="sub-bar">
+      <span class="meta-inline">{kindLabel} ({extension.toUpperCase()}) &bull; {wordBlocks.length} structured block(s)</span>
     </div>
     <div class={`reader-scroll ${readerTheme}`} style:font-size={`${fontSizePx}px`}>
-      {#if epubChapters.length === 0}
-        <p class="muted-empty">No readable XHTML chapters detected inside this EPUB package.</p>
+      {#if wordBlocks.length === 0}
+        <p class="muted-empty">No readable XML body content found (document may be encrypted or empty).</p>
       {:else}
-        {#each epubChapters as chapter (chapter.id)}
-          <article class="doc-page epub-chapter">
-            <h2 class="chapter-title">{chapter.title}</h2>
-            <div class="chapter-body">{chapter.text}</div>
-          </article>
-        {/each}
+        <article class="doc-page">
+          {#each wordBlocks as block, i (i)}
+            {#if block.type === 'heading'}
+              <h2 class="chapter-title">{block.text}</h2>
+            {:else if block.type === 'table' && block.rows}
+              <div class="table-wrap">
+                <table class="word-table">
+                  <tbody>
+                    {#each block.rows as row}
+                      <tr>
+                        {#each row as cell}
+                          <td>{cell}</td>
+                        {/each}
+                      </tr>
+                    {/each}
+                  </tbody>
+                </table>
+              </div>
+            {:else}
+              <p class="word-para">{block.text}</p>
+            {/if}
+          {/each}
+        </article>
       {/if}
     </div>
   {:else if previewKind === 'image' && objectUrl}
@@ -308,42 +409,57 @@
   {:else if previewKind === 'markup'}
     <div class="sub-bar">
       <span class="meta-inline">{textStats.lines} lines &bull; {textStats.words} words &bull; {textStats.chars} chars</span>
-      {#if isRenderableMarkup}
-        <div class="mode-switch">
-          <button
-            type="button"
-            class="chip"
-            class:active={markupViewMode === 'source'}
-            onclick={() => (markupViewMode = 'source')}
-          >
-            Source
+      <div class="mode-switch">
+        {#if isNotesMarkup || isHtmlMarkup}
+          <button type="button" class="chip" class:active={markupViewMode === 'split'} onclick={() => (markupViewMode = 'split')}>
+            Split Edit
           </button>
-          <button
-            type="button"
-            class="chip"
-            class:active={markupViewMode === 'rendered'}
-            onclick={() => (markupViewMode = 'rendered')}
-          >
-            Sandboxed Render
+        {/if}
+        <button type="button" class="chip" class:active={markupViewMode === 'source'} onclick={() => (markupViewMode = 'source')}>
+          Edit Notes
+        </button>
+        {#if isNotesMarkup || isHtmlMarkup}
+          <button type="button" class="chip" class:active={markupViewMode === 'rendered'} onclick={() => (markupViewMode = 'rendered')}>
+            Rendered
           </button>
-        </div>
-      {/if}
+        {/if}
+        <button type="button" class="chip" onclick={downloadEditedNote}>Save Copy</button>
+      </div>
     </div>
-    {#if isRenderableMarkup && markupViewMode === 'rendered'}
+
+    {#if markupViewMode === 'split' && (isNotesMarkup || isHtmlMarkup)}
+      <div class="split-notes-grid">
+        <textarea
+          class="notes-editor"
+          aria-label="Quick-edit Markdown or Notes"
+          bind:value={textContent}
+          style:font-size={`${fontSizePx}px`}
+        ></textarea>
+        <iframe
+          title={`Rendered preview of ${activeFile.name}`}
+          sandbox=""
+          srcdoc={safeRenderedHtml}
+          class="native-frame light-bg"
+        ></iframe>
+      </div>
+    {:else if markupViewMode === 'rendered' && (isNotesMarkup || isHtmlMarkup)}
       <iframe
-        title={`Sandboxed HTML preview of ${activeFile.name}`}
+        title={`Rendered preview of ${activeFile.name}`}
         sandbox=""
         srcdoc={safeRenderedHtml}
         class="native-frame light-bg"
       ></iframe>
     {:else}
-      <div class={`reader-scroll ${readerTheme}`} style:font-size={`${fontSizePx}px`}>
-        <pre class="page-text">{textContent}</pre>
-      </div>
+      <textarea
+        class={`notes-editor full ${readerTheme}`}
+        aria-label="Editable text and notes viewer"
+        bind:value={textContent}
+        style:font-size={`${fontSizePx}px`}
+      ></textarea>
     {/if}
   {:else}
     <div class="status-panel">
-      No native inline renderer for <strong>{activeFile.name}</strong> ({kindLabel}). Open it in Archive &amp; Repair Studio for hex header diagnosis.
+      No native inline renderer for <strong>{activeFile.name}</strong> ({kindLabel}). Open it in Workflows &amp; Vault &rarr; Repair for hex header diagnosis.
     </div>
   {/if}
 </div>
@@ -356,8 +472,9 @@
     background: var(--ff-surface-card);
     border: 1px solid var(--ff-border);
     border-radius: var(--ff-radius-md);
+    box-shadow: var(--ff-specular-top);
     padding: 14px;
-    min-height: 520px;
+    min-height: 540px;
   }
 
   .preview-studio.focus {
@@ -365,7 +482,7 @@
     inset: 12px;
     z-index: 60;
     min-height: 0;
-    box-shadow: 0 24px 64px rgba(0, 0, 0, 0.55);
+    box-shadow: 0 24px 64px rgba(0, 0, 0, 0.65);
   }
 
   .preview-toolbar,
@@ -438,19 +555,10 @@
     cursor: pointer;
   }
 
-  .dot.active {
-    border-color: var(--ff-primary);
-  }
-
-  .dot.dark {
-    background: #0f172a;
-  }
-  .dot.sepia {
-    background: #f4ecd8;
-  }
-  .dot.light {
-    background: #ffffff;
-  }
+  .dot.active { border-color: var(--ff-primary); }
+  .dot.dark { background: #080c14; }
+  .dot.sepia { background: #f4ecd8; }
+  .dot.light { background: #ffffff; }
 
   .search-input {
     padding: 5px 9px;
@@ -459,6 +567,114 @@
     background: var(--ff-surface-card);
     color: var(--ff-text-primary);
     font-size: 0.78rem;
+  }
+
+  .reader-with-rail {
+    display: grid;
+    grid-template-columns: 200px minmax(0, 1fr);
+    gap: 12px;
+    flex: 1;
+    min-height: 440px;
+  }
+
+  @media (max-width: 780px) {
+    .reader-with-rail {
+      grid-template-columns: 1fr;
+    }
+    .outline-rail {
+      max-height: 130px;
+    }
+  }
+
+  .outline-rail {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    overflow-y: auto;
+    max-height: 600px;
+    padding: 8px;
+    border-radius: var(--ff-radius-sm);
+    background: var(--ff-surface-well, var(--ff-bg));
+    border: 1px solid var(--ff-border);
+  }
+
+  .thumb-item {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 2px;
+    padding: 7px 9px;
+    border-radius: var(--ff-radius-sm);
+    border: 1px solid var(--ff-border);
+    background: var(--ff-surface-card);
+    color: var(--ff-text-primary);
+    text-align: left;
+    font-size: 0.74rem;
+    cursor: pointer;
+  }
+
+  .thumb-item.active {
+    border-color: var(--ff-primary);
+    color: var(--ff-primary);
+  }
+
+  .thumb-item small {
+    font-size: 0.66rem;
+    color: var(--ff-text-muted);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    max-width: 100%;
+  }
+
+  .split-notes-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+    flex: 1;
+    min-height: 460px;
+  }
+
+  @media (max-width: 780px) {
+    .split-notes-grid {
+      grid-template-columns: 1fr;
+    }
+  }
+
+  .notes-editor {
+    width: 100%;
+    min-height: 460px;
+    resize: vertical;
+    padding: 14px;
+    border-radius: var(--ff-radius-sm);
+    border: 1px solid var(--ff-border);
+    background: var(--ff-surface-well, var(--ff-bg));
+    color: var(--ff-text-primary);
+    font-family: var(--ff-font-mono);
+    line-height: 1.55;
+  }
+
+  .notes-editor.sepia { background: #f6efe0; color: #3a2e1f; }
+  .notes-editor.light { background: #ffffff; color: #0f172a; }
+
+  .table-wrap {
+    overflow-x: auto;
+    margin: 12px 0;
+  }
+
+  .word-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.9em;
+  }
+
+  .word-table td {
+    border: 1px solid rgba(148, 163, 184, 0.4);
+    padding: 6px 10px;
+  }
+
+  .word-para {
+    margin: 0 0 12px 0;
   }
 
   .empty-picker {
@@ -483,13 +699,11 @@
     border-radius: var(--ff-radius-sm);
   }
 
-  .native-frame.light-bg {
-    background: #ffffff;
-  }
+  .native-frame.light-bg { background: #ffffff; }
 
   .reader-scroll {
     flex: 1;
-    max-height: 620px;
+    max-height: 600px;
     overflow-y: auto;
     border-radius: var(--ff-radius-sm);
     border: 1px solid var(--ff-border);
@@ -497,24 +711,10 @@
     line-height: 1.65;
   }
 
-  .preview-studio.focus .reader-scroll {
-    max-height: none;
-  }
-
-  .reader-scroll.dark {
-    background: #0b0f19;
-    color: #e2e8f0;
-  }
-
-  .reader-scroll.sepia {
-    background: #f6efe0;
-    color: #3a2e1f;
-  }
-
-  .reader-scroll.light {
-    background: #ffffff;
-    color: #0f172a;
-  }
+  .preview-studio.focus .reader-scroll { max-height: none; }
+  .reader-scroll.dark { background: #080c14; color: #e2e8f0; }
+  .reader-scroll.sepia { background: #f6efe0; color: #3a2e1f; }
+  .reader-scroll.light { background: #ffffff; color: #0f172a; }
 
   .doc-page {
     max-width: 78ch;
@@ -538,14 +738,8 @@
     font-family: inherit;
   }
 
-  .chapter-title {
-    margin: 0 0 10px 0;
-    font-size: 1.25em;
-  }
-
-  .chapter-body {
-    white-space: pre-wrap;
-  }
+  .chapter-title { margin: 0 0 10px 0; font-size: 1.25em; }
+  .chapter-body { white-space: pre-wrap; }
 
   .image-stage,
   .media-stage {
@@ -560,14 +754,8 @@
     background: var(--ff-surface-elevated);
   }
 
-  .media-el {
-    width: 100%;
-    max-height: 460px;
-  }
-
-  .audio-el {
-    width: min(100%, 560px);
-  }
+  .media-el { width: 100%; max-height: 460px; }
+  .audio-el { width: min(100%, 560px); }
 
   .status-panel,
   .error-panel {
@@ -581,13 +769,6 @@
     font-size: 0.86rem;
   }
 
-  .error-panel {
-    color: var(--ff-danger);
-    border: 1px solid var(--ff-danger);
-  }
-
-  .muted-empty {
-    margin: 0;
-    opacity: 0.7;
-  }
+  .error-panel { color: var(--ff-danger); border: 1px solid var(--ff-danger); }
+  .muted-empty { margin: 0; opacity: 0.7; }
 </style>
