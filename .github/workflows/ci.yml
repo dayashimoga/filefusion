@@ -1,0 +1,114 @@
+name: CI Verification Gates
+
+on:
+  pull_request:
+    branches: [main, develop]
+  push:
+    branches: [main, develop]
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  rust-core:
+    name: Rust Core (fmt, clippy, test)
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      CARGO_TERM_COLOR: always
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+
+      - name: Cache Cargo registry and target
+        uses: Swatinem/rust-cache@v2
+
+      - name: Check formatting
+        run: cargo fmt --all -- --check
+
+      - name: Lint with Clippy (warnings as errors)
+        run: cargo clippy --workspace --all-targets -- -D warnings
+
+      - name: Run workspace unit and integration tests
+        run: cargo test --workspace --locked
+
+  flutter-apps:
+    name: Flutter UI & Apps (format, analyze, test)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Flutter SDK (cached)
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Resolve Dart/Flutter dependencies
+        run: |
+          flutter pub get --directory packages/filefusion_ui
+          flutter pub get --directory apps/desktop
+          flutter pub get --directory apps/mobile
+
+      - name: Check formatting (owned packages)
+        run: |
+          dart format --output=none --set-exit-if-changed --line-length=120 \
+            packages/filefusion_ui apps/desktop
+
+      - name: Analyze UI, Desktop, and Mobile
+        run: flutter analyze packages/filefusion_ui apps/desktop apps/mobile
+
+      - name: Run Flutter test suites
+        run: |
+          (cd packages/filefusion_ui && flutter test)
+          (cd apps/desktop && flutter test)
+          (cd apps/mobile && flutter test)
+
+  web-wasm:
+    name: Web Studio & WASM (check, test, build)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 10
+
+      - name: Setup Node.js with pnpm cache
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: |
+            packages/filefusion_wasm/pnpm-lock.yaml
+            apps/web/pnpm-lock.yaml
+
+      - name: Install dependencies
+        run: |
+          pnpm --dir packages/filefusion_wasm install --frozen-lockfile || pnpm --dir packages/filefusion_wasm install
+          pnpm --dir apps/web install --frozen-lockfile || pnpm --dir apps/web install
+
+      - name: Type-check and test WASM worker package
+        run: |
+          pnpm --dir packages/filefusion_wasm check
+          pnpm --dir packages/filefusion_wasm test
+
+      - name: Type-check, test, and build SvelteKit 5 Web Studio
+        run: |
+          pnpm --dir apps/web check
+          pnpm --dir apps/web test
+          pnpm --dir apps/web build

@@ -8,9 +8,9 @@
 ## Current Active Subphase
 
 - **Stage:** Stage 18 — Commercialization Packaging, Multi-OS GitHub Actions CI/CD & Artifact Releases
-- **Phase:** Phase 18.1 — Commercial Tier & Feature-Gate Architecture
-- **Subphase:** `18.1.1` — Offline signed license verification and modular feature flags (`Core Free`, `Pro`, `Enterprise`, `Engine API`)
-- **Status:** `[x] Completed` (Awaiting user approval to proceed to `18.2.1`)
+- **Phase:** Phase 18.2 — Multi-Platform GitHub Actions CI/CD & Artifact Publishing
+- **Subphase:** `18.2.1` — Create cached PR CI workflow `.github/workflows/ci.yml` (`ubuntu-latest`)
+- **Status:** `[x] Completed` (Awaiting user approval to proceed to `18.2.2`)
 
 ---
 
@@ -43,8 +43,8 @@
 | **`17.2.1`** | Interactive **Before / After Split-Curtain Diff Viewer** (SSIM/PSNR + size delta) | `@ui-ux-systems` + `@rust-core` | `[x] Completed` | `30k` | `~19.5k` | `6dfd32e` | `dart format` 0 diffs · `analyze` 0 issues · `ui` 72/72 · `web` 19/19 (82/82) & build PASS |
 | **`17.2.2`** | Pixel-accurate PDF page rasterizer + `Ctrl+F` overlay + lazy 20-page streaming | `@rust-core` + `@ui-ux-systems` | `[x] Completed` | `48k` | `~26.5k` | `642a971` | `fmt`/`clippy` PASS · `conversion-core` range test PASS · `ui` 74/74 · `desktop` 14/14 PASS |
 | **`17.2.3`** | **Visual Workflow Recipe Library** & **Sanitize & Lock Privacy Vault** (`.ffenc`) | `@rust-core` + `@ui-ux-systems` | `[x] Completed` | `34k` | `~20.0k` | `0bca054` | `dart format` 0 diffs · `analyze` 0 issues · `ui` 76/76 PASS |
-| **`18.1.1`** | Offline Ed25519 license/tier gating (`Core Free`, `Pro`, `Enterprise`, `Engine API`) | `@rust-core` + `@ui-ux-systems` | `[x] Completed` | `28k` | `~21.5k` | *This commit* | `fmt`/`clippy` PASS · `file-core` 32/32 · `dart format` 0 diffs · `ui` 78/78 PASS |
-| **`18.2.1`** | Create cached PR CI workflow `.github/workflows/ci.yml` (`ubuntu-latest`) | `@devops-qa` | `[ ] Pending` | `22k` | — | — | Pending |
+| **`18.1.1`** | Offline Ed25519 license/tier gating (`Core Free`, `Pro`, `Enterprise`, `Engine API`) | `@rust-core` + `@ui-ux-systems` | `[x] Completed` | `28k` | `~21.5k` | `0277fa1` | `fmt`/`clippy` PASS · `file-core` 32/32 · `dart format` 0 diffs · `ui` 78/78 PASS |
+| **`18.2.1`** | Create cached PR CI workflow `.github/workflows/ci.yml` (`ubuntu-latest`) | `@devops-qa` | `[x] Completed` | `22k` | `~9.5k` | *This commit* | Structural check PASS (3 parallel jobs, 3 caches, 0 tabs) |
 | **`18.2.2`** | Create multi-OS `.github/workflows/release-artifacts.yml` (8 bundles + SBOM/SHA-256) | `@devops-qa` | `[ ] Pending` | `44k` | — | — | Pending |
 | **`18.2.3`** | Dry-run release workflow, validate 8 bundles/checksums, tag `v1.0.0`, finalize `docs/PROGRESS.md` | `@devops-qa` + `@orchestrator` | `[ ] Pending` | `20k` | — | — | Pending |
 
@@ -53,6 +53,18 @@
 ---
 
 ## Subphase Execution Log
+
+### Subphase 18.2.1 — Cached PR CI Workflow (`.github/workflows/ci.yml`)
+
+| **Field** | **Detail** |
+| :--- | :--- |
+| **Stage / Phase / Subphase** | Stage 18 · Phase 18.2 · `18.2.1` |
+| **Owner Agent** | `@devops-qa` |
+| **Status** | `[x] Completed` |
+| **Budget (Est. / Cap)** | `~9.5k / 22k tokens` · `~2 min / 30 min` |
+| **Files Changed** | `.github/workflows/ci.yml`, `docs/PROGRESS.md` |
+| **Verification Output** | Node structural check: PASS (`3 parallel jobs: rust-core, flutter-apps, web-wasm; 3 caches: rust-cache, flutter-action, pnpm; 0 tabs`). Note: `python`/`actionlint` not installed on this Windows host. |
+| **Commit Reference** | Committed on `main` (see `git log -n 1 --grep=stage-18.2.1`) |
 
 ### Subphase 18.1.1 — Offline License Verification & Modular Commercial Feature Gates
 
