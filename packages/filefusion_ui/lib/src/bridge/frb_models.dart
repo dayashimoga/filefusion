@@ -333,39 +333,54 @@ class FrbBatchRequest {
       };
 }
 
-/// Real-time progress event emitted during batch job execution.
+/// Real-time progress event emitted during batch job execution (FRB v2).
 class FrbProgressEvent {
   const FrbProgressEvent({
     required this.jobId,
+    this.phase = 'process',
     required this.stage,
     required this.itemIndex,
     required this.totalItems,
+    this.bytesProcessed = 0,
+    this.totalBytes = 0,
     required this.currentPath,
     required this.fractionComplete,
+    this.etaMs,
     required this.isComplete,
+    this.isCancelled = false,
     this.error,
     this.outputPath,
   });
 
   final String jobId;
+  final String phase;
   final String stage;
   final int itemIndex;
   final int totalItems;
+  final int bytesProcessed;
+  final int totalBytes;
   final String currentPath;
   final double fractionComplete;
+  final int? etaMs;
   final bool isComplete;
+  final bool isCancelled;
   final FrbError? error;
   final String? outputPath;
 
   factory FrbProgressEvent.fromJson(Map<String, dynamic> json) {
     return FrbProgressEvent(
       jobId: json['job_id'] as String? ?? '',
+      phase: json['phase'] as String? ?? 'process',
       stage: json['stage'] as String? ?? '',
       itemIndex: (json['item_index'] as num?)?.toInt() ?? 0,
       totalItems: (json['total_items'] as num?)?.toInt() ?? 0,
+      bytesProcessed: (json['bytes_processed'] as num?)?.toInt() ?? 0,
+      totalBytes: (json['total_bytes'] as num?)?.toInt() ?? 0,
       currentPath: json['current_path'] as String? ?? '',
       fractionComplete: (json['fraction_complete'] as num?)?.toDouble() ?? 0.0,
+      etaMs: (json['eta_ms'] as num?)?.toInt(),
       isComplete: json['is_complete'] as bool? ?? false,
+      isCancelled: json['is_cancelled'] as bool? ?? false,
       error: json['error'] != null ? FrbError.fromJson(json['error'] as Map<String, dynamic>) : null,
       outputPath: json['output_path'] as String?,
     );
@@ -373,14 +388,46 @@ class FrbProgressEvent {
 
   Map<String, dynamic> toJson() => {
         'job_id': jobId,
+        'phase': phase,
         'stage': stage,
         'item_index': itemIndex,
         'total_items': totalItems,
+        'bytes_processed': bytesProcessed,
+        'total_bytes': totalBytes,
         'current_path': currentPath,
         'fraction_complete': fractionComplete,
+        'eta_ms': etaMs,
         'is_complete': isComplete,
+        'is_cancelled': isCancelled,
         'error': error?.toJson(),
         'output_path': outputPath,
+      };
+}
+
+/// Live telemetry snapshot of the bridge ProgressBus and active job registry.
+class FrbProgressBusStats {
+  const FrbProgressBusStats({
+    required this.activeJobs,
+    required this.historyCount,
+    required this.subscriberCount,
+  });
+
+  final int activeJobs;
+  final int historyCount;
+  final int subscriberCount;
+
+  factory FrbProgressBusStats.fromJson(Map<String, dynamic> json) {
+    return FrbProgressBusStats(
+      activeJobs: (json['active_jobs'] as num?)?.toInt() ?? 0,
+      historyCount: (json['history_count'] as num?)?.toInt() ?? 0,
+      subscriberCount: (json['subscriber_count'] as num?)?.toInt() ?? 0,
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+        'active_jobs': activeJobs,
+        'history_count': historyCount,
+        'subscriber_count': subscriberCount,
       };
 }
 

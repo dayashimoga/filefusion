@@ -246,22 +246,52 @@ pub struct FrbBatchRequest {
 pub struct FrbProgressEvent {
     /// Associated job identifier.
     pub job_id: String,
+    /// Lifecycle phase (`"inspect"`, `"process"`, `"verify"`, `"done"`, `"cancelled"`).
+    #[serde(default = "default_phase")]
+    pub phase: String,
     /// Current execution stage description.
     pub stage: String,
     /// 0-based index of current item.
     pub item_index: usize,
     /// Total items in this batch job.
     pub total_items: usize,
+    /// Cumulative bytes processed so far.
+    #[serde(default)]
+    pub bytes_processed: u64,
+    /// Total bytes across queued items (0 if unknown).
+    #[serde(default)]
+    pub total_bytes: u64,
     /// Path of the file currently being processed.
     pub current_path: String,
     /// Normalized fraction complete (0.0 to 1.0).
     pub fraction_complete: f64,
+    /// Estimated remaining time in milliseconds when available.
+    #[serde(default)]
+    pub eta_ms: Option<u64>,
     /// Whether the batch job has concluded.
     pub is_complete: bool,
+    /// Whether termination was caused by cooperative cancellation.
+    #[serde(default)]
+    pub is_cancelled: bool,
     /// Any error encountered for this item or job.
     pub error: Option<FrbError>,
     /// Output file path if produced.
     pub output_path: Option<String>,
+}
+
+fn default_phase() -> String {
+    "process".to_string()
+}
+
+/// Live telemetry snapshot of the bridge `ProgressBus` and active job registry.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct FrbProgressBusStats {
+    /// Number of currently running jobs with registered cancellation tokens.
+    pub active_jobs: usize,
+    /// Total job receipts retained in the bridge history ledger.
+    pub history_count: usize,
+    /// Active broadcast stream subscribers.
+    pub subscriber_count: usize,
 }
 
 /// High-level summary of a historical job run.
@@ -283,6 +313,12 @@ pub struct FrbJobSummary {
     pub created_at_epoch_ms: u64,
     /// Completed epoch timestamp in milliseconds.
     pub completed_at_epoch_ms: Option<u64>,
+    /// Final output artifact path if produced.
+    #[serde(default)]
+    pub output_path: Option<String>,
+    /// Error summary if the job failed or was cancelled.
+    #[serde(default)]
+    pub error_message: Option<String>,
 }
 
 /// Query filter for retrieving job history.

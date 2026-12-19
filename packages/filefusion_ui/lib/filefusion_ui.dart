@@ -5,6 +5,7 @@ library;
 export 'src/bridge/bridge_contract.dart';
 export 'src/bridge/frb_bridge.dart';
 export 'src/bridge/frb_models.dart';
+export 'src/bridge/frb_v2_bindings.dart';
 export 'src/controllers/filefusion_controller.dart';
 export 'src/controllers/theme_controller.dart';
 export 'src/intake/file_drop_zone.dart';

@@ -1,0 +1,9 @@
+# flutter_rust_bridge v2 configuration for FileFusion
+# Regenerate native FFI bindings when `flutter_rust_bridge_codegen` is installed:
+#   flutter_rust_bridge_codegen generate --config-file crates/flutter-bridge/flutter_rust_bridge.yaml
+rust_input: crate::api
+rust_root: .
+dart_output: ../../packages/filefusion_ui/lib/src/bridge/generated
+c_output: ../../apps/desktop/windows/runner/frb_generated.h
+full_dep: false
+stop_on_error: true

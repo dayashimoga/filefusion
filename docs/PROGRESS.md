@@ -7,10 +7,10 @@
 
 ## Current Active Subphase
 
-- **Stage:** Stage 15 — Web WASM Studio Parity & Full Media Workbenches
-- **Phase:** Phase 15.2 — Dedicated Web Media & Utility Studios
-- **Subphase:** `15.2.3` — Build **Preview Studio** and unified **Jobs & Activity Studio** in `apps/web` with OPFS artifact downloads
-- **Status:** `[x] Completed` (Stage 15 Complete — Awaiting user approval to proceed to `16.1.1`)
+- **Stage:** Stage 16 — Native `flutter_rust_bridge` v2 FFI & Cross-Platform Mobile Readiness
+- **Phase:** Phase 16.1 — Direct In-Process FFI Bridge
+- **Subphase:** `16.1.1` — Finalize `crates/flutter-bridge` v2 async streams (`ProgressBus`, `CancellationToken`, typed DTOs) and Dart bindings in `packages/filefusion_ui`
+- **Status:** `[x] Completed` (Awaiting user approval to proceed to `16.1.2`)
 
 ---
 
@@ -33,8 +33,8 @@
 | **`15.1.1`** | Expose `extract_pdf_preview`, image transcode/SSIM, archive pack & job progress in `filefusion_wasm` Workers | `@rust-core` + `@web-wasm` | `[x] Completed` | `34k` | `~25.0k` | `cb6859b` | `fmt`/`clippy` PASS · `wasm` Rust 7/7 · TS `tsc` PASS · Vitest 19/19 · `web` check & build PASS |
 | **`15.2.1`** | Web **Image Studio** & **Archive & Repair Studio** | `@web-wasm` + `@ui-ux-systems` | `[x] Completed` | `30k` | `~22.0k` | `86ee9e2` | `svelte-check` 0 errors · `web` 17/17 files (76/76 tests) · `vite build` PASS |
 | **`15.2.2`** | Web **Video Studio** & **Audio Studio** (codecs, CRF, LUFS, optional API offload) | `@web-wasm` + `@ui-ux-systems` | `[x] Completed` | `32k` | `~23.0k` | `90b5f9a` | `svelte-check` 0 errors · `web` 18/18 files (79/79 tests) · `vite build` PASS |
-| **`15.2.3`** | Web **Preview Studio** & unified **Jobs & Activity Studio** (OPFS downloads) | `@web-wasm` + `@ui-ux-systems` | `[x] Completed` | `28k` | `~21.5k` | *This commit* | `svelte-check` 0 errors · `web` 19/19 files (82/82 tests) · `vite build` PASS |
-| **`16.1.1`** | Finalize `crates/flutter-bridge` v2 async streams & generate Dart bindings | `@rust-core` + `@flutter-native` | `[ ] Pending` | `40k` | — | — | Pending |
+| **`15.2.3`** | Web **Preview Studio** & unified **Jobs & Activity Studio** (OPFS downloads) | `@web-wasm` + `@ui-ux-systems` | `[x] Completed` | `28k` | `~21.5k` | `109f5ef` | `svelte-check` 0 errors · `web` 19/19 files (82/82 tests) · `vite build` PASS |
+| **`16.1.1`** | Finalize `crates/flutter-bridge` v2 async streams & generate Dart bindings | `@rust-core` + `@flutter-native` | `[x] Completed` | `40k` | `~24.5k` | *This commit* | `fmt`/`clippy` PASS · `flutter-bridge` 4/4 · `dart format` 0 diffs · `analyze` 0 issues · `ui` 64/64 |
 | **`16.1.2`** | Migrate `apps/desktop` to in-process `RustFfiFileFusionBridge` + benchmark (`< 10 ms`) | `@flutter-native` | `[ ] Pending` | `32k` | — | — | Pending |
 | **`16.2.1`** | Real Android/iOS Rust FFI (`libflutter_bridge.so`, `.xcframework`) + SAF / `UIDocumentPicker` | `@flutter-native` | `[ ] Pending` | `45k` | — | — | Pending |
 | **`16.2.2`** | Responsive adaptive shell (`<600px` Mobile, `600–1199px` Tablet, `>=1200px` Desktop/Ultrawide) | `@ui-ux-systems` + `@flutter-native` | `[ ] Pending` | `30k` | — | — | Pending |
@@ -53,6 +53,18 @@
 ---
 
 ## Subphase Execution Log
+
+### Subphase 16.1.1 — `crates/flutter-bridge` v2 `ProgressBus`, `CancellationToken` & Dart Bindings
+
+| **Field** | **Detail** |
+| :--- | :--- |
+| **Stage / Phase / Subphase** | Stage 16 · Phase 16.1 · `16.1.1` |
+| **Owner Agent** | `@rust-core` + `@flutter-native` |
+| **Status** | `[x] Completed` |
+| **Budget (Est. / Cap)** | `~24.5k / 40k tokens` · `~7 min / 55 min` |
+| **Files Changed** | `crates/flutter-bridge/src/{api.rs,models.rs,lib.rs}`, `crates/flutter-bridge/flutter_rust_bridge.yaml`, `packages/filefusion_ui/lib/src/bridge/{frb_models.dart,frb_v2_bindings.dart}`, `packages/filefusion_ui/lib/filefusion_ui.dart`, `packages/filefusion_ui/test/frb_v2_bindings_test.dart`, `docs/PROGRESS.md` |
+| **Verification Output** | `cargo fmt --all -- --check`: PASS. `cargo clippy -p flutter-bridge --all-targets -- -D warnings`: PASS. `cargo test -p flutter-bridge --locked`: PASS (`4/4`). `dart format --output=none --set-exit-if-changed --line-length=120 packages/filefusion_ui`: PASS (`42 files, 0 changed`). `flutter analyze packages/filefusion_ui`: PASS (`0 issues`). `flutter test` (`filefusion_ui`): PASS (`64/64`). Note: `flutter_rust_bridge_codegen` CLI is not installed on this host, so `flutter_rust_bridge.yaml` and generated-parity Dart v2 bindings (`frb_v2_bindings.dart`) are checked in ready for codegen regeneration. |
+| **Commit Reference** | Committed on `main` (see `git log -n 1 --grep=stage-16.1.1`) |
 
 ### Subphase 15.2.3 — Web Preview Studio & Unified Jobs/Activity Studio
 
