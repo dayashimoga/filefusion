@@ -20,7 +20,7 @@ tracing-subscriber = { workspace = true }
 clap = { version = "4.5", features = ["derive", "env"] }
 axum = { version = "0.8", features = ["multipart"] }
 tower = { version = "0.5", features = ["util"] }
-tower-http = { version = "0.6", features = ["cors", "trace", "timeout", "set-header"] }
+tower-http = { version = "0.7", features = ["cors", "trace", "timeout", "set-header"] }
 utoipa = { version = "5", features = ["axum_extras"] }
 futures-util = "0.3"
 
