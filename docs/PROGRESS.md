@@ -9,8 +9,8 @@
 
 - **Stage:** Stage 13 (Rev. Stages 13–19 Delta) — Antigravity Multi-Agent Governance, Contracts & GitHub Repo Foundation
 - **Phase:** Phase 13.1 — Antigravity IDE Rules, Agents & Skills Setup
-- **Subphase:** `13.1.1` (Stages 13–19 reconciliation) — Update `.antigravity/{rules.md,contracts.md,workflows/subphase-lifecycle.md,workflows/token-guard.md}` for 7 agents (`@ml-vision`), ONNX restoration, and Tier caps (`S/M/L`)
-- **Status:** `[x] Completed` (Awaiting user approval to proceed to `13.1.2`)
+- **Subphase:** `13.1.2` (Stages 13–19 reconciliation) — Add `@ml-vision` agent spec and `onnx-pipeline-verify.md` skill
+- **Status:** `[x] Completed` (Awaiting user approval to proceed to `14.2.1`)
 
 ---
 
@@ -56,8 +56,8 @@ Prior Stages 13–18 (`9661dc1..b183d4d`) are complete and pushed to `origin/mai
 
 | Subphase (`v2`) | Title | Owner | Status | Token Cap | Actual Tokens | Commit SHA | Verification Gate |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| **`13.1.1`** | Reconcile `.antigravity/{rules.md,contracts.md,workflows/*}` to Stages 13–19 (7 agents incl. `@ml-vision`, ONNX, `S/M/L` caps) | `@orchestrator` | `[x] Completed` | `12k` | `~6.5k` | *This commit* | Docs-only · 4 governance files verified |
-| **`13.1.2`** | Add `@ml-vision` agent spec + `onnx-pipeline-verify.md` skill (reconcile 7 agents / 5 skills) | `@orchestrator` | `[ ] Pending` | `16k` | — | — | Pending |
+| **`13.1.1`** | Reconcile `.antigravity/{rules.md,contracts.md,workflows/*}` to Stages 13–19 (7 agents incl. `@ml-vision`, ONNX, `S/M/L` caps) | `@orchestrator` | `[x] Completed` | `12k` | `~6.5k` | `86f322c` | Docs-only · 4 governance files verified |
+| **`13.1.2`** | Add `@ml-vision` agent spec + `onnx-pipeline-verify.md` skill (reconcile 7 agents / 6 skills) | `@orchestrator` | `[x] Completed` | `16k` | `~5.0k` | *This commit* | Docs-only · `7` agents / `6` skills verified |
 | **`14.2.1`** | SQLite WAL persistent job queue + Resource-Efficiency Telemetry Engine (`crates/job-manager`) | `@rust-core` | `[ ] Pending` | `34k` | — | — | Pending |
 | **`14.2.2`** | Upgrade Activity tab (Web + Flutter): Paused filter, drag-to-prioritize, pause/resume/retry, efficiency meters | `@web-wasm` + `@ui-ux-systems` | `[ ] Pending` | `32k` | — | — | Pending |
 | **`15.1.1`** | Upgrade Image Studio (crop/rotate/aspect-ratio canvas, AVIF export, blur/pixelate redaction brush) | `@web-wasm` + `@ui-ux-systems` | `[ ] Pending` | `34k` | — | — | Pending |
@@ -78,6 +78,18 @@ Prior Stages 13–18 (`9661dc1..b183d4d`) are complete and pushed to `origin/mai
 ---
 
 ## Subphase Execution Log
+
+### Subphase 13.1.2 (Stages 13–19 Revision) — `@ml-vision` Agent Spec & `onnx-pipeline-verify` Skill
+
+| **Field** | **Detail** |
+| :--- | :--- |
+| **Stage / Phase / Subphase** | Stage 13 (v2) · Phase 13.1 · `13.1.2` |
+| **Owner Agent** | `@orchestrator` |
+| **Status** | `[x] Completed` |
+| **Budget (Est. / Cap)** | `~5.0k / 16k tokens` · `~2 min / 20 min` |
+| **Files Changed** | `.antigravity/agents/ml-vision.md`, `.antigravity/skills/onnx-pipeline-verify.md`, `docs/PROGRESS.md` |
+| **Verification Output** | Docs-only update: verified `7` agent specs (`orchestrator`, `rust-core`, `ml-vision`, `flutter-native`, `web-wasm`, `ui-ux-systems`, `devops-qa`) and `6` skill modules (preserving `wasm-studio-parity.md` alongside the new `onnx-pipeline-verify.md`). |
+| **Commit Reference** | Committed on `main` (see `git log -n 1 --grep=stage-13.1.2`) |
 
 ### Subphase 13.1.1 (Stages 13–19 Revision) — Reconcile `.antigravity/` Governance & Contracts
 
