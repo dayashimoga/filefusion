@@ -10,6 +10,7 @@ export 'src/controllers/filefusion_controller.dart';
 export 'src/controllers/theme_controller.dart';
 export 'src/intake/file_drop_zone.dart';
 export 'src/intake/inspection_card.dart';
+export 'src/licensing/license_entitlements.dart';
 export 'src/navigation/studio_app_bar.dart';
 export 'src/navigation/studio_destination.dart';
 export 'src/navigation/studio_rail.dart';

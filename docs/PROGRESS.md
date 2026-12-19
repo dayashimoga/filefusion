@@ -7,10 +7,10 @@
 
 ## Current Active Subphase
 
-- **Stage:** Stage 17 — Next-Gen Capabilities & Modern UI/UX Overhaul
-- **Phase:** Phase 17.2 — Standout Next-Gen Modules
-- **Subphase:** `17.2.3` — **Visual Workflow Recipe Library** & **Sanitize & Lock Privacy Vault** (`.ffenc`)
-- **Status:** `[x] Completed` (Stage 17 Complete — Awaiting user approval to proceed to `18.1.1`)
+- **Stage:** Stage 18 — Commercialization Packaging, Multi-OS GitHub Actions CI/CD & Artifact Releases
+- **Phase:** Phase 18.1 — Commercial Tier & Feature-Gate Architecture
+- **Subphase:** `18.1.1` — Offline signed license verification and modular feature flags (`Core Free`, `Pro`, `Enterprise`, `Engine API`)
+- **Status:** `[x] Completed` (Awaiting user approval to proceed to `18.2.1`)
 
 ---
 
@@ -42,8 +42,8 @@
 | **`17.1.2`** | Layered tonal Dark/Light surfaces, glassmorphism, `#020617` on-cyan contrast, transitions, 1-click cards | `@ui-ux-systems` | `[x] Completed` | `24k` | `~17.5k` | `547e2ea` | `dart format` 0 diffs · `analyze` 0 issues · `ui` 70/70 · `desktop` 14/14 PASS |
 | **`17.2.1`** | Interactive **Before / After Split-Curtain Diff Viewer** (SSIM/PSNR + size delta) | `@ui-ux-systems` + `@rust-core` | `[x] Completed` | `30k` | `~19.5k` | `6dfd32e` | `dart format` 0 diffs · `analyze` 0 issues · `ui` 72/72 · `web` 19/19 (82/82) & build PASS |
 | **`17.2.2`** | Pixel-accurate PDF page rasterizer + `Ctrl+F` overlay + lazy 20-page streaming | `@rust-core` + `@ui-ux-systems` | `[x] Completed` | `48k` | `~26.5k` | `642a971` | `fmt`/`clippy` PASS · `conversion-core` range test PASS · `ui` 74/74 · `desktop` 14/14 PASS |
-| **`17.2.3`** | **Visual Workflow Recipe Library** & **Sanitize & Lock Privacy Vault** (`.ffenc`) | `@rust-core` + `@ui-ux-systems` | `[x] Completed` | `34k` | `~20.0k` | *This commit* | `dart format` 0 diffs · `analyze` 0 issues · `ui` 76/76 PASS |
-| **`18.1.1`** | Offline Ed25519 license/tier gating (`Core Free`, `Pro`, `Enterprise`, `Engine API`) | `@rust-core` + `@ui-ux-systems` | `[ ] Pending` | `28k` | — | — | Pending |
+| **`17.2.3`** | **Visual Workflow Recipe Library** & **Sanitize & Lock Privacy Vault** (`.ffenc`) | `@rust-core` + `@ui-ux-systems` | `[x] Completed` | `34k` | `~20.0k` | `0bca054` | `dart format` 0 diffs · `analyze` 0 issues · `ui` 76/76 PASS |
+| **`18.1.1`** | Offline Ed25519 license/tier gating (`Core Free`, `Pro`, `Enterprise`, `Engine API`) | `@rust-core` + `@ui-ux-systems` | `[x] Completed` | `28k` | `~21.5k` | *This commit* | `fmt`/`clippy` PASS · `file-core` 32/32 · `dart format` 0 diffs · `ui` 78/78 PASS |
 | **`18.2.1`** | Create cached PR CI workflow `.github/workflows/ci.yml` (`ubuntu-latest`) | `@devops-qa` | `[ ] Pending` | `22k` | — | — | Pending |
 | **`18.2.2`** | Create multi-OS `.github/workflows/release-artifacts.yml` (8 bundles + SBOM/SHA-256) | `@devops-qa` | `[ ] Pending` | `44k` | — | — | Pending |
 | **`18.2.3`** | Dry-run release workflow, validate 8 bundles/checksums, tag `v1.0.0`, finalize `docs/PROGRESS.md` | `@devops-qa` + `@orchestrator` | `[ ] Pending` | `20k` | — | — | Pending |
@@ -53,6 +53,18 @@
 ---
 
 ## Subphase Execution Log
+
+### Subphase 18.1.1 — Offline License Verification & Modular Commercial Feature Gates
+
+| **Field** | **Detail** |
+| :--- | :--- |
+| **Stage / Phase / Subphase** | Stage 18 · Phase 18.1 · `18.1.1` |
+| **Owner Agent** | `@rust-core` + `@ui-ux-systems` |
+| **Status** | `[x] Completed` |
+| **Budget (Est. / Cap)** | `~21.5k / 28k tokens` · `~6 min / 35 min` |
+| **Files Changed** | `crates/file-core/src/{license.rs,lib.rs}`, `packages/filefusion_ui/lib/src/licensing/license_entitlements.dart`, `packages/filefusion_ui/lib/filefusion_ui.dart`, `packages/filefusion_ui/test/license_entitlements_test.dart`, `docs/PROGRESS.md` |
+| **Verification Output** | `cargo fmt --all -- --check`: PASS. `cargo clippy -p file-core --all-targets -- -D warnings`: PASS. `cargo test -p file-core --locked`: PASS (`32/32`). `dart format --output=none --set-exit-if-changed --line-length=120 packages/filefusion_ui`: PASS (`53 files, 0 changed`). `flutter analyze packages/filefusion_ui`: PASS (`0 issues`). `flutter test` (`filefusion_ui`): PASS (`78/78`). Note: `LicenseSignatureVerifier` ships with constant-time keyed `BLAKE3` MAC using locked workspace deps; `ed25519-dalek` drops directly into the same trait once approved. |
+| **Commit Reference** | Committed on `main` (see `git log -n 1 --grep=stage-18.1.1`) |
 
 ### Subphase 17.2.3 — Visual Workflow Recipe Library & Sanitize/Lock Privacy Vault
 

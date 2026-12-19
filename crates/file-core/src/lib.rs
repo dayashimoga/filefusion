@@ -10,6 +10,7 @@ pub mod classification;
 pub mod config;
 pub mod contracts;
 pub mod error;
+pub mod license;
 pub mod limits;
 pub mod logging;
 pub mod metadata;
@@ -37,6 +38,11 @@ pub use contracts::{
     ValidationOutcome,
 };
 pub use error::{ErrorCategory, ErrorCode, ErrorDiagnostic, FileFusionError, FileFusionResult};
+pub use license::{
+    Blake3KeyedLicenseVerifier, FeatureModule, LICENSE_ENVELOPE_PREFIX, LicenseClaims,
+    LicenseEntitlements, LicenseSignatureVerifier, LicenseTier, LicenseVerificationStatus,
+    issue_blake3_license_token, verify_offline_license,
+};
 pub use limits::{
     DeviceProfile, MemoryBudgetSnapshot, MemoryGovernor, MemoryReservation, copy_bounded_streaming,
     parse_proc_meminfo_mb,
