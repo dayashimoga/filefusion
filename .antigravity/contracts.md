@@ -1,4 +1,4 @@
-# FileFusion — Global Engineering Contracts (Stages 13–18)
+# FileFusion — Global Engineering Contracts (Stages 13–19)
 
 Every agent, subphase, and commit MUST satisfy all five contracts below before being marked complete.
 
@@ -14,7 +14,7 @@ Every agent, subphase, and commit MUST satisfy all five contracts below before b
 
 ## Contract 2 — Offline-First & Zero-Upload Privacy
 
-- All core file processing executes 100% locally with zero mandatory cloud calls, telemetry, or accounts.
+- All core file processing, ONNX inference, and 5-stage document restoration execute 100% locally with zero mandatory cloud calls, telemetry, or accounts.
 - External AI/API adapters remain strictly opt-in behind default-disabled privacy and cost consent gates (`FR-AI-002`, `ADR-009`).
 - Magic-byte verification, spoofing warnings, path-traversal guards, XML XXE protections, and decompression-bomb limits must remain enforced.
 

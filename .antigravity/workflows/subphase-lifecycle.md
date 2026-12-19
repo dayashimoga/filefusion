@@ -1,4 +1,4 @@
-# Workflow — Subphase Lifecycle (`Stages 13–18`)
+# Workflow — Subphase Lifecycle (`Stages 13–19`)
 
 Every subphase executes these 7 ordered steps without skipping or batching.
 

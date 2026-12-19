@@ -7,10 +7,10 @@
 
 ## Current Active Subphase
 
-- **Stage:** Stage 18 — Commercialization Packaging, Multi-OS GitHub Actions CI/CD & Artifact Releases
-- **Phase:** Phase 18.2 — Multi-Platform GitHub Actions CI/CD & Artifact Publishing
-- **Subphase:** `18.2.3` — Final GA verification sweep, SBOM dry-run check, `v1.0.0` tag, and `docs/PROGRESS.md` finalization
-- **Status:** `[x] Completed` (**All Stages 13–18 Complete — `v1.0.0` tagged locally**)
+- **Stage:** Stage 13 (Rev. Stages 13–19 Delta) — Antigravity Multi-Agent Governance, Contracts & GitHub Repo Foundation
+- **Phase:** Phase 13.1 — Antigravity IDE Rules, Agents & Skills Setup
+- **Subphase:** `13.1.1` (Stages 13–19 reconciliation) — Update `.antigravity/{rules.md,contracts.md,workflows/subphase-lifecycle.md,workflows/token-guard.md}` for 7 agents (`@ml-vision`), ONNX restoration, and Tier caps (`S/M/L`)
+- **Status:** `[x] Completed` (Awaiting user approval to proceed to `13.1.2`)
 
 ---
 
@@ -46,13 +46,50 @@
 | **`18.1.1`** | Offline Ed25519 license/tier gating (`Core Free`, `Pro`, `Enterprise`, `Engine API`) | `@rust-core` + `@ui-ux-systems` | `[x] Completed` | `28k` | `~21.5k` | `0277fa1` | `fmt`/`clippy` PASS · `file-core` 32/32 · `dart format` 0 diffs · `ui` 78/78 PASS |
 | **`18.2.1`** | Create cached PR CI workflow `.github/workflows/ci.yml` (`ubuntu-latest`) | `@devops-qa` | `[x] Completed` | `22k` | `~9.5k` | `975f773` | Structural check PASS (3 parallel jobs, 3 caches, 0 tabs) |
 | **`18.2.2`** | Create multi-OS `.github/workflows/release-artifacts.yml` (8 bundles + SBOM/SHA-256) | `@devops-qa` | `[x] Completed` | `44k` | `~14.0k` | `8c3d354` | Structural check PASS (8 jobs, all 8 bundles, 0 tabs) |
-| **`18.2.3`** | Dry-run release workflow, validate 8 bundles/checksums, tag `v1.0.0`, finalize `docs/PROGRESS.md` | `@devops-qa` + `@orchestrator` | `[x] Completed` | `20k` | `~16.0k` | *This commit* | FULL GA PASS: Rust 20 crates · UI 78/78 · Desktop 14/14 · Mobile 8/8 · WASM 19/19 · Web 82/82 + build · `v1.0.0` tagged |
+| **`18.2.3`** | Dry-run release workflow, validate 8 bundles/checksums, tag `v1.0.0`, finalize `docs/PROGRESS.md` | `@devops-qa` + `@orchestrator` | `[x] Completed` | `20k` | `~16.0k` | `b183d4d` | FULL GA PASS: Rust 20 crates · UI 78/78 · Desktop 14/14 · Mobile 8/8 · WASM 19/19 · Web 82/82 + build · `v1.0.0-ga` tagged |
+
+---
+
+## Stages 13–19 Revised Plan — Subphase Reconciliation (`v2`)
+
+Prior Stages 13–18 (`9661dc1..b183d4d`) are complete and pushed to `origin/main` and `origin/develop`. New delta work introduced by the **Stages 13–19 Master Prompt** is tracked incrementally below without discarding completed baseline history:
+
+| Subphase (`v2`) | Title | Owner | Status | Token Cap | Actual Tokens | Commit SHA | Verification Gate |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| **`13.1.1`** | Reconcile `.antigravity/{rules.md,contracts.md,workflows/*}` to Stages 13–19 (7 agents incl. `@ml-vision`, ONNX, `S/M/L` caps) | `@orchestrator` | `[x] Completed` | `12k` | `~6.5k` | *This commit* | Docs-only · 4 governance files verified |
+| **`13.1.2`** | Add `@ml-vision` agent spec + `onnx-pipeline-verify.md` skill (reconcile 7 agents / 5 skills) | `@orchestrator` | `[ ] Pending` | `16k` | — | — | Pending |
+| **`14.2.1`** | SQLite WAL persistent job queue + Resource-Efficiency Telemetry Engine (`crates/job-manager`) | `@rust-core` | `[ ] Pending` | `34k` | — | — | Pending |
+| **`14.2.2`** | Upgrade Activity tab (Web + Flutter): Paused filter, drag-to-prioritize, pause/resume/retry, efficiency meters | `@web-wasm` + `@ui-ux-systems` | `[ ] Pending` | `32k` | — | — | Pending |
+| **`15.1.1`** | Upgrade Image Studio (crop/rotate/aspect-ratio canvas, AVIF export, blur/pixelate redaction brush) | `@web-wasm` + `@ui-ux-systems` | `[ ] Pending` | `34k` | — | — | Pending |
+| **`15.1.2`** | Upgrade Audio Studio (waveform visualizer, trim/fade handles, 10-band EQ, ONNX voice denoise) | `@web-wasm` + `@rust-core` | `[ ] Pending` | `34k` | — | — | Pending |
+| **`15.2.1`** | Upgrade Video Studio (timeline scrubber, multi-segment cut/merge, crop/scale, SRT burn-in, GIF/WebP export) | `@web-wasm` + `@rust-core` | `[ ] Pending` | `34k` | — | — | Pending |
+| **`15.2.2`** | Upgrade PDF Studio (Web + Flutter): drag-drop thumbnails, target-MB/DPI parity, true redaction, vector annotations | `@rust-core` + `@ui-ux-systems` | `[ ] Pending` | `40k` | — | — | Pending |
+| **`16.1.1`** | Doc Restoration Stages 1–2: deskew/dewarp + Sauvola background removal + optional Real-ESRGAN | `@ml-vision` | `[ ] Pending` | `44k` | — | — | Pending |
+| **`16.1.2`** | Doc Restoration Stage 3: layout segmentation (`DocLayout-YOLO` / `PP-StructureV2` ONNX) | `@ml-vision` | `[ ] Pending` | `46k` | — | — | Pending |
+| **`16.2.1`** | Doc Restoration Stages 4–5: OCR + VTracer SVG + photo denoise → PDF/A-1b / DOCX | `@ml-vision` + `@rust-core` | `[ ] Pending` | `44k` | — | — | Pending |
+| **`16.2.2`** | Document Restoration Workbench UI (layer-overlay toggles + Split-Curtain scan compare) | `@ui-ux-systems` + `@web-wasm` | `[ ] Pending` | `30k` | — | — | Pending |
+| **`18.1.1`** | Consolidate rail into **7 Core Workspaces** + pinned Settings gear + `36px` Global Intake Dock (Web + Flutter) | `@ui-ux-systems` + `@web-wasm` | `[ ] Pending` | `34k` | — | — | Pending |
+| **`18.2.1`** | Precision Command-Deck 3-tier tonal theme (`#080C14`), Frost Light parity, action-capable `Ctrl+K` | `@ui-ux-systems` | `[ ] Pending` | `28k` | — | — | Pending |
+| **`18.2.2`** | `Workflows & Vault` inline telemetry & 1-click completion cards polish | `@ui-ux-systems` + `@rust-core` | `[ ] Pending` | `28k` | — | — | Pending |
+| **`19.1.1`** | Expand offline licensing tiers (`Restore Standalone/Add-on`, `Teams/Enterprise`) | `@rust-core` + `@ui-ux-systems` | `[ ] Pending` | `28k` | — | — | Pending |
 
 *(Historical note: the roadmap summary counts `24` subphases above; actual row count in the matrix is `27` distinct subphases across Stages 13–18.)*
 
 ---
 
 ## Subphase Execution Log
+
+### Subphase 13.1.1 (Stages 13–19 Revision) — Reconcile `.antigravity/` Governance & Contracts
+
+| **Field** | **Detail** |
+| :--- | :--- |
+| **Stage / Phase / Subphase** | Stage 13 (v2) · Phase 13.1 · `13.1.1` |
+| **Owner Agent** | `@orchestrator` |
+| **Status** | `[x] Completed` |
+| **Budget (Est. / Cap)** | `~6.5k / 12k tokens` · `~2 min / 15 min` |
+| **Files Changed** | `.antigravity/rules.md`, `.antigravity/contracts.md`, `.antigravity/workflows/{subphase-lifecycle.md,token-guard.md}`, `docs/PROGRESS.md` |
+| **Verification Output** | Docs-only update: verified all 4 governance files updated cleanly to Stages 13–19, `@ml-vision` added to ownership table, ONNX/document restoration added to offline-first contract, and Tier `S/M/L` token caps calibrated (`10k–16k`, `20k–34k`, `36k–54k`). Code verification suites unchanged/skipped per docs-only scope. |
+| **Commit Reference** | Committed on `main` (see `git log -n 1 --grep=stage-13.1.1`) |
 
 ### Subphase 18.2.3 — Final GA Verification Sweep, Theme Fix & `v1.0.0` Tag
 
