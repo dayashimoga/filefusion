@@ -9,8 +9,8 @@
 
 - **Stage:** Stage 17 — Next-Gen Capabilities & Modern UI/UX Overhaul
 - **Phase:** Phase 17.2 — Standout Next-Gen Modules
-- **Subphase:** `17.2.2` — Lazy PDF `--page-range` streaming, dynamic rasterizer probe, and searchable Unicode text overlay helpers
-- **Status:** `[x] Completed` (Awaiting user approval to proceed to `17.2.3`)
+- **Subphase:** `17.2.3` — **Visual Workflow Recipe Library** & **Sanitize & Lock Privacy Vault** (`.ffenc`)
+- **Status:** `[x] Completed` (Stage 17 Complete — Awaiting user approval to proceed to `18.1.1`)
 
 ---
 
@@ -41,8 +41,8 @@
 | **`17.1.1`** | Consolidate rail to **8 workspaces**, add `36px` Global Intake Pill Bar & auto-collapse headers | `@ui-ux-systems` | `[x] Completed` | `32k` | `~24.0k` | `54ae681` | `dart format` 0 diffs · `analyze` 0 issues · `ui` 68/68 · `desktop` 14/14 PASS |
 | **`17.1.2`** | Layered tonal Dark/Light surfaces, glassmorphism, `#020617` on-cyan contrast, transitions, 1-click cards | `@ui-ux-systems` | `[x] Completed` | `24k` | `~17.5k` | `547e2ea` | `dart format` 0 diffs · `analyze` 0 issues · `ui` 70/70 · `desktop` 14/14 PASS |
 | **`17.2.1`** | Interactive **Before / After Split-Curtain Diff Viewer** (SSIM/PSNR + size delta) | `@ui-ux-systems` + `@rust-core` | `[x] Completed` | `30k` | `~19.5k` | `6dfd32e` | `dart format` 0 diffs · `analyze` 0 issues · `ui` 72/72 · `web` 19/19 (82/82) & build PASS |
-| **`17.2.2`** | Pixel-accurate PDF page rasterizer + `Ctrl+F` overlay + lazy 20-page streaming | `@rust-core` + `@ui-ux-systems` | `[x] Completed` | `48k` | `~26.5k` | *This commit* | `fmt`/`clippy` PASS · `conversion-core` range test PASS · `ui` 74/74 · `desktop` 14/14 PASS |
-| **`17.2.3`** | **Visual Workflow Recipe Library** & **Sanitize & Lock Privacy Vault** (`.ffenc`) | `@rust-core` + `@ui-ux-systems` | `[ ] Pending` | `34k` | — | — | Pending |
+| **`17.2.2`** | Pixel-accurate PDF page rasterizer + `Ctrl+F` overlay + lazy 20-page streaming | `@rust-core` + `@ui-ux-systems` | `[x] Completed` | `48k` | `~26.5k` | `642a971` | `fmt`/`clippy` PASS · `conversion-core` range test PASS · `ui` 74/74 · `desktop` 14/14 PASS |
+| **`17.2.3`** | **Visual Workflow Recipe Library** & **Sanitize & Lock Privacy Vault** (`.ffenc`) | `@rust-core` + `@ui-ux-systems` | `[x] Completed` | `34k` | `~20.0k` | *This commit* | `dart format` 0 diffs · `analyze` 0 issues · `ui` 76/76 PASS |
 | **`18.1.1`** | Offline Ed25519 license/tier gating (`Core Free`, `Pro`, `Enterprise`, `Engine API`) | `@rust-core` + `@ui-ux-systems` | `[ ] Pending` | `28k` | — | — | Pending |
 | **`18.2.1`** | Create cached PR CI workflow `.github/workflows/ci.yml` (`ubuntu-latest`) | `@devops-qa` | `[ ] Pending` | `22k` | — | — | Pending |
 | **`18.2.2`** | Create multi-OS `.github/workflows/release-artifacts.yml` (8 bundles + SBOM/SHA-256) | `@devops-qa` | `[ ] Pending` | `44k` | — | — | Pending |
@@ -53,6 +53,18 @@
 ---
 
 ## Subphase Execution Log
+
+### Subphase 17.2.3 — Visual Workflow Recipe Library & Sanitize/Lock Privacy Vault
+
+| **Field** | **Detail** |
+| :--- | :--- |
+| **Stage / Phase / Subphase** | Stage 17 · Phase 17.2 · `17.2.3` |
+| **Owner Agent** | `@rust-core` + `@ui-ux-systems` |
+| **Status** | `[x] Completed` (Stage 17 Complete) |
+| **Budget (Est. / Cap)** | `~20.0k / 34k tokens` · `~5 min / 45 min` |
+| **Files Changed** | `packages/filefusion_ui/lib/src/workflow/workflow_recipe_library.dart`, `packages/filefusion_ui/lib/src/studios/sanitize_lock_vault_card.dart`, `packages/filefusion_ui/lib/filefusion_ui.dart`, `packages/filefusion_ui/test/recipes_and_vault_test.dart`, `docs/PROGRESS.md` |
+| **Verification Output** | `dart format --output=none --set-exit-if-changed --line-length=120 packages/filefusion_ui`: PASS (`51 files, 0 changed`). `flutter analyze packages/filefusion_ui`: PASS (`0 issues`). `flutter test` (`filefusion_ui`): PASS (`76/76`). |
+| **Commit Reference** | Committed on `main` (see `git log -n 1 --grep=stage-17.2.3`) |
 
 ### Subphase 17.2.2 — Lazy PDF `--page-range` Streaming, Rasterizer Probe & Unicode Search Overlay
 
