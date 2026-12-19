@@ -156,7 +156,7 @@ export async function extractEpubChapters(buffer: ArrayBuffer): Promise<EpubChap
 export function filterJobs<T extends { fileName: string; action: string; studioId: string; status: string }>(
   jobs: T[],
   query: string,
-  statusFilter: 'all' | 'active' | 'completed' | 'failed' | 'cancelled'
+  statusFilter: 'all' | 'active' | 'paused' | 'completed' | 'failed' | 'cancelled'
 ): T[] {
   const q = query.trim().toLowerCase();
   return jobs.filter((job) => {

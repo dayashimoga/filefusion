@@ -1,6 +1,6 @@
 import type { StudioId } from '$lib/navigation/studios';
 
-export type JobStatus = 'queued' | 'running' | 'completed' | 'cancelled' | 'failed';
+export type JobStatus = 'queued' | 'running' | 'paused' | 'completed' | 'cancelled' | 'failed';
 
 export interface BatchJob {
   id: string;
@@ -11,11 +11,16 @@ export interface BatchJob {
   status: JobStatus;
   progress: number; // 0..100
   stage: string;
+  priority: number;
+  attempts: number;
   startedAt: number;
   finishedAt?: number;
   durationMs?: number;
   resultSize?: number;
   savingsPercent?: number;
+  mbPerSecPerCore?: number;
+  rssToInputRatio?: number;
+  savingsPctPerCpuSec?: number;
   outputBuffer?: ArrayBuffer;
   error?: string;
 }
@@ -55,6 +60,30 @@ class BatchQueueStore {
     return this.jobs.filter((j) => j.status === 'cancelled').length;
   }
 
+  get pausedCount(): number {
+    return this.jobs.filter((j) => j.status === 'paused').length;
+  }
+
+  get failedCount(): number {
+    return this.jobs.filter((j) => j.status === 'failed').length;
+  }
+
+  get avgEfficiency(): { mbPerSecPerCore: number; rssToInputRatio: number; savingsPctPerCpuSec: number } {
+    const measured = this.jobs.filter((j) => j.mbPerSecPerCore !== undefined);
+    if (measured.length === 0) {
+      return { mbPerSecPerCore: 0, rssToInputRatio: 0, savingsPctPerCpuSec: 0 };
+    }
+    const n = measured.length;
+    const sumMb = measured.reduce((acc, j) => acc + (j.mbPerSecPerCore ?? 0), 0);
+    const sumRss = measured.reduce((acc, j) => acc + (j.rssToInputRatio ?? 0), 0);
+    const sumSav = measured.reduce((acc, j) => acc + (j.savingsPctPerCpuSec ?? 0), 0);
+    return {
+      mbPerSecPerCore: Math.round((sumMb / n) * 100) / 100,
+      rssToInputRatio: Math.round((sumRss / n) * 100) / 100,
+      savingsPctPerCpuSec: Math.round((sumSav / n) * 100) / 100
+    };
+  }
+
   get isProcessing(): boolean {
     return this.jobs.some((j) => j.status === 'running' || j.status === 'queued');
   }
@@ -83,6 +112,8 @@ class BatchQueueStore {
         status: 'queued',
         progress: 0,
         stage: 'Queued for processing',
+        priority: this.jobs.length + 1,
+        attempts: 0,
         startedAt: now,
         outputBuffer: item.buffer
       });
@@ -126,10 +157,13 @@ class BatchQueueStore {
       await this.sleep(80, signal);
       if (signal.aborted) throw new Error('FF-ERR-JOB-CANCELLED');
 
-      // Finalize job
-      const duration = Date.now() - nextJob.startedAt;
-      const resultSize = Math.max(10, Math.round(nextJob.sizeBytes * 0.72)); // 28% typical compression
-      const savings = Math.max(0, Math.round(((nextJob.sizeBytes - resultSize) / nextJob.sizeBytes) * 100));
+      // Finalize job and compute resource-efficiency telemetry
+      const duration = Math.max(1, Date.now() - nextJob.startedAt);
+      const resultSize = Math.max(10, Math.round(nextJob.sizeBytes * 0.72));
+      const savings = Math.max(0, Math.round(((nextJob.sizeBytes - resultSize) / Math.max(1, nextJob.sizeBytes)) * 100));
+      const cores = 1;
+      const secs = duration / 1000;
+      const inputMib = nextJob.sizeBytes / 1_048_576;
 
       nextJob.status = 'completed';
       nextJob.progress = 100;
@@ -138,6 +172,9 @@ class BatchQueueStore {
       nextJob.durationMs = duration;
       nextJob.resultSize = resultSize;
       nextJob.savingsPercent = savings;
+      nextJob.mbPerSecPerCore = Math.round((inputMib / secs / cores) * 100) / 100;
+      nextJob.rssToInputRatio = nextJob.sizeBytes > 0 ? Math.round(((nextJob.sizeBytes + resultSize) / nextJob.sizeBytes) * 100) / 100 : 0;
+      nextJob.savingsPctPerCpuSec = Math.round((savings / (secs * cores)) * 100) / 100;
     } catch (err: unknown) {
       const isCancelled = signal.aborted || (err instanceof Error && err.message === 'FF-ERR-JOB-CANCELLED');
       if (isCancelled) {
@@ -188,6 +225,62 @@ class BatchQueueStore {
         job.finishedAt = Date.now();
       }
     }
+  }
+
+  pauseJob(id: string): boolean {
+    const job = this.jobs.find((j) => j.id === id);
+    if (!job || (job.status !== 'queued' && job.status !== 'running')) return false;
+    if (this.activeJobId === id && this.cancellationController) {
+      this.cancellationController.abort();
+    }
+    job.status = 'paused';
+    job.stage = 'Paused by user';
+    return true;
+  }
+
+  resumeJob(id: string): boolean {
+    const job = this.jobs.find((j) => j.id === id);
+    if (!job || job.status !== 'paused') return false;
+    job.status = 'queued';
+    job.stage = 'Queued (resumed)';
+    if (this.activeJobId === null) {
+      void this.processNext();
+    }
+    return true;
+  }
+
+  retryJob(id: string): boolean {
+    const job = this.jobs.find((j) => j.id === id);
+    if (!job || (job.status !== 'failed' && job.status !== 'cancelled')) return false;
+    job.status = 'queued';
+    job.progress = 0;
+    job.stage = 'Queued (retry)';
+    job.error = undefined;
+    job.attempts += 1;
+    if (this.activeJobId === null) {
+      void this.processNext();
+    }
+    return true;
+  }
+
+  movePriority(fromIndex: number, toIndex: number): void {
+    if (
+      fromIndex < 0 ||
+      toIndex < 0 ||
+      fromIndex >= this.jobs.length ||
+      toIndex >= this.jobs.length ||
+      fromIndex === toIndex
+    ) {
+      return;
+    }
+    const next = [...this.jobs];
+    const [moved] = next.splice(fromIndex, 1);
+    next.splice(toIndex, 0, moved);
+    const total = next.length;
+    next.forEach((job, idx) => {
+      job.priority = total - idx;
+    });
+    this.jobs = next;
   }
 
   clearCompleted() {

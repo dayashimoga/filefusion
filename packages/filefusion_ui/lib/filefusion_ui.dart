@@ -23,6 +23,7 @@ export 'src/progressive/advanced_drawer.dart';
 export 'src/progressive/preset_selector.dart';
 export 'src/progressive/progressive_disclosure_card.dart';
 export 'src/shell/filefusion_shell.dart';
+export 'src/studios/activity_efficiency_bar.dart';
 export 'src/studios/jobs_studio_view.dart';
 export 'src/studios/preview_studio_view.dart';
 export 'src/studios/sanitize_lock_vault_card.dart';

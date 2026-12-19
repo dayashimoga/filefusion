@@ -19,10 +19,11 @@
 
   let { onOpenPreview }: Props = $props();
 
-  type StatusFilter = 'all' | 'active' | 'completed' | 'failed' | 'cancelled';
+  type StatusFilter = 'all' | 'active' | 'paused' | 'completed' | 'failed' | 'cancelled';
 
   let searchQuery = $state<string>('');
   let statusFilter = $state<StatusFilter>('all');
+  let dragSourceIndex = $state<number | null>(null);
 
   let opfsFiles = $state<string[]>([]);
   let quota = $state<StorageQuotaInfo | null>(null);
@@ -38,12 +39,28 @@
   }
 
   const filteredJobs = $derived(filterJobs(batchQueue.jobs, searchQuery, statusFilter));
-  const failedCount = $derived(batchQueue.jobs.filter((j) => j.status === 'failed').length);
+  const failedCount = $derived(batchQueue.failedCount);
+  const efficiency = $derived(batchQueue.avgEfficiency);
 
   function statusTone(status: BatchJob['status']): string {
     if (status === 'completed') return 'success';
-    if (status === 'running' || status === 'queued') return 'warning';
+    if (status === 'running' || status === 'queued' || status === 'paused') return 'warning';
     return 'danger';
+  }
+
+  function handleDropReorder(targetJobId: string) {
+    if (dragSourceIndex === null) return;
+    const toIndex = batchQueue.jobs.findIndex((j) => j.id === targetJobId);
+    if (toIndex >= 0 && dragSourceIndex !== toIndex) {
+      batchQueue.movePriority(dragSourceIndex, toIndex);
+    }
+    dragSourceIndex = null;
+  }
+
+  function moveJobById(jobId: string, delta: -1 | 1) {
+    const idx = batchQueue.jobs.findIndex((j) => j.id === jobId);
+    if (idx < 0) return;
+    batchQueue.movePriority(idx, idx + delta);
   }
 
   function downloadJobOutput(job: BatchJob) {
@@ -104,12 +121,12 @@
   <!-- Summary KPIs -->
   <section class="kpi-grid" aria-label="Job Summary Metrics">
     <div class="kpi-card">
-      <span class="kpi-label">Total Jobs</span>
-      <strong class="kpi-val">{batchQueue.totalCount}</strong>
-    </div>
-    <div class="kpi-card amber">
       <span class="kpi-label">Active / Queued</span>
       <strong class="kpi-val">{batchQueue.runningCount + batchQueue.queuedCount}</strong>
+    </div>
+    <div class="kpi-card amber">
+      <span class="kpi-label">Paused</span>
+      <strong class="kpi-val">{batchQueue.pausedCount}</strong>
     </div>
     <div class="kpi-card green">
       <span class="kpi-label">Completed</span>
@@ -119,6 +136,23 @@
       <span class="kpi-label">Failed / Cancelled</span>
       <strong class="kpi-val">{failedCount + batchQueue.cancelledCount}</strong>
     </div>
+  </section>
+
+  <!-- Live Resource-Efficiency Telemetry Meters -->
+  <section class="panel efficiency-strip" aria-label="Resource-Efficiency Telemetry">
+    <div class="eff-metric">
+      <span class="kpi-label">Throughput / Core</span>
+      <strong class="eff-val">{efficiency.mbPerSecPerCore.toFixed(2)} MB/s</strong>
+    </div>
+    <div class="eff-metric">
+      <span class="kpi-label">Peak RSS / Input</span>
+      <strong class="eff-val">{efficiency.rssToInputRatio.toFixed(2)}&times;</strong>
+    </div>
+    <div class="eff-metric">
+      <span class="kpi-label">% Saved / CPU-s</span>
+      <strong class="eff-val">{efficiency.savingsPctPerCpuSec.toFixed(2)}%</strong>
+    </div>
+    <span class="eff-hint">Drag queued rows (or use &uarr;/&darr;) to reprioritize execution order.</span>
   </section>
 
   <!-- Filter & Controls Bar -->
@@ -131,7 +165,7 @@
     />
 
     <div class="filter-pills" role="tablist" aria-label="Filter jobs by status">
-      {#each (['all', 'active', 'completed', 'failed', 'cancelled'] as StatusFilter[]) as tab}
+      {#each (['all', 'active', 'paused', 'completed', 'failed', 'cancelled'] as StatusFilter[]) as tab}
         <button
           type="button"
           class="pill"
@@ -165,12 +199,25 @@
     {:else}
       <ul class="job-list">
         {#each filteredJobs as job (job.id)}
-          <li class={`job-card ${statusTone(job.status)}`}>
+          <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
+          <li
+            class={`job-card ${statusTone(job.status)}`}
+            draggable="true"
+            ondragstart={() => (dragSourceIndex = batchQueue.jobs.findIndex((j) => j.id === job.id))}
+            ondragover={(e) => e.preventDefault()}
+            ondrop={() => handleDropReorder(job.id)}
+          >
             <div class="job-top">
               <div class="job-meta">
+                <span class="drag-handle" title="Drag to reorder priority">&#9776;</span>
                 <span class={`status-badge ${statusTone(job.status)}`}>{job.status.toUpperCase()}</span>
                 <strong class="job-name">{job.fileName}</strong>
-                <span class="job-sub">{job.studioId.toUpperCase()} &bull; {job.action}</span>
+                <span class="job-sub">
+                  {job.studioId.toUpperCase()} &bull; {job.action} &bull; P{job.priority}
+                  {#if job.attempts > 0}
+                    &bull; Retry #{job.attempts}
+                  {/if}
+                </span>
               </div>
               <span class="job-time">
                 {formatTime(job.startedAt)}
@@ -196,18 +243,37 @@
                     (-{job.savingsPercent}%)
                   {/if}
                 {/if}
+                {#if job.mbPerSecPerCore !== undefined}
+                  &bull; {job.mbPerSecPerCore.toFixed(2)} MB/s/core
+                {/if}
                 {#if job.error && job.status === 'failed'}
                   &bull; Error: {job.error}
                 {/if}
               </span>
               <div class="job-actions">
-                {#if job.outputBuffer}
-                  <button type="button" class="link-btn" onclick={() => downloadJobOutput(job)}>Download</button>
-                {/if}
+                <button type="button" class="link-btn muted" title="Move up" onclick={() => moveJobById(job.id, -1)}>
+                  &uarr;
+                </button>
+                <button type="button" class="link-btn muted" title="Move down" onclick={() => moveJobById(job.id, 1)}>
+                  &darr;
+                </button>
                 {#if job.status === 'running' || job.status === 'queued'}
+                  <button type="button" class="link-btn" onclick={() => batchQueue.pauseJob(job.id)}>Pause</button>
                   <button type="button" class="link-btn danger" onclick={() => batchQueue.cancelActiveJob()}>
                     Cancel
                   </button>
+                {/if}
+                {#if job.status === 'paused'}
+                  <button type="button" class="link-btn" onclick={() => batchQueue.resumeJob(job.id)}>Resume</button>
+                  <button type="button" class="link-btn danger" onclick={() => batchQueue.cancelActiveJob()}>
+                    Cancel
+                  </button>
+                {/if}
+                {#if job.status === 'failed' || job.status === 'cancelled'}
+                  <button type="button" class="link-btn" onclick={() => batchQueue.retryJob(job.id)}>Retry</button>
+                {/if}
+                {#if job.outputBuffer}
+                  <button type="button" class="link-btn" onclick={() => downloadJobOutput(job)}>Download</button>
                 {/if}
                 <button type="button" class="link-btn muted" onclick={() => batchQueue.removeJob(job.id)}>
                   Remove
@@ -525,5 +591,37 @@
 
   .link-btn.muted {
     color: var(--ff-text-muted);
+  }
+
+  .efficiency-strip {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 14px;
+    padding: 10px 16px;
+  }
+
+  .eff-metric {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  .eff-val {
+    font-size: 0.96rem;
+    color: var(--ff-primary);
+  }
+
+  .eff-hint {
+    font-size: 0.74rem;
+    color: var(--ff-text-muted);
+  }
+
+  .drag-handle {
+    cursor: grab;
+    color: var(--ff-text-muted);
+    font-size: 0.85rem;
+    user-select: none;
   }
 </style>

@@ -62,4 +62,23 @@ describe('Batch Queue Streaming & < 500 ms Cancellation', () => {
     batchQueue.removeJob(id);
     expect(batchQueue.jobs.some((j) => j.id === id)).toBe(false);
   });
+
+  it('supports pause, resume, retry failed, and priority reordering', () => {
+    const [id1, id2] = batchQueue.enqueue([
+      { fileName: 'first.pdf', sizeBytes: 2048, studioId: 'pdf', action: 'Compress' },
+      { fileName: 'second.png', sizeBytes: 4096, studioId: 'image', action: 'WebP' }
+    ]);
+
+    expect(batchQueue.pauseJob(id2)).toBe(true);
+    expect(batchQueue.jobs.find((j) => j.id === id2)?.status).toBe('paused');
+    expect(batchQueue.resumeJob(id2)).toBe(true);
+    expect(batchQueue.jobs.find((j) => j.id === id2)?.status).toBe('queued');
+
+    batchQueue.cancelActiveJob();
+    expect(batchQueue.retryJob(id1)).toBe(true);
+    expect(batchQueue.jobs.find((j) => j.id === id1)?.attempts).toBe(1);
+
+    batchQueue.movePriority(0, 1);
+    expect(batchQueue.jobs[1].id).toBe(id1);
+  });
 });
