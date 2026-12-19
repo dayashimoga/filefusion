@@ -17,6 +17,7 @@ pub mod heuristic;
 pub mod layout;
 pub mod onnx;
 pub mod provider;
+pub mod reconstruct;
 pub mod restoration;
 pub mod transport;
 
@@ -37,6 +38,11 @@ pub use layout::{
 };
 pub use onnx::{OnnxModelMetadata, OnnxRuntimeAdapter, OnnxStatus};
 pub use provider::{ExternalAiClient, ProviderConfig, ProviderResponse};
+pub use reconstruct::{
+    RestoredDocumentOutput, RestoredLayerArtifact, build_minimal_pdfa1b_bytes,
+    denoise_photo_region, detect_local_ocr_backend, reconstruct_markdown,
+    run_full_restoration_pipeline, vectorize_diagram_to_svg,
+};
 pub use restoration::{
     GrayscaleImage, LocalModelStatus, RESTORATION_MODEL_CATALOG, RestorationModelId,
     RestorationModelSpec, SauvolaOptions, Stage12Options, Stage12Report,

@@ -8,9 +8,9 @@
 ## Current Active Subphase
 
 - **Stage:** Stage 16 (Rev. Stages 13–19 Delta) — Intelligent Document Restoration Pipeline (Open-Source Local AI)
-- **Phase:** Phase 16.1 — Geometric Dewarp, Visual Cleanup & Layout Segmentation
-- **Subphase:** `16.1.2` — Stage 3 layout segmentation (`doclayout_yolo.onnx` probe + pure-Rust morphological Text/Table/Diagram/Photo classifier + reading-order sorting)
-- **Status:** `[x] Completed` (Phase 16.1 Complete — Awaiting user approval to proceed to `16.2.1`)
+- **Phase:** Phase 16.2 — Per-Layer Processing, Reconstruction & Studio UI
+- **Subphase:** `16.2.1` — Stages 4–5: OCR binary probe, pure-Rust SVG diagram vectorization, continuous-tone 3x3 median photo denoising, Markdown assembly, and PDF/A-1b XMP generator
+- **Status:** `[x] Completed` (Awaiting user approval to proceed to `16.2.2`)
 
 ---
 
@@ -65,8 +65,8 @@ Prior Stages 13–18 (`9661dc1..b183d4d`) are complete and pushed to `origin/mai
 | **`15.2.1`** | Upgrade Video Studio (timeline scrubber, multi-segment cut/merge, crop/scale, SRT burn-in, GIF/WebP export) | `@web-wasm` + `@rust-core` | `[x] Completed` | `34k` | `~23.0k` | `9462cb4` | `cargo fmt`/`clippy` PASS · `compression-video` edit_plan 2/2 PASS · `web` check 0 errors, 86/86 & build PASS |
 | **`15.2.2`** | Upgrade PDF Studio (Web + Flutter): drag-drop thumbnails, target-MB/DPI parity, true redaction, vector annotations, lazy 20-page batches | `@rust-core` + `@ui-ux-systems` | `[x] Completed` | `40k` | `~31.0k` | `1ab3521` | `cargo fmt`/`clippy` PASS · `compression-pdf` redact 1/1 PASS · `web` check 0 errors, 89/89 & build PASS · Flutter 2/2 PASS |
 | **`16.1.1`** | Doc Restoration Stages 1–2: deskew/dewarp + Sauvola background removal + optional Real-ESRGAN fallback & model catalog | `@ml-vision` | `[x] Completed` | `44k` | `~21.5k` | `6b72c57` | `cargo fmt`/`clippy` PASS · `ai-engine` restoration 2/2 PASS (incl. residual skew check) |
-| **`16.1.2`** | Doc Restoration Stage 3: layout segmentation (`DocLayout-YOLO` probe + morphological Text/Table/Diagram/Photo + reading order) | `@ml-vision` | `[x] Completed` | `46k` | `~18.0k` | *This commit* | `cargo fmt`/`clippy` PASS · `ai-engine` layout 1/1 PASS |
-| **`16.2.1`** | Doc Restoration Stages 4–5: OCR + VTracer SVG + photo denoise → PDF/A-1b / DOCX | `@ml-vision` + `@rust-core` | `[ ] Pending` | `44k` | — | — | Pending |
+| **`16.1.2`** | Doc Restoration Stage 3: layout segmentation (`DocLayout-YOLO` probe + morphological Text/Table/Diagram/Photo + reading order) | `@ml-vision` | `[x] Completed` | `46k` | `~18.0k` | `cae1bd9` | `cargo fmt`/`clippy` PASS · `ai-engine` layout 1/1 PASS |
+| **`16.2.1`** | Doc Restoration Stages 4–5: OCR probe + SVG diagram vectorizer + photo median denoise → Markdown & PDF/A-1b | `@ml-vision` + `@rust-core` | `[x] Completed` | `44k` | `~20.5k` | *This commit* | `cargo fmt`/`clippy` PASS · `ai-engine` reconstruct 2/2 PASS |
 | **`16.2.2`** | Document Restoration Workbench UI (layer-overlay toggles + Split-Curtain scan compare) | `@ui-ux-systems` + `@web-wasm` | `[ ] Pending` | `30k` | — | — | Pending |
 | **`18.1.1`** | Consolidate rail into **7 Core Workspaces** + pinned Settings gear + `36px` Global Intake Dock (Web + Flutter) | `@ui-ux-systems` + `@web-wasm` | `[ ] Pending` | `34k` | — | — | Pending |
 | **`18.2.1`** | Precision Command-Deck 3-tier tonal theme (`#080C14`), Frost Light parity, action-capable `Ctrl+K` | `@ui-ux-systems` | `[ ] Pending` | `28k` | — | — | Pending |
@@ -78,6 +78,18 @@ Prior Stages 13–18 (`9661dc1..b183d4d`) are complete and pushed to `origin/mai
 ---
 
 ## Subphase Execution Log
+
+### Subphase 16.2.1 (Stages 13–19 Revision) — Document Restoration Stages 4–5 Reconstruction (`crates/ai-engine`)
+
+| **Field** | **Detail** |
+| :--- | :--- |
+| **Stage / Phase / Subphase** | Stage 16 (v2) · Phase 16.2 · `16.2.1` |
+| **Owner Agent** | `@ml-vision` + `@rust-core` |
+| **Status** | `[x] Completed` |
+| **Budget (Est. / Cap)** | `~20.5k / 44k tokens` · `~4 min / 60 min` |
+| **Files Changed** | `crates/ai-engine/src/{reconstruct.rs,lib.rs}`, `docs/PROGRESS.md` |
+| **Verification Output** | `cargo fmt -p ai-engine`: PASS. `cargo clippy -p ai-engine --all-targets -- -D warnings`: PASS. `cargo test -p ai-engine --locked reconstruct`: PASS (`2/2` — SVG run-length vectorization, non-binarized 3x3 median photo denoising, end-to-end pipeline Markdown + PDF/A-1b XMP `pdfaid:part=1` conformance `B`). *Note:* Kept inside `ai-engine` (`L4`) to preserve the strict acyclic `L0–L6` DAG without adding unapproved `vtracer`/`ort` crates. |
+| **Commit Reference** | Committed on `main` (see `git log -n 1 --grep=stage-16.2.1`) |
 
 ### Subphase 16.1.2 (Stages 13–19 Revision) — Document Restoration Stage 3 Layout Segmentation (`crates/ai-engine`)
 
